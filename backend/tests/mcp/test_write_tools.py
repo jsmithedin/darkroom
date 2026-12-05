@@ -29,6 +29,7 @@ WRITE_TOOLS = {
     "create_bulk_roll": {"label": "Bulk 2", "film": "Tri-X", "length_mm": 30000},
     "update_bulk_roll": {"bulk_roll": "Bulk 1", "notes": "x"},
     "add_reference_item": {"kind": "lenses", "name": "85mm"},
+    "update_gear": {"kind": "lenses", "item": "50mm f/1.8", "mount": "Nikon F"},
 }
 
 
@@ -183,3 +184,53 @@ async def test_no_delete_tools_registered(env: McpEnv, mcp_session: Session) -> 
     finally:
         await session.aclose()
     assert not [n for n in names if n.startswith("delete")]
+
+
+async def test_gear_tools_add_lens_and_mark_it_sold(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        added = await call_tool(
+            session,
+            "add_reference_item",
+            {
+                "kind": "lenses",
+                "name": "Nikkor 80-200",
+                "mount": "Nikon F",
+                "focal_min_mm": 80,
+                "focal_max_mm": 200,
+                "max_aperture": 2.8,
+            },
+        )
+        lens = added["structuredContent"]
+        assert (lens["status"], lens["focal_max_mm"], lens["max_aperture"]) == ("owned", 200, 2.8)
+
+        sold = await call_tool(
+            session,
+            "update_gear",
+            {"kind": "lenses", "item": "nikkor 80-200", "status": "sold", "notes": "eBay"},
+        )
+        assert sold["structuredContent"]["status"] == "sold"
+        assert sold["structuredContent"]["archived_at"] is not None
+        assert sold["structuredContent"]["notes"] == "eBay"
+
+        # Archived gear can still be found by name, to mark it owned again.
+        back = await call_tool(
+            session, "update_gear", {"kind": "lenses", "item": "Nikkor 80-200", "status": "owned"}
+        )
+        assert back["structuredContent"]["archived_at"] is None
+
+        backwards = await call_tool(
+            session, "update_gear", {"kind": "lenses", "item": "Nikkor 80-200", "focal_max_mm": 50}
+        )
+        assert backwards["isError"] is True
+        assert "shorter" in backwards["content"][0]["text"]
+        camera_focal = await call_tool(
+            session, "update_gear", {"kind": "cameras", "item": "Nikon FM2", "focal_min_mm": 50}
+        )
+        assert camera_focal["isError"] is True
+        empty = await call_tool(session, "update_gear", {"kind": "cameras", "item": "Nikon FM2"})
+        assert "Nothing to change" in empty["content"][0]["text"]
+    finally:
+        await session.aclose()
+    events = await audit_events(env)
+    assert [e["tool"] for e in events].count("update_gear") == 2

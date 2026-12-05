@@ -45,12 +45,21 @@ REFUSALS = (
     bulk_svc.ConflictError,
     ref_svc.NotFoundError,
     ref_svc.DuplicateNameError,
+    ref_svc.InvalidItemError,
     ValidationError,
 )
 
 Name = Annotated[str, Field(description="Name (any case) or id; see list_reference_data.")]
 Notes = Annotated[str | None, Field(max_length=2000)]
 NO_LENS = {"none", "n/a", "na"}
+FocalMm = Annotated[int | None, Field(gt=0, le=10000, description="Lenses only, in mm.")]
+FocalMax = Annotated[
+    int | None, Field(gt=0, le=10000, description="Lenses only: the long end of a zoom, in mm.")
+]
+Aperture = Annotated[
+    Decimal | None,
+    Field(gt=0, max_digits=4, decimal_places=1, description="Lenses only: f-number, e.g. 1.4."),
+]
 
 
 def _refusal_text(exc: Exception) -> str:
@@ -375,11 +384,21 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         ] = None,
         box_iso: Annotated[int | None, Field(gt=0, description="Films only.")] = None,
         fixed_lens: Annotated[bool, Field(description="Cameras only.")] = False,
-        notes: Annotated[str | None, Field(max_length=2000, description="Cameras only.")] = None,
+        mount: Annotated[
+            str | None, Field(max_length=100, description="Cameras and lenses: the lens mount.")
+        ] = None,
+        notes: Annotated[
+            str | None, Field(max_length=2000, description="Cameras and lenses only.")
+        ] = None,
+        focal_min_mm: FocalMm = None,
+        focal_max_mm: FocalMax = None,
+        max_aperture: Aperture = None,
     ) -> dict[str, Any]:
         """Add a camera, lens, developer, filter, film or format to the lists.
 
-        Films need film_type and box_iso. Items can be archived in the app but never deleted.
+        Films need film_type and box_iso. Cameras and lenses are added as owned; a lens can
+        have its focal length (a zoom gives both ends) and maximum aperture. Items can be
+        archived in the app but never deleted.
         """
         who = caller(WRITE)
         async with tool_session(engine) as db:
@@ -393,8 +412,20 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                     data = ref_schemas.FilmCreate(name=name, type=film_type, box_iso=box_iso)
                     out = ref_schemas.FilmOut
                 elif kind is RefKind.CAMERAS:
-                    data = ref_schemas.CameraCreate(name=name, fixed_lens=fixed_lens, notes=notes)
+                    data = ref_schemas.CameraCreate(
+                        name=name, fixed_lens=fixed_lens, mount=mount, notes=notes
+                    )
                     out = ref_schemas.CameraOut
+                elif kind is RefKind.LENSES:
+                    data = ref_schemas.LensCreate(
+                        name=name,
+                        mount=mount,
+                        notes=notes,
+                        focal_min_mm=focal_min_mm,
+                        focal_max_mm=focal_max_mm,
+                        max_aperture=max_aperture,
+                    )
+                    out = ref_schemas.LensOut
                 else:
                     data = ref_schemas.NamedCreate(name=name)
                 item = await ref_svc.create_item(db, kind, data.model_dump(), who.user_id)
@@ -405,6 +436,64 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                 db, who, "add_reference_item", kind.value, uuid.UUID(created["id"]), created
             )
             return created
+
+    @mcp.tool()
+    async def update_gear(
+        kind: Annotated[Literal["cameras", "lenses"], Field(description="cameras or lenses.")],
+        item: Annotated[str, Field(description="Name (any case) or id; see get_inventory.")],
+        status: Annotated[
+            Literal["owned", "sold", "given_away", "broken"] | None,
+            Field(description="Ownership. Anything but owned also archives the item."),
+        ] = None,
+        name: Annotated[str | None, Field(min_length=1, max_length=100)] = None,
+        mount: Annotated[str | None, Field(max_length=100)] = None,
+        notes: Notes = None,
+        focal_min_mm: FocalMm = None,
+        focal_max_mm: FocalMax = None,
+        max_aperture: Aperture = None,
+    ) -> dict[str, Any]:
+        """Change a camera or lens in the inventory: mark it sold, given away, broken or owned
+        again, or set its mount, notes or (lenses) focal length and maximum aperture.
+
+        Pass only what changes; a field left out (or null) is unchanged, so clearing a field
+        is done in the app. Marking an item anything but owned archives it, so it no longer
+        appears when logging rolls; old rolls keep it. Marking it owned again unarchives it.
+        """
+        who = caller(WRITE)
+        ref_kind = RefKind(kind)
+        async with tool_session(engine) as db:
+
+            async def run() -> dict[str, Any]:
+                fields: dict[str, Any] = {
+                    "status": status,
+                    "name": name,
+                    "mount": mount,
+                    "notes": notes,
+                }
+                schema: type[BaseModel] = ref_schemas.CameraUpdate
+                out: type[ref_schemas.ItemOut] = ref_schemas.CameraOut
+                if ref_kind is RefKind.LENSES:
+                    fields |= {
+                        "focal_min_mm": focal_min_mm,
+                        "focal_max_mm": focal_max_mm,
+                        "max_aperture": max_aperture,
+                    }
+                    schema, out = ref_schemas.LensUpdate, ref_schemas.LensOut
+                elif any(v is not None for v in (focal_min_mm, focal_max_mm, max_aperture)):
+                    raise ToolError("Focal length and aperture apply to lenses only.")
+                changes = {k: v for k, v in fields.items() if v is not None}
+                if not changes:
+                    raise ToolError("Nothing to change: pass at least one field.")
+                data = schema(**changes).model_dump(exclude_unset=True)
+                item_id = await _need(db, ref_kind, item)
+                updated = await ref_svc.update_item(db, ref_kind, item_id, data, who.user_id)
+                return out.model_validate(updated).model_dump(mode="json")
+
+            changed = await _attempt(run)
+            await record_audit(
+                db, who, "update_gear", ref_kind.value, uuid.UUID(changed["id"]), changed
+            )
+            return changed
 
 
 async def _need(db: AsyncSession, kind: RefKind, value: str) -> uuid.UUID:

@@ -18,6 +18,7 @@ export function AppShell() {
           <NavLink to="/stock">Stock</NavLink>
           <NavLink to="/purchases">Purchases</NavLink>
           <NavLink to="/dev-times">Dev times</NavLink>
+          <NavLink to="/inventory">Inventory</NavLink>
           <NavLink to="/reference">Reference</NavLink>
           <NavLink to="/audit">Activity</NavLink>
           <NavLink to="/settings">Settings</NavLink>

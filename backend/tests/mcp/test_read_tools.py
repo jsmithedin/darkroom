@@ -18,6 +18,7 @@ READ_TOOLS = {
     "get_low_stock",
     "get_camera_idle",
     "get_spend",
+    "get_inventory",
 }
 
 
@@ -90,7 +91,7 @@ async def test_get_dev_times_matches_rest(reader: Any) -> None:
 
 async def test_list_reference_data_matches_rest(reader: Any) -> None:
     session, rest, _ = reader
-    for kind in ("films", "cameras", "formats"):
+    for kind in ("films", "cameras", "lenses", "formats"):
         result = await call_tool(session, "list_reference_data", {"kind": kind})
         assert result["structuredContent"]["result"] == (await rest.get(f"/api/{kind}")).json()
 
@@ -114,3 +115,13 @@ async def test_get_spend_matches_rest(reader: Any) -> None:
     session, rest, _ = reader
     result = await call_tool(session, "get_spend")
     assert result["structuredContent"]["result"] == (await rest.get("/api/stats/spend")).json()
+
+
+async def test_get_inventory_matches_rest(reader: Any) -> None:
+    session, rest, _ = reader
+    for status in ("owned", "sold", "all"):
+        result = await call_tool(session, "get_inventory", {"status": status})
+        expected = (await rest.get("/api/inventory", params={"status": status})).json()
+        assert result["structuredContent"] == expected
+    owned = (await rest.get("/api/inventory")).json()
+    assert [c["name"] for c in owned["cameras"]] == ["Nikon FM2"]

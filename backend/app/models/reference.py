@@ -1,7 +1,18 @@
 import enum
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String, Text, false, true
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    false,
+    true,
+)
 from sqlalchemy.dialects.postgresql import CITEXT
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,15 +43,49 @@ class Format(NamedItem):
     __tablename__ = "formats"
 
 
-class Camera(NamedItem):
-    __tablename__ = "cameras"
+GEAR_STATUSES = ("owned", "sold", "given_away", "broken")
 
-    fixed_lens: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+def _gear_checks() -> tuple[CheckConstraint, ...]:
+    """A camera or lens that is no longer owned is always archived (#108)."""
+    return (
+        CheckConstraint("status in ('owned', 'sold', 'given_away', 'broken')", name="status"),
+        CheckConstraint("status = 'owned' or archived_at is not null", name="gone_is_archived"),
+    )
+
+
+class GearItem(NamedItem):
+    """Shared inventory fields of cameras and lenses: one row is one physical item."""
+
+    __abstract__ = True
+
+    status: Mapped[str] = mapped_column(String, default="owned", server_default="owned")
+    mount: Mapped[str | None] = mapped_column(String, default=None)
     notes: Mapped[str | None] = mapped_column(Text, default=None)
 
 
-class Lens(NamedItem):
+class Camera(GearItem):
+    __tablename__ = "cameras"
+    __table_args__ = _gear_checks()
+
+    fixed_lens: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class Lens(GearItem):
     __tablename__ = "lenses"
+    __table_args__ = (
+        *_gear_checks(),
+        CheckConstraint("focal_min_mm > 0", name="focal_min_positive"),
+        CheckConstraint(
+            "focal_max_mm is null or (focal_min_mm is not null and focal_max_mm >= focal_min_mm)",
+            name="focal_range",
+        ),
+        CheckConstraint("max_aperture > 0", name="max_aperture_positive"),
+    )
+
+    focal_min_mm: Mapped[int | None] = mapped_column(Integer, default=None)
+    focal_max_mm: Mapped[int | None] = mapped_column(Integer, default=None)
+    max_aperture: Mapped[Decimal | None] = mapped_column(Numeric(4, 1), default=None)
 
 
 class Developer(NamedItem):

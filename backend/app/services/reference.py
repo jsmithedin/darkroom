@@ -1,12 +1,12 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.reference import MODELS, NamedItem, RefKind
+from app.models.reference import MODELS, Camera, GearItem, Lens, NamedItem, RefKind
 
 
 class NotFoundError(Exception):
@@ -15,6 +15,18 @@ class NotFoundError(Exception):
 
 class DuplicateNameError(Exception):
     """Another item of this kind already has the name."""
+
+
+class InvalidItemError(Exception):
+    """The fields contradict each other (for example a lens focal range that runs backwards)."""
+
+
+class GoneItemError(Exception):
+    """The camera or lens is sold, given away or broken, so it cannot be unarchived."""
+
+
+# Columns that are not nullable: a null in a PATCH means "unchanged".
+_NOT_NULL = {"name", "type", "box_iso", "fixed_lens", "status"}
 
 
 _SINGULAR = {
@@ -70,11 +82,36 @@ async def _commit(db: AsyncSession, kind: RefKind, name: str) -> None:
         raise _duplicate(kind, name, False) from exc
 
 
+def _check_lens(item: NamedItem) -> None:
+    if not isinstance(item, Lens) or item.focal_max_mm is None:
+        return
+    if item.focal_min_mm is None:
+        raise InvalidItemError("A lens with a maximum focal length needs a minimum one too.")
+    if item.focal_max_mm < item.focal_min_mm:
+        raise InvalidItemError(
+            f"The maximum focal length ({item.focal_max_mm} mm) is shorter than "
+            f"the minimum ({item.focal_min_mm} mm)."
+        )
+
+
+def _sync_archive(item: NamedItem, was: str) -> None:
+    """Gear that has gone is archived; gear that comes back to owned is unarchived."""
+    if not isinstance(item, GearItem):
+        return
+    if item.status != "owned":
+        if item.archived_at is None:
+            item.archived_at = datetime.now(UTC)
+    elif was != "owned":
+        item.archived_at = None
+
+
 async def create_item(
     db: AsyncSession, kind: RefKind, data: dict[str, Any], actor: uuid.UUID
 ) -> NamedItem:
     await _check_name_free(db, kind, data["name"])
     item = MODELS[kind](**data, created_by=actor, updated_by=actor)
+    _check_lens(item)
+    _sync_archive(item, "owned")
     db.add(item)
     await _commit(db, kind, data["name"])
     await db.refresh(item)
@@ -92,10 +129,17 @@ async def update_item(
     item = await get_item(db, kind, item_id)
     if data.get("name") is not None:
         await _check_name_free(db, kind, data["name"], exclude=item.id)
+    was = getattr(item, "status", "owned")
     for key, value in data.items():
-        if value is None and key in {"name", "type", "box_iso", "fixed_lens"}:
-            continue  # these columns are not nullable; null means "unchanged"
+        if value is None and key in _NOT_NULL:
+            continue
         setattr(item, key, value)
+    try:
+        _check_lens(item)
+    except InvalidItemError:
+        await db.rollback()  # do not leave the half-applied change in the session
+        raise
+    _sync_archive(item, was)
     item.updated_by = actor
     await _commit(db, kind, data.get("name") or item.name)
     await db.refresh(item)
@@ -118,9 +162,30 @@ async def unarchive_item(
     db: AsyncSession, kind: RefKind, item_id: uuid.UUID, actor: uuid.UUID
 ) -> NamedItem:
     item = await get_item(db, kind, item_id)
+    if isinstance(item, GearItem) and item.status != "owned":
+        raise GoneItemError(
+            f"'{item.name}' is marked {item.status.replace('_', ' ')}; mark it owned first."
+        )
     if item.archived_at is not None:
         item.archived_at = None
         item.updated_by = actor
         await db.commit()
         await db.refresh(item)
     return item
+
+
+InventoryStatus = Literal["owned", "sold", "given_away", "broken", "all"]
+
+
+async def inventory(
+    db: AsyncSession, status: InventoryStatus = "owned"
+) -> tuple[list[Camera], list[Lens]]:
+    """Cameras and lenses with the given status (archived or not), by mount then name."""
+
+    async def of[T: GearItem](model: type[T]) -> list[T]:
+        stmt = select(model).order_by(model.mount.asc().nulls_last(), model.name)
+        if status != "all":
+            stmt = stmt.where(model.status == status)
+        return list((await db.execute(stmt)).scalars())
+
+    return await of(Camera), await of(Lens)
