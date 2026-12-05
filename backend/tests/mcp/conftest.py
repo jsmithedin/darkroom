@@ -191,7 +191,7 @@ async def seed(env: McpEnv) -> dict[str, str]:
                 json={
                     "dev_date": day,
                     "camera_id": g["camera"],
-                    "lens_id": g["lens"],
+                    "lens_ids": [g["lens"]],
                     "format_id": g["format35"],
                     "film_id": g["film"],
                     "ei": 800,

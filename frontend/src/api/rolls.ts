@@ -10,7 +10,8 @@ export interface Roll {
   id: string;
   dev_date: string;
   camera: Ref;
-  lens: Ref | null;
+  /** In the order used; the first is the main lens. Empty means N/A. */
+  lenses: Ref[];
   format: Ref;
   film: Ref & { type: string; box_iso: number };
   ei: number;
@@ -32,7 +33,8 @@ export interface Roll {
 export interface RollDraft {
   dev_date: string;
   camera_id: string;
-  lens_id: string;
+  /** One entry per lens picker; empty entries are ignored. */
+  lens_ids: string[];
   format_id: string;
   film_id: string;
   ei: string;
@@ -58,7 +60,7 @@ export function draftToBody(d: RollDraft) {
   return {
     dev_date: d.dev_date,
     camera_id: d.camera_id,
-    lens_id: d.lens_id || null,
+    lens_ids: [...new Set(d.lens_ids.filter(Boolean))],
     format_id: d.format_id,
     film_id: d.film_id,
     ei: Number(d.ei),
@@ -76,7 +78,7 @@ export function rollToDraft(r: Roll): RollDraft {
   return {
     dev_date: r.dev_date,
     camera_id: r.camera.id,
-    lens_id: r.lens?.id ?? "",
+    lens_ids: r.lenses.map((l) => l.id),
     format_id: r.format.id,
     film_id: r.film.id,
     ei: String(r.ei),

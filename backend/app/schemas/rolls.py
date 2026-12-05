@@ -21,6 +21,14 @@ Ei = Annotated[Decimal, Field(gt=0, max_digits=7, decimal_places=2)]
 DevTime = Annotated[Decimal, Field(gt=0, max_digits=5, decimal_places=2)]
 Number = Annotated[Decimal, PlainSerializer(lambda d: float(d), return_type=float)]
 Text = Annotated[str, Field(max_length=5000)]
+# Lenses used on the roll, in order (the first is the main one); empty means N/A.
+LensIds = Annotated[list[uuid.UUID], Field(max_length=10)]
+
+
+def _distinct(ids: list[uuid.UUID] | None) -> None:
+    if ids is not None and len(set(ids)) != len(ids):
+        raise ValueError("a lens is listed twice")
+
 
 # Columns that cannot be cleared with an explicit null in a PATCH.
 REQUIRED = ("dev_date", "camera_id", "format_id", "film_id", "ei", "developer_id", "source")
@@ -31,7 +39,7 @@ class RollIn(BaseModel):
 
     dev_date: date
     camera_id: uuid.UUID
-    lens_id: uuid.UUID | None = None  # null = N/A
+    lens_ids: LensIds = []
     format_id: uuid.UUID
     film_id: uuid.UUID
     ei: Ei
@@ -43,6 +51,11 @@ class RollIn(BaseModel):
     source: Source = "factory"
     counts_against_stock: bool = True
 
+    @model_validator(mode="after")
+    def lenses_distinct(self) -> "RollIn":
+        _distinct(self.lens_ids)
+        return self
+
 
 class RollUpdate(BaseModel):
     """Every field optional; only the ones sent change. Nullable fields accept null to clear."""
@@ -51,7 +64,7 @@ class RollUpdate(BaseModel):
 
     dev_date: date | None = None
     camera_id: uuid.UUID | None = None
-    lens_id: uuid.UUID | None = None
+    lens_ids: LensIds | None = None  # replaces the whole list; [] for N/A
     format_id: uuid.UUID | None = None
     film_id: uuid.UUID | None = None
     ei: Ei | None = None
@@ -65,9 +78,10 @@ class RollUpdate(BaseModel):
 
     @model_validator(mode="after")
     def no_null_required(self) -> "RollUpdate":
-        for name in (*REQUIRED, "counts_against_stock"):
+        for name in (*REQUIRED, "counts_against_stock", "lens_ids"):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null")
+        _distinct(self.lens_ids)
         return self
 
 
@@ -89,7 +103,7 @@ class RollOut(BaseModel):
     id: uuid.UUID
     dev_date: date
     camera: RefOut
-    lens: RefOut | None
+    lenses: list[RefOut]
     format: RefOut
     film: FilmRefOut
     ei: Number

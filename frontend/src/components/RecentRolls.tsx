@@ -21,7 +21,7 @@ function RollCard({ roll }: { roll: Roll }) {
       </div>
       <div>
         {roll.camera.name}
-        {roll.lens ? ` · ${roll.lens.name}` : ""} · {roll.format.name}
+        {roll.lenses.length ? ` · ${roll.lenses.map((l) => l.name).join(" + ")}` : ""} · {roll.format.name}
       </div>
       <div className="small">
         EI {roll.ei} ({roll.stops_vs_box} stops) · {roll.developer.name}

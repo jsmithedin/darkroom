@@ -88,10 +88,19 @@ async def _audit(
     await record_audit(db, who, tool, entity_type, entity_id, summary)
 
 
-async def _lens(db: AsyncSession, value: str | None) -> uuid.UUID | None:
-    if value is None or value.strip().casefold() in NO_LENS:
-        return None
-    return await resolve_ref(db, RefKind.LENSES, value)
+Lenses = Annotated[
+    list[str] | None,
+    Field(
+        max_length=10,
+        description="Lens names or ids in the order used (main lens first; several if the "
+        "lens was changed mid-roll). [] or ['none'] for a fixed-lens camera.",
+    ),
+]
+
+
+async def _lenses(db: AsyncSession, values: list[str]) -> list[uuid.UUID]:
+    wanted = [v for v in values if v.strip().casefold() not in NO_LENS]
+    return [await _need(db, RefKind.LENSES, v) for v in wanted]
 
 
 def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
@@ -103,7 +112,7 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         ei: Annotated[Decimal, Field(gt=0, description="Exposure index it was shot at.")],
         developer: Name,
         format: Annotated[str, Field(description="Format name or id.")] = "35mm",
-        lens: Annotated[str | None, Field(description="Lens name, or 'none'.")] = None,
+        lenses: Lenses = None,
         dev_time_min: Annotated[Decimal | None, Field(gt=0, description="Minutes.")] = None,
         filter: Annotated[str | None, Field(description="Filter name or id.")] = None,
         subject: Annotated[str | None, Field(max_length=5000)] = None,
@@ -124,7 +133,7 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                 body = RollIn(
                     dev_date=dev_date,
                     camera_id=await _need(db, RefKind.CAMERAS, camera),
-                    lens_id=await _lens(db, lens),
+                    lens_ids=await _lenses(db, lenses or []),
                     format_id=await _need(db, RefKind.FORMATS, format),
                     film_id=await _need(db, RefKind.FILMS, film),
                     ei=ei,
@@ -150,7 +159,7 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         ei: Annotated[Decimal | None, Field(gt=0)] = None,
         developer: Name | None = None,
         format: str | None = None,
-        lens: Annotated[str | None, Field(description="Lens name, or 'none' to clear.")] = None,
+        lenses: Lenses = None,
         dev_time_min: Annotated[Decimal | None, Field(gt=0)] = None,
         filter: str | None = None,
         subject: Annotated[str | None, Field(max_length=5000)] = None,
@@ -171,8 +180,8 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                 ):
                     if value is not None:
                         changes[key] = await _need(db, kind, value)
-                if lens is not None:
-                    changes["lens_id"] = await _lens(db, lens)
+                if lenses is not None:  # replaces the whole list
+                    changes["lens_ids"] = await _lenses(db, lenses)
                 for key, plain in (
                     ("dev_date", dev_date),
                     ("ei", ei),

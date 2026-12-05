@@ -8,7 +8,7 @@ description: Log a developed roll of film in Darkroom. Use when the person says 
 A log entry records a roll that has been developed: date, camera, lens, film, EI, developer, development time and notes. It also uses one roll of stock.
 
 ## Tools
-- `log_roll`: dev_date, camera, film, ei, developer (all required); format (default 35mm), lens (name, or "none"), dev_time_min, filter, subject, notes, source ("factory", or "bulk" for hand-rolled cassettes).
+- `log_roll`: dev_date, camera, film, ei, developer (all required); format (default 35mm), lenses (list of names in the order used, several if the lens was changed mid-roll; [] for a fixed-lens camera), dev_time_min, filter, subject, notes, source ("factory", or "bulk" for hand-rolled cassettes).
 - `update_roll`: roll_id plus only the fields to change.
 - `list_rolls`: find a roll (and the last one for a camera). `get_dev_times`: times used before for a film, EI and developer.
 - `get_stock`, `record_purchase`, `record_stock_adjustment`: for stock problems.
@@ -16,8 +16,8 @@ A log entry records a roll that has been developed: date, camera, lens, film, EI
 ## Steps
 1. Gather the required details from what the person said. The required ones are the development date, camera, film, EI and developer. Ask for anything missing in one short question, not one at a time.
 2. Fill gaps sensibly, and say what you filled in:
-   - **Camera usual settings:** call `list_rolls` with that camera and limit 1. Offer its lens and format, and the developer if the person did not give one.
-   - **Fixed-lens cameras:** use lens "none".
+   - **Camera usual settings:** call `list_rolls` with that camera and limit 1. Offer its lenses and format, and the developer if the person did not give one.
+   - **Fixed-lens cameras:** use lenses [].
    - **EI:** if not stated, offer the film's box speed from `list_reference_data` (films), but ask, since pushing and pulling is common.
    - **Development time:** if missing, call `get_dev_times` for the film, EI and developer and offer the most recent logged time or the reference time. Leave it blank if the person says they do not know; never invent one.
    - **Source:** use "bulk" only if the person says the cassette was hand-rolled from bulk.
@@ -28,10 +28,10 @@ A log entry records a roll that has been developed: date, camera, lens, film, EI
 The tool names the film and format that has none. Say so, and offer: record a purchase (ask for count and cost) or a recount if the freezer actually has the film (`record_stock_adjustment`, with the counted number). Do not retry the log until stock is fixed.
 
 ## Correcting a roll
-Find it with `list_rolls` (date, film, camera, or text search), show the match, confirm the change, then `update_roll` with only the changed fields. Use lens "none" to clear a lens. There is no delete; point to the app.
+Find it with `list_rolls` (date, film, camera, or text search), show the match, confirm the change, then `update_roll` with only the changed fields. `lenses` replaces the whole list, so send every lens that was used; [] clears it. There is no delete; point to the app.
 
 ## Example
-"Developed a roll of Tri-X yesterday, shot at 800 in the FM2, HC-110" -> work out yesterday's date, get the FM2's last roll for lens and format, look up a time with `get_dev_times`, confirm, then `log_roll`.
+"Developed a roll of Tri-X yesterday, shot at 800 in the FM2, HC-110" -> work out yesterday's date, get the FM2's last roll for lenses and format, look up a time with `get_dev_times`, confirm, then `log_roll`.
 
 <!-- shared-rules:start -->
 ## Rules that apply to every Darkroom task

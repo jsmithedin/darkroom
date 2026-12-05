@@ -29,6 +29,7 @@ from app.models import (
     ImportLedger,
     Lens,
     Roll,
+    RollLens,
     StockMovement,
 )
 from app.models.reference import NamedItem
@@ -334,7 +335,7 @@ async def _load(
         roll = Roll(
             dev_date=row.dev_date,
             camera_id=ref("camera", row.camera),
-            lens_id=ref("lens", row.lens) if row.lens else None,
+            lens_links=[RollLens(lens_id=ref("lens", row.lens), position=0)] if row.lens else [],
             format_id=ref("format", row.format),
             film_id=ref("film", row.film),
             ei=row.ei,

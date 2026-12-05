@@ -22,7 +22,7 @@ from app.models.reference import (
     Lens,
     RefKind,
 )
-from app.models.rolls import Roll
+from app.models.rolls import Roll, RollLens
 from app.models.stock import BulkRoll, StockMovement
 
 __all__ = [
@@ -45,6 +45,7 @@ __all__ = [
     "PersonalAccessToken",
     "RefKind",
     "Roll",
+    "RollLens",
     "StockMovement",
     "User",
     "UserSession",

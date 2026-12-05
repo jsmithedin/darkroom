@@ -17,7 +17,7 @@ beforeEach(() => {
   localStorage.clear();
   api = installMockApi({
     refs: {
-      cameras: [ref("cam1", "Nikon FM2"), ref("cam2", "Olympus XA"), ref("cam3", "Leica M3")],
+      cameras: [ref("cam1", "Nikon FM2"), ref("cam2", "Olympus XA"), ref("cam3", "Leica M3"), ref("cam4", "Pentax MX")],
       lenses: [ref("len1", "50mm f/1.8"), ref("len2", "35mm f/2")],
       formats: [ref("f35", "35mm"), ref("f120", "120")],
       films: [
@@ -30,10 +30,18 @@ beforeEach(() => {
     lastRolls: {
       cam1: {
         id: "old",
-        lens: { id: "len2", name: "35mm f/2" },
+        lenses: [{ id: "len2", name: "35mm f/2" }],
         format: { id: "f120", name: "120" },
       },
-      cam2: { id: "old2", lens: null, format: { id: "f35", name: "35mm" } },
+      cam2: { id: "old2", lenses: [], format: { id: "f35", name: "35mm" } },
+      cam3: {
+        id: "old3",
+        lenses: [
+          { id: "len1", name: "50mm f/1.8" },
+          { id: "len2", name: "35mm f/2" },
+        ],
+        format: { id: "f35", name: "35mm" },
+      },
     },
   });
 });
@@ -71,9 +79,37 @@ it("a fixed-lens camera's last roll sets the lens to N/A", async () => {
 it("a camera with no rolls leaves lens and format alone", async () => {
   const user = renderForm();
   await choose(user, "Format", "35mm");
-  await choose(user, "Camera", "Leica M3");
-  await waitFor(() => expect(api.calls.some((c) => c.url.endsWith("cam3/last-roll"))).toBe(true));
+  await choose(user, "Camera", "Pentax MX");
+  await waitFor(() => expect(api.calls.some((c) => c.url.endsWith("cam4/last-roll"))).toBe(true));
   expect(screen.getByLabelText("Format")).toHaveValue("f35");
+});
+
+it("a camera whose last roll used two lenses fills both", async () => {
+  const user = renderForm();
+  await choose(user, "Camera", "Leica M3");
+  await waitFor(() => expect(screen.getByLabelText("Lens 2")).toHaveValue("len2"));
+  expect(screen.getByLabelText("Lens")).toHaveValue("len1");
+});
+
+it("logs a roll shot with two lenses, and can remove one", async () => {
+  const user = renderForm();
+  expect(screen.queryByRole("button", { name: "Add another lens" })).not.toBeInTheDocument();
+  await choose(user, "Lens", "50mm f/1.8");
+  await user.click(screen.getByRole("button", { name: "Add another lens" }));
+  await user.click(screen.getByRole("button", { name: "Add another lens" }));
+  await user.selectOptions(screen.getByLabelText("Lens 2"), "35mm f/2");
+  await user.click(screen.getByRole("button", { name: "Remove lens 3" }));
+  expect(screen.queryByLabelText("Lens 3")).not.toBeInTheDocument();
+  await choose(user, "Camera", "Pentax MX"); // no previous roll, so the lenses stay
+  await waitFor(() => expect(api.calls.some((c) => c.url.endsWith("cam4/last-roll"))).toBe(true));
+  await choose(user, "Format", "35mm");
+  await choose(user, "Film", "Tri-X");
+  await choose(user, "Developer", "HC-110");
+  await user.click(screen.getByRole("button", { name: "Log roll" }));
+
+  await screen.findByText("Roll logged.");
+  const post = api.calls.find((c) => c.method === "POST")!;
+  expect(post.body).toMatchObject({ lens_ids: ["len1", "len2"] });
 });
 
 it("picking a film sets EI to box ISO and updates stops live", async () => {
@@ -143,7 +179,7 @@ it("after save keeps setup fields and clears subject, notes and dev time", async
   const post = api.calls.find((c) => c.method === "POST")!;
   expect(post.body).toMatchObject({
     camera_id: "cam1",
-    lens_id: "len2",
+    lens_ids: ["len2"],
     format_id: "f120",
     film_id: "film1",
     ei: 400,
@@ -169,7 +205,7 @@ it("after save keeps setup fields and clears subject, notes and dev time", async
   // and remembered for next time
   expect(JSON.parse(localStorage.getItem("darkroom.setup")!)).toEqual({
     camera_id: "cam1",
-    lens_id: "len2",
+    lens_ids: ["len2"],
     format_id: "f120",
     developer_id: "dev1",
   });
@@ -178,7 +214,7 @@ it("after save keeps setup fields and clears subject, notes and dev time", async
 it("starts from the remembered setup", async () => {
   localStorage.setItem(
     "darkroom.setup",
-    JSON.stringify({ camera_id: "cam2", lens_id: "", format_id: "f35", developer_id: "dev2" }),
+    JSON.stringify({ camera_id: "cam2", lens_ids: [], format_id: "f35", developer_id: "dev2" }),
   );
   renderForm();
   await waitFor(() => expect(screen.getByLabelText("Camera")).toHaveValue("cam2"));
