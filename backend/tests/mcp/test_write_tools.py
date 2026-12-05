@@ -168,10 +168,10 @@ async def test_stock_and_bulk_tools_work_end_to_end(env: McpEnv, mcp_session: Se
             "structuredContent"
         ]["id"]
         edited = await call_tool(
-            session, "update_roll", {"roll_id": roll_id, "subject": "Docks", "lens": "none"}
+            session, "update_roll", {"roll_id": roll_id, "subject": "Docks", "lenses": ["none"]}
         )
         assert edited["structuredContent"]["subject"] == "Docks"
-        assert edited["structuredContent"]["lens"] is None
+        assert edited["structuredContent"]["lenses"] == []
     finally:
         await session.aclose()
     assert len(await audit_events(env)) == 8
@@ -234,3 +234,21 @@ async def test_gear_tools_add_lens_and_mark_it_sold(env: McpEnv, mcp_session: Se
         await session.aclose()
     events = await audit_events(env)
     assert [e["tool"] for e in events].count("update_gear") == 2
+
+
+async def test_log_roll_with_several_lenses(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        await call_tool(session, "add_reference_item", {"kind": "lenses", "name": "135mm"})
+        logged = await call_tool(
+            session, "log_roll", WRITE_TOOLS["log_roll"] | {"lenses": ["50MM F/1.8", "135mm"]}
+        )
+        roll = logged["structuredContent"]
+        assert [lens["name"] for lens in roll["lenses"]] == ["50mm f/1.8", "135mm"]
+        unknown = await call_tool(
+            session, "update_roll", {"roll_id": roll["id"], "lenses": ["Nope"]}
+        )
+        assert unknown["isError"] is True
+        assert "list_reference_data" in unknown["content"][0]["text"]
+    finally:
+        await session.aclose()

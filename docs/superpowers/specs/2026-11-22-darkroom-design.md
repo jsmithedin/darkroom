@@ -47,7 +47,8 @@ All tables have `id uuid pk`, `created_at`, `updated_at`, `created_by`, `updated
 Archived items stay valid on old rows and are hidden from dropdowns. Reference items are never deleted.
 
 ### rolls
-`dev_date date`, `camera_id`, `lens_id` (null = N/A), `format_id`, `film_id`, `ei numeric(7,2) > 0`, `developer_id`, `dev_time_min numeric(5,2)` (null), `filter_id` (null), `subject`, `notes`, `source` (`factory|bulk`), `counts_against_stock bool default true`.
+`dev_date date`, `camera_id`, `format_id`, `film_id`, `ei numeric(7,2) > 0`, `developer_id`, `dev_time_min numeric(5,2)` (null), `filter_id` (null), `subject`, `notes`, `source` (`factory|bulk`), `counts_against_stock bool default true`.
+- Lenses (#110, 2026-12-05; replaced `lens_id`): `roll_lenses (roll_id, lens_id, position)`, primary key `(roll_id, lens_id)`, unique `(roll_id, position)`, cascade from the roll, restrict from the lens. No audit columns (the rows belong to the roll). Order is as entered, first is the main lens; none means N/A (fixed-lens camera); at most 10. The API takes `lens_ids` and returns `lenses`; a PATCH replaces the whole list.
 Indexes: `dev_date`, `(film_id, ei, developer_id)`, `(camera_id, dev_date)`.
 
 Derived, never stored: year, month, film type, box ISO, stops vs box = log2(EI / box ISO), shown as +2, -1.

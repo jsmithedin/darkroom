@@ -69,7 +69,7 @@ Put the client id and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_
 
 ## CSV export
 
-Settings has an Export section with a download link per table (rolls, stock movements, bulk rolls, cameras, lenses, films, developers, filters, formats, dev time references and settings). The same files come from `GET /api/export/<table>.csv` with a session or a token that has `films:read`, for example `curl -H "Authorization: Bearer drk_..." https://film.jamielab.uk/api/export/rolls.csv -o rolls.csv`, and `GET /api/export` lists the names. The first row is the column names; ids are UUIDs, dates are ISO, money is whole pence and lengths whole millimetres, empty cells are blank. Text that starts with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet does not run it as a formula. Sessions, tokens, OAuth tables and users are never exported.
+Settings has an Export section with a download link per table (rolls, the lenses used on each roll, stock movements, bulk rolls, cameras, lenses, films, developers, filters, formats, dev time references and settings). The same files come from `GET /api/export/<table>.csv` with a session or a token that has `films:read`, for example `curl -H "Authorization: Bearer drk_..." https://film.jamielab.uk/api/export/rolls.csv -o rolls.csv`, and `GET /api/export` lists the names. The first row is the column names; ids are UUIDs, dates are ISO, money is whole pence and lengths whole millimetres, empty cells are blank. Text that starts with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet does not run it as a formula. Sessions, tokens, OAuth tables and users are never exported.
 
 ## Importing the Google Sheet
 
@@ -86,7 +86,7 @@ Locally, from the repository root: `PYTHONPATH=backend uv run python -m app.impo
 
 ## Claude skills
 
-`plugins/darkroom-skills` holds five small skills that teach Claude the routine jobs: `darkroom-stock` (what film I have, what is running low), `darkroom-purchase` (purchases, bulk spools, loading cassettes, giving film away), `darkroom-log-roll` (logging and correcting developed rolls) `darkroom-logs-and-stats` (counts, spend, idle cameras, development times) and `darkroom-gear` (the cameras and lenses owned, marking gear sold). They use the Darkroom connector's tools, so add the connector first. Each skill confirms before it writes anything and cannot delete.
+`plugins/darkroom-skills` holds five small skills that teach Claude the routine jobs: `darkroom-stock` (what film I have, what is running low), `darkroom-purchase` (purchases, bulk spools, loading cassettes, giving film away), `darkroom-log-roll` (logging and correcting developed rolls), `darkroom-logs-and-stats` (counts, spend, idle cameras, development times) and `darkroom-gear` (the cameras and lenses owned, marking gear sold). They use the Darkroom connector's tools, so add the connector first. Each skill confirms before it writes anything and cannot delete.
 
 Install, easiest first (the Desktop routes are not verified yet; see `docs/notes/claude-skills.md`):
 

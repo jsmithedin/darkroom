@@ -28,20 +28,28 @@ describe("setup", () => {
 
   it("round-trips and tolerates junk", () => {
     expect(loadSetup()).toBeNull();
-    const s = { camera_id: "a", lens_id: "b", format_id: "c", developer_id: "d" };
+    const s = { camera_id: "a", lens_ids: ["b", "e"], format_id: "c", developer_id: "d" };
     saveSetup(s);
     expect(loadSetup()).toEqual(s);
+    // A setup saved before several lenses were allowed still loads.
+    localStorage.setItem("darkroom.setup", JSON.stringify({ camera_id: "a", lens_id: "b" }));
+    expect(loadSetup()?.lens_ids).toEqual(["b"]);
     localStorage.setItem("darkroom.setup", "{not json");
     expect(loadSetup()).toBeNull();
   });
 
   it("applyCameraDefaults uses the last roll, and leaves the draft when there is none", () => {
-    const last = { lens: null, format: { id: "f35", name: "35mm" } } as unknown as Roll;
-    expect(applyCameraDefaults({ lens_id: "x", format_id: "y" }, last)).toMatchObject({
-      lens_id: "",
+    const last = { lenses: [], format: { id: "f35", name: "35mm" } } as unknown as Roll;
+    expect(applyCameraDefaults({ lens_ids: ["x"], format_id: "y" }, last)).toMatchObject({
+      lens_ids: [],
       format_id: "f35",
     });
-    const draft = { lens_id: "x", format_id: "y" };
+    const zooms = {
+      lenses: [{ id: "a", name: "A" }, { id: "b", name: "B" }],
+      format: { id: "f35", name: "35mm" },
+    } as unknown as Roll;
+    expect(applyCameraDefaults({}, zooms).lens_ids).toEqual(["a", "b"]);
+    const draft = { lens_ids: ["x"], format_id: "y" };
     expect(applyCameraDefaults(draft, null)).toBe(draft);
   });
 });

@@ -79,14 +79,14 @@ async def test_dev_time_optional_and_decimal(authed: AsyncClient, gear: dict[str
     assert (await add(authed, gear, dev_time_min=9.75))["dev_time_min"] == 9.75
 
 
-async def test_null_lens_means_na(authed: AsyncClient, gear: dict[str, str]) -> None:
-    created = await add(authed, gear, camera_id=gear["camera2"], lens_id=None)
-    assert created["lens"] is None
-    assert (await authed.get(f"/api/rolls/{created['id']}")).json()["lens"] is None
+async def test_no_lenses_means_na(authed: AsyncClient, gear: dict[str, str]) -> None:
+    created = await add(authed, gear, camera_id=gear["camera2"], lens_ids=[])
+    assert created["lenses"] == []
+    assert (await authed.get(f"/api/rolls/{created['id']}")).json()["lenses"] == []
     # also fine when the field is omitted entirely
     body = roll(gear, camera_id=gear["camera2"])
-    del body["lens_id"]
-    assert (await authed.post("/api/rolls", json=body)).json()["lens"] is None
+    del body["lens_ids"]
+    assert (await authed.post("/api/rolls", json=body)).json()["lenses"] == []
 
 
 async def test_filters_combine(authed: AsyncClient, gear: dict[str, str]) -> None:
@@ -142,7 +142,7 @@ async def test_pagination(authed: AsyncClient, gear: dict[str, str]) -> None:
 async def test_last_roll_returns_most_recent_by_dev_date(
     authed: AsyncClient, gear: dict[str, str]
 ) -> None:
-    older_entered_last = await add(authed, gear, dev_date="2026-01-01", lens_id=None)
+    older_entered_last = await add(authed, gear, dev_date="2026-01-01", lens_ids=[])
     newest = await add(authed, gear, dev_date="2026-06-01", format_id=gear["format120"])
     await add(authed, gear, dev_date="2026-03-01", camera_id=gear["camera2"])  # other camera
     resp = await authed.get(f"/api/cameras/{gear['camera']}/last-roll")
@@ -213,11 +213,11 @@ async def test_archived_reference_cannot_be_newly_chosen_but_old_rolls_keep_it(
     assert same.status_code == 200
     # but it cannot be switched to a different archived item
     await authed.post(f"/api/lenses/{gear['lens']}/archive")
-    moved = await authed.patch(f"/api/rolls/{created['id']}", json={"lens_id": gear["lens"]})
+    moved = await authed.patch(f"/api/rolls/{created['id']}", json={"lens_ids": [gear["lens"]]})
     assert moved.status_code == 200  # unchanged value, so still allowed
     other = (await authed.post("/api/lenses", json={"name": "85mm"})).json()
     await authed.post(f"/api/lenses/{other['id']}/archive")
-    refused = await authed.patch(f"/api/rolls/{created['id']}", json={"lens_id": other["id"]})
+    refused = await authed.patch(f"/api/rolls/{created['id']}", json={"lens_ids": [other["id"]]})
     assert refused.status_code == 422
 
 

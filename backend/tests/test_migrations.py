@@ -51,3 +51,57 @@ async def test_user_email_case_insensitive_unique(migrated: str, db_session: Asy
 async def test_models_match_migrations(migrated: str) -> None:
     """`alembic check` fails if the models drift from the migrations."""
     await run_alembic(command.check, alembic_config(migrated))
+
+
+async def test_roll_lens_moves_into_roll_lenses_and_back(
+    migrated: str, engine: AsyncEngine
+) -> None:
+    """0013 copies each roll's single lens to position 0; its downgrade keeps the first."""
+    cfg = alembic_config(migrated)
+    await run_alembic(command.downgrade, cfg, "0012")
+    try:
+        async with engine.begin() as conn:
+            for table in ("rolls", "cameras", "lenses", "films", "developers"):
+                await conn.execute(text(f"delete from {table}"))
+            ids = {}
+            for table, extra in (
+                ("cameras", ""),
+                ("lenses", ""),
+                ("developers", ""),
+                ("films", ", type, box_iso"),
+            ):
+                values = ", 'bw', 400" if extra else ""
+                ids[table] = (
+                    await conn.execute(
+                        text(f"insert into {table} (name{extra}) values ('m'{values}) returning id")
+                    )
+                ).scalar_one()
+            fmt = (await conn.execute(text("select id from formats limit 1"))).scalar_one()
+            for lens_id in (ids["lenses"], None):
+                await conn.execute(
+                    text(
+                        "insert into rolls (dev_date, camera_id, lens_id, format_id, film_id, ei,"
+                        " developer_id) values ('2026-01-01', :c, :l, :f, :fi, 400, :d)"
+                    ),
+                    {
+                        "c": ids["cameras"],
+                        "l": lens_id,
+                        "f": fmt,
+                        "fi": ids["films"],
+                        "d": ids["developers"],
+                    },
+                )
+        await run_alembic(command.upgrade, cfg, "0013")
+        async with engine.connect() as conn:
+            rows = (await conn.execute(text("select lens_id, position from roll_lenses"))).all()
+        assert [tuple(r) for r in rows] == [(ids["lenses"], 0)]
+
+        await run_alembic(command.downgrade, cfg, "0012")
+        async with engine.connect() as conn:
+            kept = (await conn.execute(text("select lens_id from rolls order by lens_id"))).all()
+        assert sorted(str(r[0]) for r in kept) == sorted([str(ids["lenses"]), "None"])
+    finally:
+        await run_alembic(command.upgrade, cfg, "head")
+        async with engine.begin() as conn:
+            for table in ("rolls", "cameras", "lenses", "films", "developers"):
+                await conn.execute(text(f"delete from {table}"))

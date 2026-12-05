@@ -8,9 +8,11 @@ from sqlalchemy import (
     Date,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -36,9 +38,6 @@ class Roll(AuditMixin, Base):
 
     dev_date: Mapped[date] = mapped_column(Date)
     camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id", ondelete="RESTRICT"))
-    lens_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("lenses.id", ondelete="RESTRICT"), default=None
-    )  # null means N/A (fixed-lens camera)
     format_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("formats.id", ondelete="RESTRICT"))
     film_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("films.id", ondelete="RESTRICT"))
     ei: Mapped[Decimal] = mapped_column(Numeric(7, 2))
@@ -55,8 +54,43 @@ class Roll(AuditMixin, Base):
     counts_against_stock: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
     camera: Mapped[Camera] = relationship(lazy="joined")
-    lens: Mapped[Lens | None] = relationship(lazy="joined")
+    # In the order given; the first is the main lens. Empty means N/A (fixed-lens camera).
+    lens_links: Mapped[list["RollLens"]] = relationship(
+        lazy="selectin",
+        order_by="RollLens.position",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
     format: Mapped[Format] = relationship(lazy="joined")
     film: Mapped[Film] = relationship(lazy="joined")
     developer: Mapped[Developer] = relationship(lazy="joined")
     filter: Mapped[Filter | None] = relationship(lazy="joined")
+
+    @property
+    def lenses(self) -> list[Lens]:
+        return [link.lens for link in self.lens_links]
+
+    @property
+    def lens_ids(self) -> list[uuid.UUID]:
+        return [link.lens_id for link in self.lens_links]
+
+
+class RollLens(Base):
+    """One lens used on a roll (#110). No audit columns: the rows belong to the roll."""
+
+    __tablename__ = "roll_lenses"
+    __table_args__ = (
+        UniqueConstraint("roll_id", "position"),
+        CheckConstraint("position >= 0", name="position_non_negative"),
+        Index("ix_roll_lenses_lens_id", "lens_id"),
+    )
+
+    roll_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("rolls.id", ondelete="CASCADE"), primary_key=True
+    )
+    lens_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("lenses.id", ondelete="RESTRICT"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(Integer)
+
+    lens: Mapped[Lens] = relationship(lazy="joined")

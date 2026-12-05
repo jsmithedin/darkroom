@@ -145,7 +145,7 @@ def roll_body(g: dict[str, str], **over: Any) -> dict[str, Any]:
     body: dict[str, Any] = {
         "dev_date": "2026-11-01",
         "camera_id": g["camera"],
-        "lens_id": g["lens"],
+        "lens_ids": [g["lens"]],
         "format_id": g["format35"],
         "film_id": g["film"],
         "ei": 400,

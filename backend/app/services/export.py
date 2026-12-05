@@ -28,6 +28,7 @@ EXPORT_TABLES: tuple[str, ...] = (
     "films",
     "formats",
     "lenses",
+    "roll_lenses",
     "rolls",
     "settings",
     "stock_movements",

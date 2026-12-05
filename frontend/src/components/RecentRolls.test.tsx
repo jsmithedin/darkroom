@@ -8,7 +8,7 @@ const roll = {
   id: "r1",
   dev_date: "2026-11-01",
   camera: { id: "cam1", name: "Nikon FM2" },
-  lens: null,
+  lenses: [],
   format: { id: "f35", name: "35mm" },
   film: { id: "film1", name: "Tri-X", type: "bw", box_iso: 400 },
   ei: 800,

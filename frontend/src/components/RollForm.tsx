@@ -29,7 +29,7 @@ function emptyDraft(): RollDraft {
   return {
     dev_date: todayLocal(),
     camera_id: setup?.camera_id ?? "",
-    lens_id: setup?.lens_id ?? "",
+    lens_ids: setup?.lens_ids ?? [],
     format_id: setup?.format_id ?? "",
     film_id: "",
     ei: "",
@@ -49,11 +49,48 @@ function afterSave(d: RollDraft): RollDraft {
     ...emptyDraft(),
     dev_date: d.dev_date,
     camera_id: d.camera_id,
-    lens_id: d.lens_id,
+    lens_ids: d.lens_ids,
     format_id: d.format_id,
     developer_id: d.developer_id,
     source: d.source,
   };
+}
+
+const MAX_LENSES = 10;
+
+/** One lens select per lens used; more can be added when the lens was changed mid-roll. */
+function LensPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+  const rows = value.length ? value : [""];
+  return (
+    <div className="stack lenses">
+      {rows.map((id, i) => (
+        <div className="row" key={i}>
+          <RefSelect
+            kind="lenses"
+            label={i === 0 ? "Lens" : `Lens ${i + 1}`}
+            value={id}
+            onChange={(picked) => onChange(rows.map((x, j) => (j === i ? picked : x)))}
+            emptyLabel={i === 0 ? "N/A" : "Choose…"}
+          />
+          {i > 0 && (
+            <button
+              type="button"
+              className="button"
+              aria-label={`Remove lens ${i + 1}`}
+              onClick={() => onChange(rows.filter((_, j) => j !== i))}
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      ))}
+      {rows[0] && rows.length < MAX_LENSES && (
+        <button type="button" className="button" onClick={() => onChange([...rows, ""])}>
+          Add another lens
+        </button>
+      )}
+    </div>
+  );
 }
 
 interface Props {
@@ -113,7 +150,7 @@ export function RollForm({ roll, onDone }: Props) {
         if (editing) return onDone?.();
         saveSetup({
           camera_id: draft.camera_id,
-          lens_id: draft.lens_id,
+          lens_ids: [...new Set(draft.lens_ids.filter(Boolean))],
           format_id: draft.format_id,
           developer_id: draft.developer_id,
         });
@@ -140,13 +177,7 @@ export function RollForm({ roll, onDone }: Props) {
         />
       </label>
       <RefSelect kind="cameras" label="Camera" value={draft.camera_id} onChange={pickCamera} required />
-      <RefSelect
-        kind="lenses"
-        label="Lens"
-        value={draft.lens_id}
-        onChange={(id) => set("lens_id", id)}
-        emptyLabel="N/A"
-      />
+      <LensPicker value={draft.lens_ids} onChange={(ids) => set("lens_ids", ids)} />
       <RefSelect
         kind="formats"
         label="Format"

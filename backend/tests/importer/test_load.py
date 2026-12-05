@@ -17,7 +17,16 @@ from app.importer.parse import (
     PurchaseRow,
     RollRow,
 )
-from app.models import BulkRoll, Camera, Film, ImportLedger, Roll, StockMovement, User
+from app.models import (
+    BulkRoll,
+    Camera,
+    Film,
+    ImportLedger,
+    Roll,
+    RollLens,
+    StockMovement,
+    User,
+)
 from app.services.stock import current_stock
 
 
@@ -86,6 +95,7 @@ async def test_identical_rows_kept_once_each(db_session: AsyncSession, actor: ob
     assert first.inserted["tracker"] == 3
     # The two identical rows are two rolls; the third differs only by name case and date.
     assert await count(db_session, Roll) == 3
+    assert await count(db_session, RollLens) == 3  # the sheet's one lens, at position 0
     again = await load_all(db_session, sheet(), actor)  # type: ignore[arg-type]
     assert await count(db_session, Roll) == 3
     assert again.total_inserted == 0

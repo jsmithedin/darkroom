@@ -49,7 +49,9 @@ async def test_rows_are_exported_with_their_values(
     assert cell["notes"] == "'=HYPERLINK(1)"  # kept inert in a spreadsheet
     assert cell["subject"] == "a, b"  # commas are quoted, not split
     assert cell["counts_against_stock"] == "false"
-    assert cell["lens_id"] != "None"
+    lens_rows = parse((await authed.get("/api/export/roll_lenses.csv")).text)
+    assert lens_rows[0] == ["roll_id", "lens_id", "position"]
+    assert lens_rows[1] == [created.json()["id"], gear["lens"], "0"]
 
 
 async def test_numbers_and_empty_values_are_not_mangled(
