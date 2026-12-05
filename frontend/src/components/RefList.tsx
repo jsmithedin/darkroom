@@ -2,6 +2,10 @@ import { type FormEvent, useState } from "react";
 import {
   FILM_TYPE_LABELS,
   type FilmType,
+  GEAR_STATUS_LABELS,
+  type GearStatus,
+  isGear,
+  lensSpec,
   type RefInput,
   type RefItem,
   type RefKind,
@@ -33,13 +37,27 @@ function RefForm({
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [type, setType] = useState<FilmType>(initial?.type ?? "bw");
   const [boxIso, setBoxIso] = useState(initial?.box_iso ? String(initial.box_iso) : "");
+  const [status, setStatus] = useState<GearStatus>(initial?.status ?? "owned");
+  const [mount, setMount] = useState(initial?.mount ?? "");
+  const [focalMin, setFocalMin] = useState(numberText(initial?.focal_min_mm));
+  const [focalMax, setFocalMax] = useState(numberText(initial?.focal_max_mm));
+  const [aperture, setAperture] = useState(numberText(initial?.max_aperture));
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const values: RefInput = { name: name.trim() };
+    if (isGear(kind)) {
+      values.status = status;
+      values.mount = mount.trim() || null;
+      values.notes = notes.trim() || null;
+    }
     if (kind === "cameras") {
       values.fixed_lens = fixedLens;
-      values.notes = notes.trim() || null;
+    }
+    if (kind === "lenses") {
+      values.focal_min_mm = focalMin ? Number(focalMin) : null;
+      values.focal_max_mm = focalMax ? Number(focalMax) : null;
+      values.max_aperture = aperture ? Number(aperture) : null;
     }
     if (kind === "films") {
       values.type = type;
@@ -54,21 +72,86 @@ function RefForm({
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
       </label>
-      {kind === "cameras" && (
+      {isGear(kind) && (
         <>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={fixedLens}
-              onChange={(e) => setFixedLens(e.target.checked)}
-            />
-            Fixed lens
-          </label>
           <label>
-            Notes
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
+            Status
+            <select value={status} onChange={(e) => setStatus(e.target.value as GearStatus)}>
+              {(Object.keys(GEAR_STATUS_LABELS) as GearStatus[]).map((s) => (
+                <option key={s} value={s}>
+                  {GEAR_STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {status !== "owned" && (initial?.status ?? "owned") === "owned" && (
+            <p className="small">Saving archives it, so it leaves the logging lists.</p>
+          )}
+          <label>
+            Mount
+            <input
+              value={mount}
+              onChange={(e) => setMount(e.target.value)}
+              maxLength={100}
+              placeholder="e.g. Nikon F"
+            />
           </label>
         </>
+      )}
+      {kind === "cameras" && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={fixedLens}
+            onChange={(e) => setFixedLens(e.target.checked)}
+          />
+          Fixed lens
+        </label>
+      )}
+      {kind === "lenses" && (
+        <>
+          <div className="row">
+            <label>
+              Focal length (mm)
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={focalMin}
+                onChange={(e) => setFocalMin(e.target.value)}
+              />
+            </label>
+            <label>
+              Zoom to (mm)
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={focalMax}
+                onChange={(e) => setFocalMax(e.target.value)}
+              />
+            </label>
+          </div>
+          <label>
+            Max aperture (f/)
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0.1}
+              step={0.1}
+              value={aperture}
+              onChange={(e) => setAperture(e.target.value)}
+            />
+          </label>
+        </>
+      )}
+      {isGear(kind) && (
+        <label>
+          Notes
+          <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
+        </label>
       )}
       {kind === "films" && (
         <>
@@ -115,9 +198,20 @@ function RefForm({
   );
 }
 
-function describe(kind: RefKind, item: RefItem): string {
-  if (kind === "cameras") {
-    return [item.fixed_lens ? "Fixed lens" : "", item.notes ?? ""].filter(Boolean).join(" · ");
+function numberText(value: number | null | undefined): string {
+  return value == null ? "" : String(value);
+}
+
+export function describe(kind: RefKind, item: RefItem): string {
+  if (isGear(kind)) {
+    return [
+      kind === "lenses" ? lensSpec(item) : "",
+      item.mount ?? "",
+      item.fixed_lens ? "Fixed lens" : "",
+      item.notes ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   if (kind === "films" && item.type) {
     return `${FILM_TYPE_LABELS[item.type]} · ISO ${item.box_iso}`;
@@ -130,6 +224,7 @@ function Row({ kind, item }: { kind: RefKind; item: RefItem }) {
   const update = useUpdateRef(kind);
   const archive = useArchiveRef(kind);
   const extra = describe(kind, item);
+  const gone = item.status !== undefined && item.status !== "owned";
 
   if (editing) {
     return (
@@ -153,21 +248,27 @@ function Row({ kind, item }: { kind: RefKind; item: RefItem }) {
     <li className={item.archived_at ? "muted" : ""}>
       <div className="row spread">
         <strong>{item.name}</strong>
-        {item.archived_at && <span className="badge">archived</span>}
+        {gone && item.status ? (
+          <span className="badge">{GEAR_STATUS_LABELS[item.status].toLowerCase()}</span>
+        ) : (
+          item.archived_at && <span className="badge">archived</span>
+        )}
       </div>
       {extra && <div className="small">{extra}</div>}
       <div className="row">
         <button type="button" className="button" onClick={() => setEditing(true)}>
           Edit
         </button>
-        <button
-          type="button"
-          className="button"
-          disabled={archive.isPending}
-          onClick={() => archive.mutate({ id: item.id, archive: !item.archived_at })}
-        >
-          {item.archived_at ? "Unarchive" : "Archive"}
-        </button>
+        {!gone && (
+          <button
+            type="button"
+            className="button"
+            disabled={archive.isPending}
+            onClick={() => archive.mutate({ id: item.id, archive: !item.archived_at })}
+          >
+            {item.archived_at ? "Unarchive" : "Archive"}
+          </button>
+        )}
       </div>
       {archive.isError && (
         <p role="alert" className="error">

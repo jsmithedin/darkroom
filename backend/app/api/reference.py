@@ -1,7 +1,7 @@
 import uuid
 from dataclasses import dataclass
 from enum import Enum
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -30,7 +30,7 @@ class Spec:
 
 SPECS = [
     Spec(RefKind.CAMERAS, s.CameraCreate, s.CameraUpdate, s.CameraOut),
-    Spec(RefKind.LENSES, s.NamedCreate, s.NamedUpdate, s.ItemOut),
+    Spec(RefKind.LENSES, s.LensCreate, s.LensUpdate, s.LensOut),
     Spec(RefKind.DEVELOPERS, s.NamedCreate, s.NamedUpdate, s.ItemOut),
     Spec(RefKind.FILTERS, s.NamedCreate, s.NamedUpdate, s.ItemOut),
     Spec(RefKind.FILMS, s.FilmCreate, s.FilmUpdate, s.FilmOut),
@@ -41,6 +41,8 @@ SPECS = [
 def _translate(exc: Exception) -> HTTPException:
     if isinstance(exc, svc.NotFoundError):
         return HTTPException(status_code=404, detail=str(exc))
+    if isinstance(exc, svc.InvalidItemError):
+        return HTTPException(status_code=422, detail=str(exc))
     return HTTPException(status_code=409, detail=str(exc))
 
 
@@ -60,7 +62,7 @@ def add_routes(spec: Spec) -> None:
         data = body.model_dump()  # type: ignore[attr-defined]
         try:
             return await svc.create_item(db, kind, data, who.user_id)
-        except svc.DuplicateNameError as exc:
+        except (svc.DuplicateNameError, svc.InvalidItemError) as exc:
             raise _translate(exc) from exc
 
     @router.patch(path + "/{item_id}", response_model=out, tags=tags, name=f"update_{kind.value}")
@@ -73,7 +75,7 @@ def add_routes(spec: Spec) -> None:
         data = body.model_dump(exclude_unset=True)  # type: ignore[attr-defined]
         try:
             return await svc.update_item(db, kind, item_id, data, who.user_id)
-        except (svc.NotFoundError, svc.DuplicateNameError) as exc:
+        except (svc.NotFoundError, svc.DuplicateNameError, svc.InvalidItemError) as exc:
             raise _translate(exc) from exc
 
     @router.post(
@@ -94,9 +96,16 @@ def add_routes(spec: Spec) -> None:
     async def unarchive(item_id: uuid.UUID, who: Writer, db: Db) -> object:
         try:
             return await svc.unarchive_item(db, kind, item_id, who.user_id)
-        except svc.NotFoundError as exc:
+        except (svc.NotFoundError, svc.GoneItemError) as exc:
             raise _translate(exc) from exc
 
 
 for _spec in SPECS:
     add_routes(_spec)
+
+
+@router.get("/inventory", response_model=s.InventoryOut, tags=["inventory"])
+async def inventory(_: Reader, db: Db, status: svc.InventoryStatus = "owned") -> dict[str, Any]:
+    """Cameras and lenses with one ownership status (default owned; `all` for every one)."""
+    cameras, lenses = await svc.inventory(db, status)
+    return {"cameras": cameras, "lenses": lenses}

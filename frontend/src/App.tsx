@@ -4,6 +4,7 @@ import { AppShell } from "./components/AppShell";
 import { SettingsLayout } from "./components/SettingsLayout";
 import { Audit } from "./pages/Audit";
 import { DevTimes } from "./pages/DevTimes";
+import { Inventory } from "./pages/Inventory";
 import { Login } from "./pages/Login";
 import { LogRoll } from "./pages/LogRoll";
 import { Purchases } from "./pages/Purchases";
@@ -32,6 +33,7 @@ export function App() {
               </Suspense>
             } />
           <Route path="/dev-times" element={<DevTimes />} />
+          <Route path="/inventory" element={<Inventory />} />
           <Route path="/audit" element={<Audit />} />
           <Route path="/settings" element={<SettingsLayout />}>
             <Route index element={<Settings />} />

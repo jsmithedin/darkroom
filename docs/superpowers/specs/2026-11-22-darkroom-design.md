@@ -41,6 +41,7 @@ All tables have `id uuid pk`, `created_at`, `updated_at`, `created_by`, `updated
 - `users`: `email` (citext unique), `name`, `google_sub` (unique), `is_active`. Upserted on first allowed login. The allowlist lives in config.
 - `settings` (single row): `leader_mm` (250), `frame_pitch_mm` (38), `timezone` ("Europe/London"). `CHECK > 0`.
 - `formats`, `cameras`, `lenses`, `developers`, `filters`: `name` (unique), `archived_at`. `cameras` also has `fixed_lens bool` and `notes`.
+- Inventory (#108, added 2026-12-05): `cameras` and `lenses` are also the inventory of gear owned; one row is one physical item. Both have `status` (`owned|sold|given_away|broken`, default `owned`), `mount` (text) and `notes`. `lenses` adds `focal_min_mm`, `focal_max_mm` (null for a prime; needs a minimum and must not be shorter) and `max_aperture` (`numeric(4,1)` f-number). A status other than `owned` archives the item (CHECK `status = 'owned' or archived_at is not null`); returning to `owned` unarchives it; unarchiving a gone item is refused. No serial numbers, condition, dates or prices.
 - `films`: `name` (unique), `type` (`bw|colour|slide`), `box_iso int > 0`, `archived_at`.
 
 Archived items stay valid on old rows and are hidden from dropdowns. Reference items are never deleted.
@@ -122,8 +123,8 @@ For a selected year (default current) against the previous year: rolls per month
 
 Typed with Pydantic models; descriptions written for an LLM. Every write runs through the same service layer and is recorded in `audit_events`.
 
-- Read (`films:read`): `list_rolls` (date range, film, camera, developer, source, text search), `get_stock`, `get_bulk_rolls`, `get_stats` (year), `get_dev_times` (film, EI, developer), `list_reference_data`.
-- Write (`films:write`): `log_roll`, `update_roll`, `record_purchase`, `record_bulk_load`, `record_given_away`, `record_stock_adjustment`, `create_bulk_roll`, `update_bulk_roll`, `add_reference_item`.
+- Read (`films:read`): `list_rolls` (date range, film, camera, developer, source, text search), `get_stock`, `get_bulk_rolls`, `get_stats` (year), `get_dev_times` (film, EI, developer), `list_reference_data`, `get_inventory` (status).
+- Write (`films:write`): `log_roll`, `update_roll`, `record_purchase`, `record_bulk_load`, `record_given_away`, `record_stock_adjustment`, `create_bulk_roll`, `update_bulk_roll`, `add_reference_item`, `update_gear` (camera or lens status and details).
 - No delete tools.
 - `films:write` implies `films:read` (the spec requires scope hierarchies to be accounted for).
 - A blocked stock write returns a clear tool error naming the missing purchase or recount.

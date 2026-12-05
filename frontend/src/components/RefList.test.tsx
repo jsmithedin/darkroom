@@ -98,3 +98,46 @@ it("archives an item, hides it, and shows it again under 'Show archived'", async
   await user.click(screen.getByRole("button", { name: "Unarchive" }));
   await waitFor(() => expect(screen.queryByText("archived")).not.toBeInTheDocument());
 });
+
+it("edits a lens's inventory details and status", async () => {
+  const lens = {
+    id: "9", name: "Nikkor 50", archived_at: null, status: "owned", mount: null, notes: null,
+    focal_min_mm: null, focal_max_mm: null, max_aperture: null,
+  };
+  const sent: unknown[] = [];
+  vi.mocked(fetch).mockImplementation(async (input, init = {}) => {
+    const url = String(input);
+    if (url.startsWith("/api/lenses") && (init.method ?? "GET") === "GET") return reply([lens]);
+    if (url === "/api/lenses/9" && init.method === "PATCH") {
+      const body = JSON.parse(init.body as string);
+      sent.push(body);
+      Object.assign(lens, body, { archived_at: "2026-12-05T00:00:00Z" });
+      return reply(lens);
+    }
+    throw new Error(`unexpected ${url}`);
+  });
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <RefList kind="lenses" singular="lens" />
+    </QueryClientProvider>,
+  );
+  await screen.findByText("Nikkor 50");
+  await user.click(screen.getByRole("button", { name: "Edit" }));
+  expect(screen.queryByLabelText("Fixed lens")).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText("Mount"), "Nikon F");
+  await user.type(screen.getByLabelText("Focal length (mm)"), "50");
+  await user.type(screen.getByLabelText("Max aperture (f/)"), "1.4");
+  await user.selectOptions(screen.getByLabelText("Status"), "sold");
+  expect(screen.getByText(/Saving archives it/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText("50mm f/1.4 · Nikon F")).toBeInTheDocument();
+  expect(sent[0]).toMatchObject({
+    status: "sold", mount: "Nikon F", focal_min_mm: 50, focal_max_mm: null, max_aperture: 1.4,
+  });
+  expect(screen.getByText("sold")).toBeInTheDocument();
+  // A gone item cannot be unarchived from here: mark it owned instead.
+  expect(screen.queryByRole("button", { name: "Unarchive" })).not.toBeInTheDocument();
+});

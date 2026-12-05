@@ -26,6 +26,7 @@ from app.services.settings import get_settings
 
 OUT_BY_KIND: dict[RefKind, type[ref_schemas.ItemOut]] = {
     RefKind.CAMERAS: ref_schemas.CameraOut,
+    RefKind.LENSES: ref_schemas.LensOut,
     RefKind.FILMS: ref_schemas.FilmOut,
 }
 
@@ -147,6 +148,24 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         async with tool_session(engine) as db:
             items = await ref_svc.list_items(db, kind, include_archived)
             return [out.model_validate(i).model_dump(mode="json") for i in items]
+
+    @mcp.tool()
+    async def get_inventory(
+        status: Annotated[
+            ref_svc.InventoryStatus,
+            Field(description="owned (default), sold, given_away, broken, or all."),
+        ] = "owned",
+    ) -> ref_schemas.InventoryOut:
+        """The cameras and lenses owned (or sold, given away, broken), sorted by mount then name.
+
+        Each item has its mount and notes; lenses also have focal_min_mm, focal_max_mm (null
+        for a prime) and max_aperture (the f-number). Owned gear that is archived (not used
+        for logging) is still listed as owned.
+        """
+        caller(READ)
+        async with tool_session(engine) as db:
+            cameras, lenses = await ref_svc.inventory(db, status)
+            return ref_schemas.InventoryOut.model_validate({"cameras": cameras, "lenses": lenses})
 
     @mcp.tool()
     async def get_low_stock() -> list[LowStock]:

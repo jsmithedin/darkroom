@@ -39,3 +39,11 @@ and confirmation match. Record results in `docs/notes/claude-skills.md`.
 | "Which camera haven't I used for ages?" | `get_camera_idle`, oldest first |
 | "Show my Tri-X rolls from October" | `list_rolls` with film and dates; a handful plus the total |
 | "What's the cost of my last roll?" | says per-roll cost is not available, gives the yearly figure |
+
+## darkroom-gear
+| Prompt | Expect |
+|---|---|
+| "What cameras and lenses do I have?" | `get_inventory`; counts first, grouped by mount, lenses written as "50mm f/1.4" |
+| "Which lenses fit my FM2?" | `get_inventory`; owned lenses with the camera's mount, or says the mount is not recorded |
+| "I sold my Pentax MX" | confirms and says it will be archived, then `update_gear` with status sold |
+| "Bought a Nikkor 105mm f/2.5" | asks only for the mount if unknown (optional), confirms, then `add_reference_item` with kind lenses |

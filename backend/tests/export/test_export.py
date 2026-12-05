@@ -142,3 +142,27 @@ async def test_openapi_declares_csv(authed: AsyncClient) -> None:
     spec = (await authed.get("/api/openapi.json")).json()
     ok = spec["paths"]["/api/export/{table}.csv"]["get"]["responses"]["200"]
     assert "text/csv" in ok["content"]
+
+
+async def test_gear_inventory_columns_exported(authed: AsyncClient) -> None:
+    await authed.post(
+        "/api/lenses",
+        json={
+            "name": "Old zoom",
+            "mount": "Nikon F",
+            "focal_min_mm": 28,
+            "focal_max_mm": 85,
+            "max_aperture": 3.5,
+            "status": "sold",
+        },
+    )
+    rows = parse((await authed.get("/api/export/lenses.csv")).text)
+    record = dict(zip(rows[0], rows[1], strict=True))
+    assert record["status"] == "sold"
+    assert record["mount"] == "Nikon F"
+    assert (record["focal_min_mm"], record["focal_max_mm"], record["max_aperture"]) == (
+        "28",
+        "85",
+        "3.5",
+    )
+    assert record["archived_at"]
