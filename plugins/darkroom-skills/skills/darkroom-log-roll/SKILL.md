@@ -8,8 +8,8 @@ description: Log a developed roll of film in Darkroom. Use when the person says 
 A log entry records a roll that has been developed: date, camera, lens, film, EI, developer, development time and notes. It also uses one roll of stock.
 
 ## Tools
-- `log_roll`: dev_date, camera, film, ei, developer (all required); format (default 35mm), lenses (list of names in the order used, several if the lens was changed mid-roll; [] for a fixed-lens camera), dev_time_min, filter, subject, notes, source ("factory", or "bulk" for hand-rolled cassettes).
-- `update_roll`: roll_id plus only the fields to change.
+- `log_roll`: dev_date, camera, film, ei, developer (all required); format (default 35mm), lenses (list of names in the order used, several if the lens was changed mid-roll; [] for a fixed-lens camera), dev_time_min, filter, subject, notes, source ("factory", or "bulk" for hand-rolled cassettes), counts_against_stock (default true; false for an old roll that must not be taken from stock).
+- `update_roll`: roll_id plus only the fields to change, including source and counts_against_stock. To empty filter, subject, notes or dev_time_min, list it in `clear`.
 - `list_rolls`: find a roll (and the last one for a camera). `get_dev_times`: times used before for a film, EI and developer.
 - `get_stock`, `record_purchase`, `record_stock_adjustment`: for stock problems.
 
@@ -21,6 +21,7 @@ A log entry records a roll that has been developed: date, camera, lens, film, EI
    - **EI:** if not stated, offer the film's box speed from `list_reference_data` (films), but ask, since pushing and pulling is common.
    - **Development time:** if missing, call `get_dev_times` for the film, EI and developer and offer the most recent logged time or the reference time. Leave it blank if the person says they do not know; never invent one.
    - **Source:** use "bulk" only if the person says the cassette was hand-rolled from bulk.
+   - **Stock:** if the person is backfilling an old roll, or says its film was never recorded as stock, set counts_against_stock to false and say so.
 3. Confirm in one line: "Log Tri-X (35mm) in the FM2 with the 50mm, EI 800, HC-110 for 9 min, developed 2026-11-20?" Then call `log_roll`.
 4. Report the result briefly (date, film, camera, and the stops over or under box speed if the tool returns it).
 

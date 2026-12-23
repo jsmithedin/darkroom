@@ -120,6 +120,10 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         source: Annotated[
             Literal["factory", "bulk"], Field(description="'bulk' if hand-rolled.")
         ] = "factory",
+        counts_against_stock: Annotated[
+            bool,
+            Field(description="False for an old roll that must not be taken from stock."),
+        ] = True,
     ) -> RollOut:
         """Log a developed roll. Uses one roll of stock, and fails if none is recorded.
 
@@ -143,6 +147,7 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                     subject=subject,
                     notes=notes,
                     source=source,
+                    counts_against_stock=counts_against_stock,
                 )
                 return RollOut.model_validate(await rolls_svc.create_roll(db, who, body))
 
@@ -164,8 +169,20 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         filter: str | None = None,
         subject: Annotated[str | None, Field(max_length=5000)] = None,
         notes: Annotated[str | None, Field(max_length=5000)] = None,
+        source: Literal["factory", "bulk"] | None = None,
+        counts_against_stock: Annotated[
+            bool | None,
+            Field(description="Whether this roll is taken from stock."),
+        ] = None,
+        clear: Annotated[
+            list[Literal["filter", "subject", "notes", "dev_time_min"]] | None,
+            Field(description="Fields to empty. Lenses are cleared with lenses: []."),
+        ] = None,
     ) -> RollOut:
-        """Change fields of a logged roll. Only the fields you pass change."""
+        """Change fields of a logged roll. Only the fields you pass change.
+
+        A field left out (or null) is unchanged; to empty one, name it in `clear`.
+        """
         who = caller(WRITE)
         async with tool_session(engine) as db:
 
@@ -188,9 +205,16 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                     ("dev_time_min", dev_time_min),
                     ("subject", subject),
                     ("notes", notes),
+                    ("source", source),
+                    ("counts_against_stock", counts_against_stock),
                 ):
                     if plain is not None:
                         changes[key] = plain
+                for field in clear or []:
+                    key = "filter_id" if field == "filter" else field
+                    if key in changes:
+                        raise ToolError(f"{field} is both set and cleared: pick one.")
+                    changes[key] = None
                 if not changes:
                     raise ToolError("Nothing to change: pass at least one field.")
                 updated = await rolls_svc.update_roll(db, who, roll_id, RollUpdate(**changes))
