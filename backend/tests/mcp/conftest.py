@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.auth.identity import READ, WRITE
@@ -206,4 +207,7 @@ async def seed(env: McpEnv) -> dict[str, str]:
             json={"label": "Bulk 1", "film_id": g["film"], "length_mm": 30_000_000 // 1000},
         )
         assert resp.status_code == 201, resp.text
+    # the seeding is itself a token write; tests of Activity start from an empty list
+    async with env.engine.begin() as conn:
+        await conn.execute(text("delete from audit_events"))
     return g

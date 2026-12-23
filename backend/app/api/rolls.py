@@ -5,16 +5,25 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.principal import READ, WRITE, Principal, require_scope
+from app.auth.principal import (
+    READ,
+    WRITE,
+    Principal,
+    require_scope,
+    require_session_principal,
+)
 from app.db import get_session
 from app.models.reference import Camera
 from app.schemas.rolls import RollIn, RollOut, RollPage, RollUpdate
 from app.services import rolls as svc
+from app.services.audit import audit_rest_write
 
 router = APIRouter(prefix="/api", tags=["rolls"])
 
 Reader = Annotated[Principal, Depends(require_scope(READ))]
 Writer = Annotated[Principal, Depends(require_scope(WRITE))]
+# Deletes are for the person at the app, never a token.
+Browser = Annotated[Principal, Depends(require_session_principal)]
 Db = Annotated[AsyncSession, Depends(get_session)]
 
 
@@ -45,7 +54,7 @@ async def create_roll(body: RollIn, who: Writer, db: Db) -> RollOut:
         roll = await svc.create_roll(db, who, body)
     except svc.InvalidReferenceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return RollOut.model_validate(roll)
+    return await audit_rest_write(db, who, "log_roll", "roll", RollOut.model_validate(roll))
 
 
 @router.get("/rolls/{roll_id}")
@@ -64,11 +73,11 @@ async def update_roll(roll_id: uuid.UUID, body: RollUpdate, who: Writer, db: Db)
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except svc.InvalidReferenceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return RollOut.model_validate(roll)
+    return await audit_rest_write(db, who, "update_roll", "roll", RollOut.model_validate(roll))
 
 
 @router.delete("/rolls/{roll_id}", status_code=204)
-async def delete_roll(roll_id: uuid.UUID, who: Writer, db: Db) -> Response:
+async def delete_roll(roll_id: uuid.UUID, who: Browser, db: Db) -> Response:
     try:
         await svc.delete_roll(db, who, roll_id)
     except svc.NotFoundError as exc:

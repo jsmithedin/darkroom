@@ -7,11 +7,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.principal import READ, WRITE, Principal, require_scope
+from app.auth.principal import (
+    READ,
+    WRITE,
+    Principal,
+    require_scope,
+)
 from app.db import get_session
 from app.models.reference import RefKind
 from app.schemas import reference as s
 from app.services import reference as svc
+from app.services.audit import audit_rest_write
 
 router = APIRouter(prefix="/api")
 
@@ -46,6 +52,13 @@ def _translate(exc: Exception) -> HTTPException:
     return HTTPException(status_code=409, detail=str(exc))
 
 
+async def _written(
+    db: AsyncSession, who: Principal, action: str, spec: Spec, item: object
+) -> s.ItemOut:
+    out = spec.out.model_validate(item)
+    return await audit_rest_write(db, who, f"{action}_reference_item", spec.kind.value, out)
+
+
 def add_routes(spec: Spec) -> None:
     """Register list/create/update/archive/unarchive for one reference kind."""
     kind, out = spec.kind, spec.out
@@ -61,9 +74,10 @@ def add_routes(spec: Spec) -> None:
     async def create(body: create_model, who: Writer, db: Db) -> object:  # type: ignore[valid-type]
         data = body.model_dump()  # type: ignore[attr-defined]
         try:
-            return await svc.create_item(db, kind, data, who.user_id)
+            item = await svc.create_item(db, kind, data, who.user_id)
         except (svc.DuplicateNameError, svc.InvalidItemError) as exc:
             raise _translate(exc) from exc
+        return await _written(db, who, "add", spec, item)
 
     @router.patch(path + "/{item_id}", response_model=out, tags=tags, name=f"update_{kind.value}")
     async def update(
@@ -74,18 +88,20 @@ def add_routes(spec: Spec) -> None:
     ) -> object:
         data = body.model_dump(exclude_unset=True)  # type: ignore[attr-defined]
         try:
-            return await svc.update_item(db, kind, item_id, data, who.user_id)
+            item = await svc.update_item(db, kind, item_id, data, who.user_id)
         except (svc.NotFoundError, svc.DuplicateNameError, svc.InvalidItemError) as exc:
             raise _translate(exc) from exc
+        return await _written(db, who, "update", spec, item)
 
     @router.post(
         path + "/{item_id}/archive", response_model=out, tags=tags, name=f"archive_{kind.value}"
     )
     async def archive(item_id: uuid.UUID, who: Writer, db: Db) -> object:
         try:
-            return await svc.archive_item(db, kind, item_id, who.user_id)
+            item = await svc.archive_item(db, kind, item_id, who.user_id)
         except svc.NotFoundError as exc:
             raise _translate(exc) from exc
+        return await _written(db, who, "archive", spec, item)
 
     @router.post(
         path + "/{item_id}/unarchive",
@@ -95,9 +111,10 @@ def add_routes(spec: Spec) -> None:
     )
     async def unarchive(item_id: uuid.UUID, who: Writer, db: Db) -> object:
         try:
-            return await svc.unarchive_item(db, kind, item_id, who.user_id)
+            item = await svc.unarchive_item(db, kind, item_id, who.user_id)
         except (svc.NotFoundError, svc.GoneItemError) as exc:
             raise _translate(exc) from exc
+        return await _written(db, who, "unarchive", spec, item)
 
 
 for _spec in SPECS:

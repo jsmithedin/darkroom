@@ -34,6 +34,24 @@ async def record_audit(
     await session.commit()
 
 
+async def audit_rest_write[T: BaseModel](
+    session: AsyncSession,
+    principal: Principal,
+    action: str,
+    entity_type: str,
+    result: T,
+) -> T:
+    """Record a REST write made with a token; the browser's own writes are not listed.
+
+    Returns `result`, so a route can end with it.
+    """
+    if principal.via != "session":
+        summary = result.model_dump(mode="json")
+        entity_id = uuid.UUID(str(summary["id"])) if "id" in summary else None
+        await record_audit(session, principal, action, entity_type, entity_id, summary)
+    return result
+
+
 class AuditEventRow(BaseModel):
     id: uuid.UUID
     occurred_at: datetime

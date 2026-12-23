@@ -10,7 +10,7 @@ from app.models.base import Base
 
 
 class AuditEvent(Base):
-    """One successful write made through an MCP tool, with the credential that made it."""
+    """One successful write made through an MCP tool or with a token over REST."""
 
     __tablename__ = "audit_events"
 
