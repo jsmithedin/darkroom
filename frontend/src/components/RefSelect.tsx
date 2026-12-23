@@ -9,15 +9,18 @@ interface Props {
   /** Text for the empty choice; leave out to require a value. */
   emptyLabel?: string;
   required?: boolean;
+  /** Offer archived items too, for searching old records. */
+  showArchived?: boolean;
 }
 
 /**
  * Pick a reference item. Archived items are hidden, except the one currently selected,
  * so old records still display (and can be saved) with their archived camera or film.
  */
-export function RefSelect({ kind, value, onChange, label, emptyLabel, required }: Props) {
+export function RefSelect(props: Props) {
+  const { kind, value, onChange, label, emptyLabel, required, showArchived } = props;
   const { data = [], isPending, isError } = useRefItems(kind, { includeArchived: true });
-  const visible = data.filter((i: RefItem) => !i.archived_at || i.id === value);
+  const visible = data.filter((i: RefItem) => showArchived || !i.archived_at || i.id === value);
 
   return (
     <label>
