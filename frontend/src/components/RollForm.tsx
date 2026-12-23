@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRefItems } from "../api/reference";
 import { useStock } from "../api/stock";
+import { useDevTimes } from "../api/devtimes";
 import {
   type Roll,
   type RollDraft,
@@ -93,6 +94,41 @@ function LensPicker({ value, onChange }: { value: string[]; onChange: (ids: stri
           Add another lens
         </button>
       )}
+    </div>
+  );
+}
+
+/** The last logged and reference times for this film, EI and developer; tap one to use it. */
+function TimeSuggestions({
+  film,
+  ei,
+  developer,
+  rollId,
+  onPick,
+}: {
+  film: string;
+  ei: string;
+  developer: string;
+  /** The roll being edited, whose own time is not a suggestion. */
+  rollId?: string;
+  onPick: (minutes: string) => void;
+}) {
+  const ready = Boolean(film && developer && EI_PATTERN.test(ei) && Number(ei) > 0);
+  const times = useDevTimes({ film, developer, ei }, { enabled: ready });
+  const group = ready ? times.data?.[0] : undefined;
+  const last = group?.entries.find((e) => e.roll_id !== rollId);
+  const options = [
+    { label: "Last time", minutes: last?.minutes },
+    { label: "Reference", minutes: group?.reference?.minutes },
+  ].filter((o) => o.minutes !== undefined);
+  if (!options.length) return null;
+  return (
+    <div className="row">
+      {options.map((o) => (
+        <button key={o.label} type="button" className="button" onClick={() => onPick(String(o.minutes))}>
+          {o.label}: {o.minutes} min
+        </button>
+      ))}
     </div>
   );
 }
@@ -273,6 +309,13 @@ export function RollForm({ roll, onDone }: Props) {
           placeholder="optional"
         />
       </label>
+      <TimeSuggestions
+        film={draft.film_id}
+        ei={draft.ei}
+        developer={draft.developer_id}
+        rollId={roll?.id}
+        onPick={(minutes) => set("dev_time_min", minutes)}
+      />
       <RefSelect
         kind="filters"
         label="Filter"
