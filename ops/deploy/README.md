@@ -13,6 +13,9 @@ GitHub are signed by GitHub), and all of `backend`, `frontend`, `image` and `ski
 `origin/main`, takes a **database backup** (stopping if that fails), runs
 `docker compose up -d --build`, and waits up to 90 s for the app's health check (and the public
 URL). If the new version is not healthy it **rolls back** to the previous commit and tells you.
+If the failed version had migrated the database, it first stops the app and runs that
+migration's downgrade with the new image (the previous code cannot start on a newer schema).
+A downgrade drops whatever the new columns or tables held; the pre-deploy backup has the rest.
 A commit that failed is not retried. Telegram messages: deploying, deployed, failed (with the
 rollback result), refused (failed checks or unverified), backup failed.
 
@@ -86,7 +89,7 @@ Needs Docker with compose, git and Python 3.10 or newer (`python3 --version`).
 ## Operating it
 - **Pause deploys:** `sudo systemctl stop darkroom-deploy.timer` (start it to resume).
 - **Retry a commit that failed:** fix forward by merging a new commit, or edit `failed_sha` out of `/var/lib/darkroom-deploy/state.json`.
-- **Roll back by hand:** `sudo -u darkroom-deploy git -C /opt/darkroom/repo checkout --detach <good commit>`, then `docker compose -p darkroom --project-directory /opt/darkroom/repo --env-file /opt/darkroom/.env up -d --build`, and stop the deploy timer or revert on `main` so it does not move forward again. A migration from a bad version may already have run: restore from a backup (see the main README) if the schema is wrong.
+- **Roll back by hand:** `sudo -u darkroom-deploy git -C /opt/darkroom/repo checkout --detach <good commit>`, then `docker compose -p darkroom --project-directory /opt/darkroom/repo --env-file /opt/darkroom/.env up -d --build`, and stop the deploy timer or revert on `main` so it does not move forward again. If the bad version added a migration, downgrade **before** checking out the older commit, while the image still has it: `docker compose … stop app`, then `docker compose … run --rm --no-deps app alembic -c backend/alembic.ini downgrade <revision>` (or restore a backup, see the main README).
 - **Restore a backup:** the pre-deploy backup is in `./backups` of the checkout's compose project; see "Backups and restore" in the main README.
 
 ## Security notes

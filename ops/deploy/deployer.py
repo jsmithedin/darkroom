@@ -19,6 +19,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -294,6 +295,29 @@ class Deployer:
             return False, "git checkout failed: " + out[-300:]
         return True, ""
 
+    def db_revision(self) -> str | None:
+        """The migration the database is at, read from Postgres so a broken app cannot hide it."""
+        code, out = self.compose(
+            "exec", "-T", "db", "psql", "-U", "darkroom", "-d", "darkroom", "-Atc",
+            "select version_num from alembic_version",
+        )  # fmt: skip
+        if code:
+            return None
+        # compose may print warnings around the answer; a revision is one bare word
+        words = [w for w in map(str.strip, out.splitlines()) if re.fullmatch(r"\w+", w)]
+        return words[-1] if words else None
+
+    def downgrade(self, revision: str) -> tuple[bool, str]:
+        """Downgrade with the image just built: only it knows the migrations to undo."""
+        # Stop the app first, or its restart policy would upgrade the database again.
+        code, out = self.compose("stop", "app")
+        if not code:
+            code, out = self.compose(
+                "run", "--rm", "--no-deps", "-T", "app",
+                "alembic", "-c", "backend/alembic.ini", "downgrade", revision,
+            )  # fmt: skip
+        return not code, out[-400:]
+
     def app_healthy(self) -> tuple[bool, str]:
         probe = (
             "import json,urllib.request as u;"
@@ -363,6 +387,16 @@ class Deployer:
             )
             self.save_state(state)
             return 1
+        revision = self.db_revision() if previous else None
+        if previous and revision is None:
+            self.notify_once(
+                state,
+                "revision:" + latest.sha,
+                f"Darkroom: deploy of {short} stopped because the database revision could not "
+                "be read. Nothing changed.",
+            )
+            self.save_state(state)
+            return 1
         code, out = self.compose("run", "--rm", "backup", "once")
         if code:
             self.notify_once(
@@ -385,7 +419,19 @@ class Deployer:
 
         state["failed_sha"] = latest.sha
         message = f"Darkroom: deploy of {short} FAILED: {why}."
-        if previous:
+        if previous and revision:
+            note = ""
+            migrated = self.db_revision()
+            if migrated != revision:
+                came_from = migrated or "an unknown revision"
+                down, output = self.downgrade(revision)
+                note = (
+                    f" The database was downgraded from {came_from} to {revision}; "
+                    "the pre-deploy backup is in ./backups."
+                    if down
+                    else f" But downgrading the database from {came_from} to {revision} FAILED: "
+                    f"restore the pre-deploy backup.\n{output}"
+                )
             ok_prev, _ = self.checkout_sha(previous)
             rolled = ok_prev and self.build_and_start()[0]
             message += (
@@ -393,7 +439,7 @@ class Deployer:
                 if rolled
                 else f" Rolling back to {previous[:7]} ALSO failed: check the NUC now."
             )
-            message += " (A migration from the failed version may already have run.)"
+            message += note
         else:
             message += " There is no earlier deploy to roll back to: check the NUC now."
         self.save_state(state)
