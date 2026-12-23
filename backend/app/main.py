@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -27,6 +28,7 @@ from app.config import Settings
 from app.db import make_engine
 from app.mcp.server import build_mcp, transport_security
 from app.services.access import sync_allowed_users
+from app.services.purge import purge_daily, purge_once
 from app.services.stock import InsufficientStockError, StocktakeChangedError
 from app.spa import RootApp
 
@@ -46,10 +48,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # ALLOWED_EMAILS only changes with a restart, so applying it here is enough.
         async with async_sessionmaker(app.state.engine)() as db:
             await sync_allowed_users(db, app.state.settings.allowed_emails)
+        await purge_once(app.state.engine)
+        purging = asyncio.create_task(purge_daily(app.state.engine))
         async with mcp.session_manager.run():
             try:
                 yield
             finally:
+                purging.cancel()
                 await app.state.engine.dispose()
 
     # The built-in docs are public; they are re-served behind sign-in by `api/docs.py`.
