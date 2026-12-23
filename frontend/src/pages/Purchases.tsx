@@ -433,15 +433,50 @@ function MovementCard({ m }: { m: Movement }) {
 }
 
 function RecentMovements() {
-  const movements = useMovements(20);
+  const [kind, setKind] = useState("");
+  const [film, setFilm] = useState("");
+  const movements = useMovements({ kind, film });
+  const items = movements.data?.pages.flatMap((p) => p.items) ?? [];
+  const total = movements.data?.pages.at(-1)?.total ?? 0;
   return (
     <section aria-label="Recent entries">
       <h2>Recent entries</h2>
+      <div className="row">
+        <label>
+          Show type
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">All types</option>
+            {Object.entries(KIND_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <RefSelect kind="films" label="Show film" value={film} onChange={setFilm} emptyLabel="All films" />
+      </div>
       {movements.isPending && <p>Loading…</p>}
-      {movements.data && movements.data.items.length === 0 && <p>Nothing recorded yet.</p>}
+      {movements.isError && (
+        <p role="alert" className="error">
+          {movements.error.message}
+        </p>
+      )}
+      {movements.data && items.length === 0 && (
+        <p>{kind || film ? "No matching entries." : "Nothing recorded yet."}</p>
+      )}
       <ul className="cards">
-        {movements.data?.items.map((m) => <MovementCard key={m.id} m={m} />)}
+        {items.map((m) => <MovementCard key={m.id} m={m} />)}
       </ul>
+      {movements.hasNextPage && (
+        <button
+          type="button"
+          className="button"
+          disabled={movements.isFetchingNextPage}
+          onClick={() => movements.fetchNextPage()}
+        >
+          Show more ({total - items.length} older)
+        </button>
+      )}
     </section>
   );
 }

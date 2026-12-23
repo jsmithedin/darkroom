@@ -86,7 +86,9 @@ it("offers Bought, Bulk spool, Loaded from bulk and Given away modes", async () 
 
 it("records a purchase with the cost in pence", async () => {
   const { user } = renderApp(<Purchases />);
-  await waitFor(() => expect(screen.getByRole("option", { name: "Tri-X" })).toBeInTheDocument());
+  await waitFor(() =>
+    expect(within(screen.getByRole("form")).getByRole("option", { name: "Tri-X" })).toBeInTheDocument(),
+  );
   await user.selectOptions(screen.getByLabelText("Film"), "Tri-X");
   await user.selectOptions(screen.getByLabelText("Format"), "35mm");
   await user.type(screen.getByLabelText("Number of rolls"), "5");
@@ -139,7 +141,9 @@ it("bulk mode previews the film a load will use and records it", async () => {
 it("given away sends a negative number of rolls", async () => {
   const { user } = renderApp(<Purchases />);
   await user.click(screen.getByRole("tab", { name: "Given away" }));
-  await waitFor(() => expect(screen.getByRole("option", { name: "Tri-X" })).toBeInTheDocument());
+  await waitFor(() =>
+    expect(within(screen.getByRole("form")).getByRole("option", { name: "Tri-X" })).toBeInTheDocument(),
+  );
   await user.selectOptions(screen.getByLabelText("Film"), "Tri-X");
   await user.selectOptions(screen.getByLabelText("Format"), "35mm");
   await user.type(screen.getByLabelText("Number of rolls given away"), "2");
@@ -152,7 +156,9 @@ it("blocked write shows the server message and a recount shortcut", async () => 
   refuse = true;
   const { user } = renderApp(<Purchases />);
   await user.click(screen.getByRole("tab", { name: "Given away" }));
-  await waitFor(() => expect(screen.getByRole("option", { name: "Tri-X" })).toBeInTheDocument());
+  await waitFor(() =>
+    expect(within(screen.getByRole("form")).getByRole("option", { name: "Tri-X" })).toBeInTheDocument(),
+  );
   await user.selectOptions(screen.getByLabelText("Film"), "Tri-X");
   await user.selectOptions(screen.getByLabelText("Format"), "35mm");
   await user.type(screen.getByLabelText("Number of rolls given away"), "3");
@@ -221,4 +227,66 @@ it("an unpriced spool needs no price, but a bad price is refused", async () => {
   expect(within(form).getByRole("button", { name: "Record spool" })).toBeEnabled();
   await user.type(within(form).getByLabelText("Price (£, optional)"), "abc");
   expect(within(form).getByRole("button", { name: "Record spool" })).toBeDisabled();
+});
+
+function movements(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `m${i}`,
+    kind: i % 2 ? "given_away" : "purchase",
+    occurred_on: "2026-01-01",
+    film: { id: "f1", name: "Tri-X" },
+    format: { id: "m35", name: "35mm" },
+    rolls: i % 2 ? -1 : 5,
+    cost_pence: null,
+    supplier: null,
+    metres_mm: null,
+    counted_to: null,
+    exposures_per_cassette: null,
+    notes: `entry ${i}`,
+  }));
+}
+
+/** Serve `all` with the API's paging and filters. */
+function serveMovements(all: ReturnType<typeof movements>) {
+  const base = api.handler!;
+  api.handler = (url, method, body) => {
+    if (method !== "GET" || !url.startsWith("/api/stock-movements?")) return base(url, method, body);
+    const q = new URLSearchParams(url.split("?")[1]);
+    const limit = Number(q.get("limit"));
+    const offset = Number(q.get("offset") ?? 0);
+    const found = all.filter(
+      (m) =>
+        (!q.get("kind") || m.kind === q.get("kind")) && (!q.get("film") || m.film.id === q.get("film")),
+    );
+    return reply({ items: found.slice(offset, offset + limit), total: found.length, limit, offset });
+  };
+}
+
+it("pages back to an older entry and edits it", async () => {
+  serveMovements(movements(45));
+  const { user } = renderApp(<Purchases />);
+  await screen.findByText("entry 0");
+  await user.click(screen.getByRole("button", { name: "Show more (25 older)" }));
+  await screen.findByText("entry 39");
+  await user.click(screen.getByRole("button", { name: "Show more (5 older)" }));
+  const oldest = (await screen.findByText("entry 44")).closest("li")!;
+  expect(screen.getByText("entry 0")).toBeInTheDocument();
+  await user.click(within(oldest).getByRole("button", { name: "Edit" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(api.calls.some((c) => c.method === "PATCH" && c.url.endsWith("/m44"))).toBe(true),
+  );
+});
+
+it("filters recent entries by type and film", async () => {
+  serveMovements(movements(4));
+  const { user } = renderApp(<Purchases />);
+  await screen.findByText("entry 0");
+  await user.selectOptions(screen.getByLabelText("Show type"), "Given away");
+  await waitFor(() => expect(screen.queryByText("entry 0")).not.toBeInTheDocument());
+  expect(await screen.findByText("entry 1")).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText("Show film"), "Tri-X");
+  await waitFor(() =>
+    expect(api.calls.some((c) => c.url.includes("kind=given_away&film=f1"))).toBe(true),
+  );
 });
