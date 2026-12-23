@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { type Roll, useRecentRolls } from "../api/rolls";
+import { Link } from "react-router-dom";
+import { type Roll, useRollPages } from "../api/rolls";
 import { RollForm } from "./RollForm";
 
-function RollCard({ roll }: { roll: Roll }) {
+export function RollCard({ roll }: { roll: Roll }) {
   const [editing, setEditing] = useState(false);
   if (editing) {
     return (
@@ -38,13 +39,16 @@ function RollCard({ roll }: { roll: Roll }) {
 }
 
 export function RecentRolls() {
-  const rolls = useRecentRolls();
+  const rolls = useRollPages();
   const items = rolls.data?.pages.flatMap((p) => p.items) ?? [];
   const total = rolls.data?.pages.at(-1)?.total ?? 0;
 
   return (
     <section aria-label="Recent rolls">
       <h2>Recent rolls</h2>
+      <Link className="button" to="/rolls">
+        Search all rolls
+      </Link>
       {rolls.isPending && <p>Loading…</p>}
       {rolls.isError && (
         <p role="alert" className="error">

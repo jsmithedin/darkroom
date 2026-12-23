@@ -38,12 +38,13 @@ export interface DevTimeRefInput {
   notes: string | null;
 }
 
-export function useDevTimes(filters: DevTimeFilters) {
+export function useDevTimes(filters: DevTimeFilters, { enabled = true } = {}) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
   const query = params.toString();
   return useQuery({
     queryKey: ["dev-times", filters],
+    enabled,
     queryFn: () => apiFetch<DevTimeGroup[]>(`/api/dev-times${query ? `?${query}` : ""}`),
   });
 }

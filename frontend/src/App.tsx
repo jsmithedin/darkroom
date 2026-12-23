@@ -9,6 +9,7 @@ import { Login } from "./pages/Login";
 import { LogRoll } from "./pages/LogRoll";
 import { Purchases } from "./pages/Purchases";
 import { Reference } from "./pages/Reference";
+import { Rolls } from "./pages/Rolls";
 import { Settings } from "./pages/Settings";
 import { SettingsBulk } from "./pages/SettingsBulk";
 import { Stock } from "./pages/Stock";
@@ -25,6 +26,7 @@ export function App() {
           <Route index element={<LogRoll />} />
           <Route path="/reference" element={<Reference />} />
           <Route path="/reference/:kind" element={<Reference />} />
+          <Route path="/rolls" element={<Rolls />} />
           <Route path="/stock" element={<Stock />} />
           <Route path="/purchases" element={<Purchases />} />
           <Route path="/dashboard" element={

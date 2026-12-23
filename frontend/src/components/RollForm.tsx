@@ -1,5 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useRefItems } from "../api/reference";
+import { useStock } from "../api/stock";
+import { useDevTimes } from "../api/devtimes";
 import {
   type Roll,
   type RollDraft,
@@ -94,6 +98,41 @@ function LensPicker({ value, onChange }: { value: string[]; onChange: (ids: stri
   );
 }
 
+/** The last logged and reference times for this film, EI and developer; tap one to use it. */
+function TimeSuggestions({
+  film,
+  ei,
+  developer,
+  rollId,
+  onPick,
+}: {
+  film: string;
+  ei: string;
+  developer: string;
+  /** The roll being edited, whose own time is not a suggestion. */
+  rollId?: string;
+  onPick: (minutes: string) => void;
+}) {
+  const ready = Boolean(film && developer && EI_PATTERN.test(ei) && Number(ei) > 0);
+  const times = useDevTimes({ film, developer, ei }, { enabled: ready });
+  const group = ready ? times.data?.[0] : undefined;
+  const last = group?.entries.find((e) => e.roll_id !== rollId);
+  const options = [
+    { label: "Last time", minutes: last?.minutes },
+    { label: "Reference", minutes: group?.reference?.minutes },
+  ].filter((o) => o.minutes !== undefined);
+  if (!options.length) return null;
+  return (
+    <div className="row">
+      {options.map((o) => (
+        <button key={o.label} type="button" className="button" onClick={() => onPick(String(o.minutes))}>
+          {o.label}: {o.minutes} min
+        </button>
+      ))}
+    </div>
+  );
+}
+
 interface Props {
   /** Present when editing an existing roll. */
   roll?: Roll;
@@ -153,6 +192,24 @@ export function RollForm({ roll, onDone }: Props) {
     if (box) set("ei", String(box)); // EI starts at the box speed
   }
 
+  const stock = useStock(false);
+  const films = useRefItems("films", { includeArchived: true });
+  const formats = useRefItems("formats", { includeArchived: true });
+  // film id -> rolls in stock, for the chosen format
+  const counts =
+    stock.data && draft.format_id
+      ? new Map(
+          stock.data
+            .filter((r) => r.format.id === draft.format_id && r.rolls > 0)
+            .map((r) => [r.film.id, r.rolls]),
+        )
+      : undefined;
+  const film = films.data?.find((f) => f.id === draft.film_id);
+  const format = formats.data?.find((f) => f.id === draft.format_id);
+  // Only for new rolls: an existing one has already taken its roll from stock.
+  const outOfStock =
+    !editing && draft.counts_against_stock && counts && film && format && !counts.has(film.id);
+
   const eiNumber = EI_PATTERN.test(draft.ei) ? Number(draft.ei) : NaN;
   const stops = boxIso && eiNumber > 0 ? stopsVsBox(eiNumber, boxIso) : null;
 
@@ -203,7 +260,21 @@ export function RollForm({ roll, onDone }: Props) {
         onChange={(id) => set("format_id", id)}
         required
       />
-      <RefSelect kind="films" label="Film" value={draft.film_id} onChange={pickFilm} required />
+      <RefSelect
+        kind="films"
+        label="Film"
+        value={draft.film_id}
+        onChange={pickFilm}
+        required
+        counts={counts}
+      />
+      {outOfStock && (
+        <p className="small" role="status">
+          No {film.name} {format.name} in stock.{" "}
+          <Link to={`/purchases?film=${film.id}&format=${format.id}`}>Record a purchase</Link>, or
+          untick “Counts against stock” for an old roll.
+        </p>
+      )}
       <label>
         EI
         <input
@@ -238,6 +309,13 @@ export function RollForm({ roll, onDone }: Props) {
           placeholder="optional"
         />
       </label>
+      <TimeSuggestions
+        film={draft.film_id}
+        ei={draft.ei}
+        developer={draft.developer_id}
+        rollId={roll?.id}
+        onPick={(minutes) => set("dev_time_min", minutes)}
+      />
       <RefSelect
         kind="filters"
         label="Filter"

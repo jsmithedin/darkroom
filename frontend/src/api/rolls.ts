@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { clearDraft } from "../lib/draft";
 import { ApiError, apiFetch } from "./client";
 
@@ -95,17 +95,24 @@ export function rollToDraft(r: Roll): RollDraft {
 
 const ROLL_PAGE = 20;
 
-/** Newest rolls first, a page at a time; each page is asked for by offset. */
-export function useRecentRolls() {
+/** Matching rolls newest first, a page at a time, each page asked for by offset. */
+export function useRollPages(filters: Record<string, string> = {}) {
   return useInfiniteQuery({
-    queryKey: ["rolls", "recent"],
-    queryFn: ({ pageParam }) =>
-      apiFetch<RollPage>(`/api/rolls?limit=${ROLL_PAGE}&offset=${pageParam}`),
+    queryKey: ["rolls", "pages", filters],
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams({
+        ...filters,
+        limit: String(ROLL_PAGE),
+        offset: String(pageParam),
+      });
+      return apiFetch<RollPage>(`/api/rolls?${query}`);
+    },
     initialPageParam: 0,
     getNextPageParam: (last) => {
       const next = last.offset + last.items.length;
       return last.items.length && next < last.total ? next : undefined;
     },
+    placeholderData: keepPreviousData, // no flash while a filter is being typed
   });
 }
 
@@ -121,10 +128,10 @@ export async function fetchLastRoll(cameraId: string): Promise<Roll | null> {
 
 function useInvalidateRolls() {
   const qc = useQueryClient();
-  // logging, editing or deleting a counted roll changes the stock figures too
+  // logging, editing or deleting a roll changes the stock figures and past dev times too
   return () =>
     Promise.all(
-      ["rolls", "stock"].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+      ["rolls", "stock", "dev-times"].map((key) => qc.invalidateQueries({ queryKey: [key] })),
     );
 }
 
