@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { type Roll, useRolls } from "../api/rolls";
+import { type Roll, useRecentRolls } from "../api/rolls";
 import { RollForm } from "./RollForm";
-
-const PAGE = 20;
 
 function RollCard({ roll }: { roll: Roll }) {
   const [editing, setEditing] = useState(false);
@@ -40,8 +38,9 @@ function RollCard({ roll }: { roll: Roll }) {
 }
 
 export function RecentRolls() {
-  const [limit, setLimit] = useState(PAGE);
-  const rolls = useRolls(limit);
+  const rolls = useRecentRolls();
+  const items = rolls.data?.pages.flatMap((p) => p.items) ?? [];
+  const total = rolls.data?.pages.at(-1)?.total ?? 0;
 
   return (
     <section aria-label="Recent rolls">
@@ -52,13 +51,18 @@ export function RecentRolls() {
           {rolls.error.message}
         </p>
       )}
-      {rolls.data && rolls.data.items.length === 0 && <p>No rolls logged yet.</p>}
+      {rolls.data && items.length === 0 && <p>No rolls logged yet.</p>}
       <ul className="cards">
-        {rolls.data?.items.map((r) => <RollCard key={r.id} roll={r} />)}
+        {items.map((r) => <RollCard key={r.id} roll={r} />)}
       </ul>
-      {rolls.data && rolls.data.total > rolls.data.items.length && (
-        <button type="button" className="button" onClick={() => setLimit((l) => l + PAGE)}>
-          Show more ({rolls.data.total - rolls.data.items.length} older)
+      {rolls.hasNextPage && (
+        <button
+          type="button"
+          className="button"
+          disabled={rolls.isFetchingNextPage}
+          onClick={() => rolls.fetchNextPage()}
+        >
+          Show more ({total - items.length} older)
         </button>
       )}
     </section>
