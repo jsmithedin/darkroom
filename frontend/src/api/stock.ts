@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "./client";
 
 export type FilmType = "bw" | "colour" | "slide";
@@ -155,11 +155,25 @@ export function useStock(includeZero: boolean) {
   });
 }
 
-export function useMovements(limit: number) {
-  return useQuery({
-    queryKey: ["movements", { limit }],
-    queryFn: () =>
-      apiFetch<{ items: Movement[]; total: number }>(`/api/stock-movements?limit=${limit}`),
+const MOVEMENT_PAGE = 20;
+
+/** Newest entries first, a page at a time, optionally of one kind or film ("" means all). */
+export function useMovements({ kind, film }: { kind: string; film: string }) {
+  return useInfiniteQuery({
+    queryKey: ["movements", { kind, film }],
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams({ limit: String(MOVEMENT_PAGE), offset: String(pageParam) });
+      if (kind) query.set("kind", kind);
+      if (film) query.set("film", film);
+      return apiFetch<{ items: Movement[]; total: number; offset: number }>(
+        `/api/stock-movements?${query}`,
+      );
+    },
+    initialPageParam: 0,
+    getNextPageParam: (last) => {
+      const next = last.offset + last.items.length;
+      return last.items.length && next < last.total ? next : undefined;
+    },
   });
 }
 
