@@ -51,3 +51,7 @@ python_version = "3.12"
 strict = true
 mypy_path = "backend"
 plugins = ["pydantic.mypy"]
+
+[tool.coverage.run]
+# async SQLAlchemy runs on greenlets; without this, lines after an await are not counted on 3.12
+concurrency = ["greenlet", "thread"]
