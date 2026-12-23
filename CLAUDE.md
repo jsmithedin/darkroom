@@ -9,7 +9,7 @@ Self-hosted film photography tracker (replaces a Google Sheet). FastAPI + Postgr
 ## Commands
 
 ```
-uv sync                                  # install
+uv sync                                  # install (Python from .python-version, same as the image)
 uv run pytest                            # tests (needs Docker: testcontainers starts Postgres 16)
 uv run ruff check . && uv run ruff format --check .
 uv run mypy backend/app
