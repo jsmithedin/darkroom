@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { clearDraft } from "../lib/draft";
 import { ApiError, apiFetch } from "./client";
 
 export interface Ref {
@@ -123,7 +124,11 @@ export function useCreateRoll() {
   return useMutation({
     mutationFn: (d: RollDraft) =>
       apiFetch<Roll>("/api/rolls", { method: "POST", body: JSON.stringify(draftToBody(d)) }),
-    onSuccess: invalidate,
+    // Hook-level, so it runs even if the form has gone by the time the save returns.
+    onSuccess: () => {
+      clearDraft();
+      return invalidate();
+    },
   });
 }
 
