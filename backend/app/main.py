@@ -11,6 +11,7 @@ from starlette.routing import Mount
 from app.api import audit as audit_api
 from app.api import auth as auth_api
 from app.api import bulk as bulk_api
+from app.api import connections as connections_api
 from app.api import devtimes as devtimes_api
 from app.api import docs as docs_api
 from app.api import export as export_api
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_api.router)
     app.include_router(oauth_api.router)
     app.include_router(tokens_api.router)
+    app.include_router(connections_api.router)
     app.include_router(reference_api.router)
     app.include_router(rolls_api.router)
     app.include_router(settings_api.router)

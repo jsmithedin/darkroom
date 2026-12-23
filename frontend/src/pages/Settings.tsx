@@ -5,7 +5,9 @@ import {
   type CreatedToken,
   type Scope,
   type Token,
+  useConnections,
   useCreateToken,
+  useRevokeConnection,
   useRevokeToken,
   useTokens,
 } from "../api/hooks";
@@ -152,6 +154,48 @@ function TokenList() {
   );
 }
 
+function ConnectedApps() {
+  const apps = useConnections();
+  const revoke = useRevokeConnection();
+  return (
+    <section aria-labelledby="apps-heading">
+      <h2 id="apps-heading">Connected apps</h2>
+      <p>Apps you allowed to sign in, such as the Claude connector.</p>
+      {apps.isPending && <p>Loading…</p>}
+      {(apps.error ?? revoke.error) && (
+        <p role="alert" className="error">
+          {(apps.error ?? revoke.error)!.message}
+        </p>
+      )}
+      {apps.data?.length === 0 && <p>No apps are connected.</p>}
+      <ul className="cards">
+        {apps.data?.map((app) => (
+          <li key={app.client_id}>
+            <strong>{app.name}</strong>
+            <div>{app.scopes.includes("films:write") ? "read and write" : "read only"}</div>
+            <div className="small">
+              Connected {formatDate(app.connected_at)} · Last refreshed{" "}
+              {formatDate(app.last_refreshed_at)} · Expires {formatDate(app.expires_at)} unless used
+            </div>
+            <button
+              type="button"
+              className="button danger"
+              disabled={revoke.isPending}
+              onClick={() => {
+                if (window.confirm(`Revoke "${app.name}"? It will have to sign in again.`)) {
+                  revoke.mutate(app.client_id);
+                }
+              }}
+            >
+              Revoke
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ExportSection() {
   const tables = useQuery({
     queryKey: ["export", "tables"],
@@ -197,6 +241,7 @@ export function Settings() {
       {revealed && <RevealedToken token={revealed} onDismiss={() => setRevealed(null)} />}
       <NewTokenForm onCreated={setRevealed} />
       <TokenList />
+      <ConnectedApps />
       <ExportSection />
     </>
   );
