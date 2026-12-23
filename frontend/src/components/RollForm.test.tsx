@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { type MockApi, installMockApi } from "../test/mockApi";
+import { type MockApi, installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
 import { RollForm } from "./RollForm";
 
@@ -272,4 +272,46 @@ it("ignores a damaged draft", () => {
   localStorage.setItem("darkroom.draft", "{not json");
   renderForm();
   expect(screen.getByLabelText("Subject")).toHaveValue("");
+});
+
+/** Past and reference times for Tri-X at 400 in HC-110. */
+function serveDevTimes() {
+  api.handler = (url) => {
+    if (!url.startsWith("/api/dev-times?")) return undefined;
+    const q = new URLSearchParams(url.split("?")[1]);
+    if (q.get("film") !== "film1" || q.get("ei") !== "400" || q.get("developer") !== "dev1") {
+      return reply([]);
+    }
+    return reply([
+      {
+        entries: [
+          { roll_id: "a", dev_date: "2026-10-02", minutes: 9.5 },
+          { roll_id: "b", dev_date: "2026-09-01", minutes: 8 },
+        ],
+        reference: { minutes: 10 },
+      },
+    ]);
+  };
+}
+
+it("suggests the last and reference times, and tapping one fills the field", async () => {
+  serveDevTimes();
+  const user = renderForm();
+  await choose(user, "Film", "Tri-X");
+  expect(screen.queryByRole("button", { name: /min/ })).not.toBeInTheDocument();
+  await choose(user, "Developer", "HC-110");
+
+  await user.click(await screen.findByRole("button", { name: "Last time: 9.5 min" }));
+  expect(screen.getByLabelText("Development time (min)")).toHaveValue("9.5");
+  await user.click(screen.getByRole("button", { name: "Reference: 10 min" }));
+  expect(screen.getByLabelText("Development time (min)")).toHaveValue("10");
+});
+
+it("suggests nothing for a combination never developed", async () => {
+  serveDevTimes();
+  const user = renderForm();
+  await choose(user, "Film", "Portra 160");
+  await choose(user, "Developer", "HC-110");
+  await waitFor(() => expect(api.calls.some((c) => c.url.startsWith("/api/dev-times?"))).toBe(true));
+  expect(screen.queryByRole("button", { name: /min/ })).not.toBeInTheDocument();
 });
