@@ -221,3 +221,55 @@ it("starts from the remembered setup", async () => {
   expect(screen.getByLabelText("Format")).toHaveValue("f35");
   expect(screen.getByLabelText("Developer")).toHaveValue("dev2");
 });
+
+async function fillRoll(user: ReturnType<typeof renderForm>) {
+  await choose(user, "Camera", "Pentax MX");
+  await choose(user, "Format", "35mm");
+  await choose(user, "Film", "Tri-X");
+  await choose(user, "Developer", "HC-110");
+  await user.type(screen.getByLabelText("Subject"), "harbour");
+}
+
+it("keeps a half-typed roll across a remount", async () => {
+  const first = renderApp(<RollForm />);
+  await fillRoll(first.user);
+  first.unmount();
+
+  renderForm();
+  expect(screen.getByLabelText("Subject")).toHaveValue("harbour");
+  expect(screen.getByLabelText("EI")).toHaveValue("400");
+  expect(screen.getByText("(box ISO 400)")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("Film")).toHaveValue("film1"));
+});
+
+it("forgets the draft once the roll is logged", async () => {
+  const first = renderApp(<RollForm />);
+  await fillRoll(first.user);
+  await first.user.click(screen.getByRole("button", { name: "Log roll" }));
+  expect(await screen.findByText("Roll logged.")).toBeInTheDocument();
+  expect(localStorage.getItem("darkroom.draft")).toBeNull();
+});
+
+it("forgets the draft even if the form has gone before the save returns", async () => {
+  const first = renderApp(<RollForm />);
+  await fillRoll(first.user);
+  await first.user.click(screen.getByRole("button", { name: "Log roll" }));
+  first.unmount();
+  await waitFor(() => expect(localStorage.getItem("darkroom.draft")).toBeNull());
+});
+
+it("can clear the draft", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const user = renderForm();
+  expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
+  await user.type(screen.getByLabelText("Subject"), "harbour");
+  await user.click(screen.getByRole("button", { name: "Clear" }));
+  expect(screen.getByLabelText("Subject")).toHaveValue("");
+  expect(localStorage.getItem("darkroom.draft")).toBeNull();
+});
+
+it("ignores a damaged draft", () => {
+  localStorage.setItem("darkroom.draft", "{not json");
+  renderForm();
+  expect(screen.getByLabelText("Subject")).toHaveValue("");
+});

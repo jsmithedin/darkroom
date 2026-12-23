@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import {
   type Roll,
   type RollDraft,
@@ -9,6 +9,7 @@ import {
   useDeleteRoll,
   useUpdateRoll,
 } from "../api/rolls";
+import { hasContent, loadDraft, saveDraft } from "../lib/draft";
 import { formatStops, stopsVsBox } from "../lib/stops";
 import { applyCameraDefaults, loadSetup, saveSetup } from "../lib/setup";
 import { ErrorNote } from "./ErrorNote";
@@ -102,14 +103,31 @@ interface Props {
 export function RollForm({ roll, onDone }: Props) {
   const editing = roll !== undefined;
   const qc = useQueryClient();
-  const [draft, setDraft] = useState<RollDraft>(() => (roll ? rollToDraft(roll) : emptyDraft()));
-  const [boxIso, setBoxIso] = useState<number | null>(roll ? roll.film.box_iso : null);
+  const [restored] = useState(() => (roll ? null : loadDraft(emptyDraft())));
+  const [draft, setDraft] = useState<RollDraft>(() =>
+    roll ? rollToDraft(roll) : (restored?.draft ?? emptyDraft()),
+  );
+  const [boxIso, setBoxIso] = useState<number | null>(
+    roll ? roll.film.box_iso : (restored?.boxIso ?? null),
+  );
   const [saved, setSaved] = useState(false);
   const [localError, setLocalError] = useState("");
   const create = useCreateRoll();
   const update = useUpdateRoll(roll?.id ?? "");
   const remove = useDeleteRoll();
   const mutation = editing ? update : create;
+
+  useEffect(() => {
+    if (!editing) saveDraft({ draft, boxIso });
+  }, [editing, draft, boxIso]);
+
+  function clearForm() {
+    if (!window.confirm("Clear this entry?")) return;
+    setDraft(emptyDraft()); // the effect above then removes the stored draft
+    setBoxIso(null);
+    setLocalError("");
+    create.reset();
+  }
 
   function set<K extends keyof RollDraft>(key: K, value: RollDraft[K]) {
     setSaved(false);
@@ -260,6 +278,11 @@ export function RollForm({ roll, onDone }: Props) {
         <button type="submit" className="button primary" disabled={mutation.isPending}>
           {editing ? "Save changes" : "Log roll"}
         </button>
+        {!editing && hasContent(draft) && (
+          <button type="button" className="button" onClick={clearForm}>
+            Clear
+          </button>
+        )}
         {editing && (
           <>
             <button type="button" className="button" onClick={onDone}>
