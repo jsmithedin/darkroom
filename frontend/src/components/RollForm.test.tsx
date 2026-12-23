@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { type MockApi, installMockApi } from "../test/mockApi";
+import { type MockApi, installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
 import { RollForm } from "./RollForm";
 
@@ -272,4 +272,43 @@ it("ignores a damaged draft", () => {
   localStorage.setItem("darkroom.draft", "{not json");
   renderForm();
   expect(screen.getByLabelText("Subject")).toHaveValue("");
+});
+
+/** Stock: none of Tri-X in 35mm, three of Portra; five of Tri-X in 120. */
+function serveStock() {
+  const row = (film: string, format: string, rolls: number) => ({
+    film: { id: film },
+    format: { id: format },
+    rolls,
+  });
+  api.handler = (url) =>
+    url === "/api/stock" ? reply([row("film2", "f35", 3), row("film1", "f120", 5)]) : undefined;
+}
+
+const filmOptions = () =>
+  within(screen.getByLabelText("Film"))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+
+it("lists in-stock films first, with counts for the chosen format", async () => {
+  serveStock();
+  const user = renderForm();
+  await screen.findByRole("option", { name: "Tri-X" });
+  await choose(user, "Format", "35mm");
+  await waitFor(() => expect(filmOptions()).toEqual(["Choose…", "Portra 160 (3)", "Tri-X"]));
+  await choose(user, "Format", "120");
+  await waitFor(() => expect(filmOptions()).toEqual(["Choose…", "Tri-X (5)", "Portra 160"]));
+});
+
+it("warns before saving a counted roll of a film with no stock", async () => {
+  serveStock();
+  const user = renderForm();
+  await choose(user, "Format", "35mm");
+  await choose(user, "Film", "Tri-X");
+  expect(await screen.findByText(/No Tri-X 35mm in stock/)).toBeInTheDocument();
+  await user.click(screen.getByLabelText("Counts against stock"));
+  expect(screen.queryByText(/in stock/)).not.toBeInTheDocument();
+  await user.click(screen.getByLabelText("Counts against stock"));
+  await choose(user, "Format", "120");
+  expect(screen.queryByText(/No Tri-X/)).not.toBeInTheDocument();
 });

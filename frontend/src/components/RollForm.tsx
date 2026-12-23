@@ -1,5 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useRefItems } from "../api/reference";
+import { useStock } from "../api/stock";
 import {
   type Roll,
   type RollDraft,
@@ -153,6 +156,24 @@ export function RollForm({ roll, onDone }: Props) {
     if (box) set("ei", String(box)); // EI starts at the box speed
   }
 
+  const stock = useStock(false);
+  const films = useRefItems("films", { includeArchived: true });
+  const formats = useRefItems("formats", { includeArchived: true });
+  // film id -> rolls in stock, for the chosen format
+  const counts =
+    stock.data && draft.format_id
+      ? new Map(
+          stock.data
+            .filter((r) => r.format.id === draft.format_id && r.rolls > 0)
+            .map((r) => [r.film.id, r.rolls]),
+        )
+      : undefined;
+  const film = films.data?.find((f) => f.id === draft.film_id);
+  const format = formats.data?.find((f) => f.id === draft.format_id);
+  // Only for new rolls: an existing one has already taken its roll from stock.
+  const outOfStock =
+    !editing && draft.counts_against_stock && counts && film && format && !counts.has(film.id);
+
   const eiNumber = EI_PATTERN.test(draft.ei) ? Number(draft.ei) : NaN;
   const stops = boxIso && eiNumber > 0 ? stopsVsBox(eiNumber, boxIso) : null;
 
@@ -203,7 +224,21 @@ export function RollForm({ roll, onDone }: Props) {
         onChange={(id) => set("format_id", id)}
         required
       />
-      <RefSelect kind="films" label="Film" value={draft.film_id} onChange={pickFilm} required />
+      <RefSelect
+        kind="films"
+        label="Film"
+        value={draft.film_id}
+        onChange={pickFilm}
+        required
+        counts={counts}
+      />
+      {outOfStock && (
+        <p className="small" role="status">
+          No {film.name} {format.name} in stock.{" "}
+          <Link to={`/purchases?film=${film.id}&format=${format.id}`}>Record a purchase</Link>, or
+          untick “Counts against stock” for an old roll.
+        </p>
+      )}
       <label>
         EI
         <input
