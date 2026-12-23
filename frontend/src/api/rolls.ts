@@ -128,10 +128,10 @@ export async function fetchLastRoll(cameraId: string): Promise<Roll | null> {
 
 function useInvalidateRolls() {
   const qc = useQueryClient();
-  // logging, editing or deleting a counted roll changes the stock figures too
+  // logging, editing or deleting a roll changes the stock figures and past dev times too
   return () =>
     Promise.all(
-      ["rolls", "stock"].map((key) => qc.invalidateQueries({ queryKey: [key] })),
+      ["rolls", "stock", "dev-times"].map((key) => qc.invalidateQueries({ queryKey: [key] })),
     );
 }
 
