@@ -15,7 +15,7 @@ from mcp.server.auth.routes import (
 )
 from mcp.shared.auth import OAuthMetadata
 from pydantic import AnyHttpUrl, BaseModel, Field
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.routing import Route
@@ -23,10 +23,13 @@ from starlette.routing import Route
 from app.auth.identity import ALL_SCOPES, READ
 from app.auth.sessions import hash_token
 from app.models import OAuthClient, OAuthCode, OAuthToken
+from app.services.purge import unused_client
 
 AUTHORIZE_PATH = "/oauth/authorize"
 REGISTRATION_LIMIT = 20
 REGISTRATION_WINDOW = timedelta(minutes=1)
+# Registration is public, so clients that never signed in are kept to this many.
+UNUSED_CLIENT_LIMIT = 200
 CODE_LIFETIME = timedelta(seconds=60)
 ACCESS_LIFETIME = timedelta(seconds=3600)
 REFRESH_LIFETIME = timedelta(days=30)
@@ -118,6 +121,15 @@ async def register_client(db: AsyncSession, request: RegistrationRequest) -> OAu
         )
         if count is not None and count >= REGISTRATION_LIMIT:
             return None
+        # Make room by dropping the oldest unused ones: refusing instead would let anyone
+        # who fills the table lock the real connector out.
+        surplus = (
+            select(OAuthClient.id)
+            .where(*unused_client())  # type: ignore[arg-type]
+            .order_by(OAuthClient.created_at.desc(), OAuthClient.id)
+            .offset(UNUSED_CLIENT_LIMIT - 1)
+        )
+        await db.execute(delete(OAuthClient).where(OAuthClient.id.in_(surplus)))
         client = OAuthClient(
             id=secrets.token_urlsafe(24),
             name=request.client_name.strip() or "Unnamed client",
