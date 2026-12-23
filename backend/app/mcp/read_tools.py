@@ -15,7 +15,7 @@ from app.schemas.bulk import BulkRollOut
 from app.schemas.devtimes import DevTimeGroup
 from app.schemas.rolls import RollOut, RollPage
 from app.schemas.stats import CameraIdle, LowStock, SpendYear, Stats
-from app.schemas.stock import FilmRef, FormatRef, StockRowOut
+from app.schemas.stock import FilmRef, FormatRef, MovementOut, MovementPage, StockRowOut
 from app.services import bulk as bulk_svc
 from app.services import devtimes as devtimes_svc
 from app.services import reference as ref_svc
@@ -47,6 +47,7 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
             str | None, Field(max_length=200, description="Text to find in subject or notes.")
         ] = None,
         limit: Annotated[int, Field(ge=1, le=200, description="Page size.")] = 50,
+        offset: Annotated[int, Field(ge=0, description="Matches to skip, for later pages.")] = 0,
     ) -> RollPage:
         """List developed rolls, newest development date first, with optional filters.
 
@@ -64,12 +65,48 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                 source,
                 q,
             )
-            rows, total = await rolls_svc.list_rolls(db, filters, rolls_svc.Page(limit, 0))
+            rows, total = await rolls_svc.list_rolls(db, filters, rolls_svc.Page(limit, offset))
             return RollPage(
                 items=[RollOut.model_validate(r) for r in rows],
                 total=total,
                 limit=limit,
-                offset=0,
+                offset=offset,
+            )
+
+    @mcp.tool()
+    async def list_stock_movements(
+        film: Annotated[str | None, Field(description="Film name or id.")] = None,
+        format: Annotated[str | None, Field(description="Format name or id.")] = None,
+        kind: Annotated[
+            Literal["purchase", "bulk_load", "given_away", "adjustment", "opening"] | None,
+            Field(description="One kind of entry; 'purchase' for what was bought."),
+        ] = None,
+        date_from: Annotated[date | None, Field(description="Earliest date.")] = None,
+        date_to: Annotated[date | None, Field(description="Latest date.")] = None,
+        limit: Annotated[int, Field(ge=1, le=200, description="Page size.")] = 50,
+        offset: Annotated[int, Field(ge=0, description="Matches to skip, for later pages.")] = 0,
+    ) -> MovementPage:
+        """Stock history, newest first: purchases (with cost in pence and supplier), cassettes
+        loaded from bulk, film given away, recounts and opening stock.
+
+        Rolls used by development are not here; see list_rolls. `rolls` is negative when stock
+        went down. `total` counts all matches, not just this page.
+        """
+        caller(READ)
+        async with tool_session(engine) as db:
+            filters = stock_svc.MovementFilters(
+                await resolve_ref(db, RefKind.FILMS, film),
+                await resolve_ref(db, RefKind.FORMATS, format),
+                kind,
+                date_from,
+                date_to,
+            )
+            rows, total = await stock_svc.list_movements(db, filters, stock_svc.Page(limit, offset))
+            return MovementPage(
+                items=[MovementOut.model_validate(m) for m in rows],
+                total=total,
+                limit=limit,
+                offset=offset,
             )
 
     @mcp.tool()

@@ -19,6 +19,7 @@ from app.mcp.context import EngineGetter, caller, resolve_ref, tool_session
 from app.models.reference import RefKind
 from app.schemas import reference as ref_schemas
 from app.schemas.bulk import BulkRollIn, BulkRollOut, BulkRollUpdate
+from app.schemas.devtimes import DevTimeRefIn, DevTimeRefOut, DevTimeRefUpdate
 from app.schemas.rolls import RollIn, RollOut, RollUpdate
 from app.schemas.stock import (
     AdjustmentIn,
@@ -28,6 +29,7 @@ from app.schemas.stock import (
     PurchaseIn,
 )
 from app.services import bulk as bulk_svc
+from app.services import devtimes as devtimes_svc
 from app.services import reference as ref_svc
 from app.services import rolls as rolls_svc
 from app.services import stock as stock_svc
@@ -46,6 +48,9 @@ REFUSALS = (
     ref_svc.NotFoundError,
     ref_svc.DuplicateNameError,
     ref_svc.InvalidItemError,
+    devtimes_svc.NotFoundError,
+    devtimes_svc.InvalidRefError,
+    devtimes_svc.ConflictError,
     ValidationError,
 )
 
@@ -223,6 +228,58 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
             roll = await _attempt(run)
             await _audit(db, who, "update_roll", "roll", roll)
             return roll
+
+    @mcp.tool()
+    async def add_dev_time_ref(
+        film: Name,
+        ei: Annotated[Decimal, Field(gt=0, description="Exposure index it applies to.")],
+        developer: Name,
+        minutes: Annotated[Decimal, Field(gt=0, description="Development time in minutes.")],
+        notes: Notes = None,
+    ) -> DevTimeRefOut:
+        """Save a reference development time (from a datasheet or a chart) for a film, EI and
+        developer. One per combination: use update_dev_time_ref to change it.
+
+        Times from logged rolls are kept automatically; do not add those here.
+        """
+        who = caller(WRITE)
+        async with tool_session(engine) as db:
+
+            async def run() -> DevTimeRefOut:
+                body = DevTimeRefIn(
+                    film_id=await _need(db, RefKind.FILMS, film),
+                    ei=ei,
+                    developer_id=await _need(db, RefKind.DEVELOPERS, developer),
+                    minutes=minutes,
+                    notes=notes,
+                )
+                return await devtimes_svc.create_ref(db, who, body)
+
+            ref = await _attempt(run)
+            await _audit(db, who, "add_dev_time_ref", "dev_time_ref", ref)
+            return ref
+
+    @mcp.tool()
+    async def update_dev_time_ref(
+        ref_id: Annotated[uuid.UUID, Field(description="reference.id from get_dev_times.")],
+        minutes: Annotated[Decimal | None, Field(gt=0)] = None,
+        notes: Notes = None,
+    ) -> DevTimeRefOut:
+        """Change the minutes or notes of a saved reference time."""
+        who = caller(WRITE)
+        async with tool_session(engine) as db:
+
+            async def run() -> DevTimeRefOut:
+                changes: dict[str, Any] = {
+                    k: v for k, v in {"minutes": minutes, "notes": notes}.items() if v is not None
+                }
+                if not changes:
+                    raise ToolError("Nothing to change: pass minutes or notes.")
+                return await devtimes_svc.update_ref(db, who, ref_id, DevTimeRefUpdate(**changes))
+
+            ref = await _attempt(run)
+            await _audit(db, who, "update_dev_time_ref", "dev_time_ref", ref)
+            return ref
 
     @mcp.tool()
     async def record_purchase(

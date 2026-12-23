@@ -30,6 +30,8 @@ WRITE_TOOLS = {
     "update_bulk_roll": {"bulk_roll": "Bulk 1", "notes": "x"},
     "add_reference_item": {"kind": "lenses", "name": "85mm"},
     "update_gear": {"kind": "lenses", "item": "50mm f/1.8", "mount": "Nikon F"},
+    "add_dev_time_ref": {"film": "Tri-X", "ei": 400, "developer": "HC-110", "minutes": 9},
+    "update_dev_time_ref": {"ref_id": "00000000-0000-0000-0000-000000000000", "minutes": 9},
 }
 
 
@@ -303,3 +305,56 @@ async def test_update_roll_changes_source_and_clears_fields(
         assert "notes" in both["content"][0]["text"]
     finally:
         await session.aclose()
+
+
+async def test_stock_history_answers_when_it_was_bought(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        bought = {"film": "Tri-X", "occurred_on": "2026-03-05", "rolls": 2, "cost_pence": 900}
+        await call_tool(session, "record_purchase", bought)
+        result = await call_tool(
+            session, "list_stock_movements", {"film": "tri-x", "kind": "purchase"}
+        )
+        page = result["structuredContent"]
+        assert page["total"] == 1
+        assert page["items"][0]["cost_pence"] == 900
+        assert page["items"][0]["occurred_on"] == "2026-03-05"
+        everything = await call_tool(session, "list_stock_movements", {"limit": 1, "offset": 1})
+        assert everything["structuredContent"]["total"] >= 2
+        assert len(everything["structuredContent"]["items"]) == 1
+    finally:
+        await session.aclose()
+
+
+async def test_list_rolls_pages_with_offset(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:read"))
+    try:
+        first = await call_tool(session, "list_rolls", {"limit": 1})
+        second = await call_tool(session, "list_rolls", {"limit": 1, "offset": 1})
+        assert second["structuredContent"]["offset"] == 1
+        assert (
+            first["structuredContent"]["items"][0]["id"]
+            != second["structuredContent"]["items"][0]["id"]
+        )
+    finally:
+        await session.aclose()
+
+
+async def test_dev_time_reference_tools(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        ref = {"film": "Tri-X", "ei": 1600, "developer": "HC-110", "minutes": 14}
+        added = await call_tool(session, "add_dev_time_ref", ref)
+        ref_id = added["structuredContent"]["id"]
+        twice = await call_tool(session, "add_dev_time_ref", ref)
+        assert twice["isError"] is True
+        changed = await call_tool(
+            session, "update_dev_time_ref", {"ref_id": ref_id, "minutes": 15, "notes": "20C"}
+        )
+        assert changed["structuredContent"]["minutes"] == 15
+        nothing = await call_tool(session, "update_dev_time_ref", {"ref_id": ref_id})
+        assert "Nothing to change" in nothing["content"][0]["text"]
+    finally:
+        await session.aclose()
+    tools = sorted(e["tool"] for e in await audit_events(env))
+    assert tools == ["add_dev_time_ref", "update_dev_time_ref"]

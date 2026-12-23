@@ -6,11 +6,12 @@ description: Answer questions about the Darkroom film log and statistics: rolls 
 # Logs and statistics
 
 ## Tools
-- `list_rolls`: filter by date range, film, camera, developer, source (factory or bulk) and text search in subject and notes; newest development date first; returns a total.
+- `list_rolls`: filter by date range, film, camera, developer, source (factory or bulk) and text search in subject and notes; newest development date first; returns a total, and takes `offset` for later pages.
 - `get_stats`: roll counts by month for a year and the previous year, year-to-date comparison, and breakdowns for that year by camera, film, developer, format, film type and source.
 - `get_spend`: spend per year (purchases and bulk film in pence), rolls developed and cost per roll.
 - `get_camera_idle`: each camera and when it was last used.
 - `get_dev_times`: development times used for a film, EI and developer.
+- `list_stock_movements`: stock history (purchases with cost and supplier, bulk loads, gifts, recounts), filtered by film, format, kind and date.
 - `get_bulk_rolls`, `get_stock`: current film on hand.
 
 ## How to answer
@@ -18,8 +19,10 @@ description: Answer questions about the Darkroom film log and statistics: rolls 
 2. State the period and basis. Rolls are counted by **development date**, in the UK timezone. For "this year" say the year ("2026 so far, to 24 November").
 3. Compare like with like. For year-on-year, use the year-to-date figures, not a full previous year against a part year.
 4. Money: convert pence to pounds, and say that cost per roll is the year's spend divided by that year's rolls developed.
-5. Lists: give the most useful handful, then offer more ("12 more, want them?"). `list_rolls` returns up to 200 per call; page by narrowing the dates rather than guessing.
+5. Lists: give the most useful handful, then offer more ("12 more, want them?"). `list_rolls` returns up to 200 per call; use `offset` for the rest rather than guessing.
 6. If a figure is not available from the tools (for example cost of a single roll, or exposures-level detail), say so.
+
+For "when did I last buy this, and what did it cost?" use `list_stock_movements` with the film and kind "purchase"; the newest is first.
 
 ## Corrections
 To fix a past roll use the darkroom-log-roll skill's steps (`update_roll` after confirming). This skill does not write anything.
