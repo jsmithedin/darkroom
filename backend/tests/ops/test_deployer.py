@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -164,6 +165,7 @@ class Fake:
             telegram_token="123:SECRET",
             telegram_chat="42",
         )
+        self.dump(age=3600)
         self.d = deployer.Deployer(
             self.config, self.http, self.run, self.clock, self.sleep, lambda m: None
         )
@@ -207,6 +209,14 @@ class Fake:
         if "rev-parse" in cmd:
             return 0, self.sha + "\n"
         return 0, ""
+
+    def dump(self, age: float, name: str = "darkroom-20261223.dump") -> Path:
+        """A backup file written `age` seconds before now."""
+        path = self.config.checkout / "backups" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+        os.utime(path, (self.now - age, self.now - age))
+        return path
 
     def clock(self) -> float:
         return self.now
@@ -418,3 +428,45 @@ def test_health_alert_says_why_compose_ps_failed(world: Fake) -> None:
     world.d.health()
     world.d.health()
     assert world.sent == ["Darkroom is DOWN: docker compose ps failed: boom"]
+
+
+# ---------------------------------------------------------------- backup age
+
+HOUR = 3600
+
+
+def test_a_recent_backup_is_quiet(world: Fake) -> None:
+    world.dump(age=35 * HOUR)  # the older of two does not matter
+    world.d.health()
+    assert world.sent == []
+
+
+def test_stale_backup_is_reported_once_then_repeats_then_recovers(world: Fake) -> None:
+    world.dump(age=37 * HOUR)
+    assert world.d.health() == 0  # the app itself is fine
+    assert world.sent == ["Darkroom: the newest database backup is 37 hours old."]
+    world.now += 300
+    world.d.health()
+    assert len(world.sent) == 1
+    world.now += 6 * HOUR
+    world.d.health()
+    assert len(world.sent) == 2
+    world.dump(age=0, name="darkroom-20261224.dump")
+    world.d.health()
+    world.d.health()
+    assert world.sent[2:] == ["Darkroom: database backups are up to date again."]
+
+
+def test_no_backup_at_all_is_reported(world: Fake) -> None:
+    for path in (world.config.checkout / "backups").iterdir():
+        path.unlink()
+    world.d.health()
+    assert world.sent == ["Darkroom: there is no database backup."]
+
+
+def test_backup_and_outage_are_reported_separately(world: Fake) -> None:
+    world.dump(age=40 * HOUR)
+    world.healthy = False
+    world.d.health()
+    world.d.health()
+    assert [m.split(":")[0] for m in world.sent] == ["Darkroom", "Darkroom is DOWN"]
