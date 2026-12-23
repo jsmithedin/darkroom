@@ -6,7 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.principal import READ, WRITE, Principal, require_scope
+from app.auth.principal import (
+    READ,
+    WRITE,
+    Principal,
+    require_scope,
+    require_session_principal,
+)
 from app.db import get_session
 from app.schemas.stock import (
     AdjustmentIn,
@@ -20,11 +26,14 @@ from app.schemas.stock import (
     StocktakeIn,
 )
 from app.services import stock as svc
+from app.services.audit import audit_rest_write
 
 router = APIRouter(prefix="/api", tags=["stock"])
 
 Reader = Annotated[Principal, Depends(require_scope(READ))]
 Writer = Annotated[Principal, Depends(require_scope(WRITE))]
+# Deletes are for the person at the app, never a token.
+Browser = Annotated[Principal, Depends(require_session_principal)]
 Db = Annotated[AsyncSession, Depends(get_session)]
 
 
@@ -71,17 +80,19 @@ async def list_movements(
 @router.post("/stock-movements", status_code=201)
 async def create_movement(body: MovementIn, who: Writer, db: Db) -> MovementOut:
     try:
-        return MovementOut.model_validate(await svc.create_movement(db, who, body))
+        out = MovementOut.model_validate(await svc.create_movement(db, who, body))
     except (svc.InvalidMovementError, svc.NotFoundError) as exc:
         raise _http(exc) from exc
+    return await audit_rest_write(db, who, f"record_{out.kind}", "stock_movement", out)
 
 
 @router.post("/stock-adjustments", status_code=201)
 async def create_adjustment(body: AdjustmentIn, who: Writer, db: Db) -> MovementOut:
     try:
-        return MovementOut.model_validate(await svc.record_adjustment(db, who, body))
+        out = MovementOut.model_validate(await svc.record_adjustment(db, who, body))
     except (svc.InvalidMovementError, svc.NotFoundError) as exc:
         raise _http(exc) from exc
+    return await audit_rest_write(db, who, "record_stock_adjustment", "stock_movement", out)
 
 
 class StocktakeOut(BaseModel):
@@ -96,9 +107,12 @@ async def create_stocktake(body: StocktakeIn, who: Writer, db: Db) -> StocktakeO
         movements, replayed = await svc.record_stocktake(db, who, body)
     except (svc.InvalidMovementError, svc.NotFoundError) as exc:
         raise _http(exc) from exc
-    return StocktakeOut(
+    out = StocktakeOut(
         replayed=replayed, adjustments=[MovementOut.model_validate(m) for m in movements]
     )
+    if replayed:  # a retry wrote nothing
+        return out
+    return await audit_rest_write(db, who, "record_stocktake", "stocktake", out)
 
 
 @router.patch("/stock-movements/{movement_id}")
@@ -106,13 +120,14 @@ async def update_movement(
     movement_id: uuid.UUID, body: MovementUpdate, who: Writer, db: Db
 ) -> MovementOut:
     try:
-        return MovementOut.model_validate(await svc.update_movement(db, who, movement_id, body))
+        out = MovementOut.model_validate(await svc.update_movement(db, who, movement_id, body))
     except (svc.InvalidMovementError, svc.NotFoundError) as exc:
         raise _http(exc) from exc
+    return await audit_rest_write(db, who, "update_stock_movement", "stock_movement", out)
 
 
 @router.delete("/stock-movements/{movement_id}", status_code=204)
-async def delete_movement(movement_id: uuid.UUID, who: Writer, db: Db) -> Response:
+async def delete_movement(movement_id: uuid.UUID, who: Browser, db: Db) -> Response:
     try:
         await svc.delete_movement(db, who, movement_id)
     except svc.NotFoundError as exc:

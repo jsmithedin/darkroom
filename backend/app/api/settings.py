@@ -5,9 +5,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.principal import READ, WRITE, Principal, require_scope
+from app.auth.principal import (
+    READ,
+    WRITE,
+    Principal,
+    require_scope,
+)
 from app.db import get_session
 from app.services import settings as svc
+from app.services.audit import audit_rest_write
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -49,4 +55,5 @@ async def patch_settings(body: SettingsUpdate, who: Writer, db: Db) -> SettingsO
         row = await svc.update_settings(db, who, values)
     except svc.InvalidSettingError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return SettingsOut.model_validate(row)
+    out = SettingsOut.model_validate(row)
+    return await audit_rest_write(db, who, "update_settings", "settings", out)
