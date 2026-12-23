@@ -39,6 +39,19 @@ Those paths are protected by the app: `/mcp` returns 401 without a valid token,
 Google sign-in and consent. Note `/oauth/token` has no rate limit of its own;
 codes are single use, last 60 seconds and are bound to a PKCE verifier.
 
+## Rate limit on registration
+
+The app allows 20 registrations a minute in total, so one noisy address can use up the budget
+your own connector needs. In Cloudflare (Security, WAF, Rate limiting rules) add a per-IP rule:
+
+```
+(http.host eq "film.jamielab.uk" and http.request.uri.path eq "/oauth/register")
+```
+
+Block an address that makes more than 5 requests in 10 seconds. The app also keeps at most
+200 clients that never signed in, dropping the oldest, and purges expired sessions, codes and
+tokens daily.
+
 ## Caching
 
 CSV exports and OAuth responses send `Cache-Control: no-store` or

@@ -54,6 +54,7 @@ class Config:
     health_wait_seconds: int = 90
     failures_before_alert: int = 2
     repeat_alert_seconds: int = 6 * 3600
+    backup_max_age_seconds: int = 36 * 3600  # dumps are nightly
     telegram_token: str = field(default="", repr=False)
     telegram_chat: str = ""
 
@@ -74,6 +75,7 @@ class Config:
             health_wait_seconds=int(e.get("HEALTH_WAIT_SECONDS", "90")),
             failures_before_alert=int(e.get("FAILURES_BEFORE_ALERT", "2")),
             repeat_alert_seconds=int(e.get("REPEAT_ALERT_SECONDS", str(6 * 3600))),
+            backup_max_age_seconds=int(e.get("BACKUP_MAX_AGE_HOURS", "36")) * 3600,
             telegram_token=e.get("TELEGRAM_BOT_TOKEN", ""),
             telegram_chat=e.get("TELEGRAM_CHAT_ID", ""),
         )
@@ -160,6 +162,26 @@ def health_step(
     out = dict(state)
     out["health"] = h
     return out, message
+
+
+def backup_step(
+    state: dict[str, Any], age: float | None, now: float, max_age: int, repeat: int
+) -> tuple[dict[str, Any], str | None]:
+    """Like `health_step`, for the age in seconds of the newest dump (None: there is none)."""
+    alerted_at = state.get("backup_alerted_at", 0)
+    message: str | None = None
+    if age is not None and age <= max_age:
+        if alerted_at:
+            message = "Darkroom: database backups are up to date again."
+        alerted_at = 0
+    elif not alerted_at or now - alerted_at >= repeat:
+        alerted_at = now
+        message = (
+            "Darkroom: there is no database backup."
+            if age is None
+            else f"Darkroom: the newest database backup is {int(age // 3600)} hours old."
+        )
+    return {**state, "backup_alerted_at": alerted_at}, message
 
 
 # ---------------------------------------------------------------- effects
@@ -469,6 +491,14 @@ class Deployer:
             )
         return True, ""
 
+    def backup_age(self) -> float | None:
+        """Seconds since the newest dump in the checkout's ./backups, or None if there is none."""
+        times = []
+        for path in (self.c.checkout / "backups").glob("darkroom-*.dump"):
+            with contextlib.suppress(OSError):  # pruned while we were looking
+                times.append(path.stat().st_mtime)
+        return self.clock() - max(times) if times else None
+
     def adopt(self) -> int:
         """Record the checked-out commit as the one that is running (first-time setup)."""
         code, out = self.git("rev-parse", "HEAD")
@@ -496,9 +526,17 @@ class Deployer:
             self.c.repeat_alert_seconds,
         )
         self.log("health: {} {}".format("ok" if ok else "FAIL", detail))
+        new_state, backup_message = backup_step(
+            new_state,
+            self.backup_age(),
+            self.clock(),
+            self.c.backup_max_age_seconds,
+            self.c.repeat_alert_seconds,
+        )
         self.save_state(new_state)
-        if message:
-            self.notify(message)
+        for text in (backup_message, message):
+            if text:
+                self.notify(text)
         return 0 if ok else 1
 
 

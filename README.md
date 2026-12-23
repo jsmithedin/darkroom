@@ -31,7 +31,7 @@ PYTHONPATH=backend uv run uvicorn app.main:create_app --factory --reload
 
 ## Personal access tokens
 
-For scripts and MCP clients. Create one while signed in (Settings screen in the app, or `POST /api/tokens` with `name`, `scopes` of `films:read` and/or `films:write`, optional `expires_at`). The token (`drk_...`) is shown once; only a hash is stored. Use it as `Authorization: Bearer drk_...` on `/api` and `/mcp`. `films:write` implies `films:read`. Revoke with `DELETE /api/tokens/{id}`; the list shows `last_used_at`. Tokens cannot create or revoke tokens; that needs a browser session. **Settings > Connected apps** lists the OAuth apps and revokes them. Tokens cannot delete anything either (`DELETE` needs a browser session), and what they write appears under **Activity**.
+For scripts and MCP clients. Create one while signed in (Settings screen in the app, or `POST /api/tokens` with `name`, `scopes` of `films:read` and/or `films:write`, optional `expires_at`). The token (`drk_...`) is shown once; only a hash is stored. Use it as `Authorization: Bearer drk_...` on `/api` and `/mcp`. `films:write` implies `films:read`. Revoke with `DELETE /api/tokens/{id}`; the list shows `last_used_at`. Tokens cannot create or revoke tokens; that needs a browser session. **Settings > Connected apps** lists the OAuth apps and revokes them. Removing an address from `ALLOWED_EMAILS` and restarting switches off its sessions, tokens and connected apps. Tokens cannot delete anything either (`DELETE` needs a browser session), and what they write appears under **Activity**.
 
 ## API documentation
 

@@ -25,6 +25,10 @@ Two failures in a row (about 10 minutes) send "DOWN" with what is wrong; a remin
 6 hours while it stays down; one message when it recovers. A single blip is silent. It skips
 quietly while a deploy is running so a restart is not reported as an outage.
 
+The same run checks the newest `./backups/darkroom-*.dump`. If it is more than 36 hours old
+(`BACKUP_MAX_AGE_HOURS`), or there is none, you get a separate message, repeated every 6 hours,
+and one when backups resume.
+
 What it cannot see: the NUC itself being off or offline (nothing is left running to tell you).
 Add an outside monitor (for example a free uptime check on `https://film.jamielab.uk/api/health`)
 if you want that covered.

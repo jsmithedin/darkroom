@@ -15,18 +15,21 @@ from mcp.server.auth.routes import (
 )
 from mcp.shared.auth import OAuthMetadata
 from pydantic import AnyHttpUrl, BaseModel, Field
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.routing import Route
 
 from app.auth.identity import ALL_SCOPES, READ
 from app.auth.sessions import hash_token
-from app.models import OAuthClient, OAuthCode, OAuthToken
+from app.models import OAuthClient, OAuthCode, OAuthToken, User
+from app.services.purge import unused_client
 
 AUTHORIZE_PATH = "/oauth/authorize"
 REGISTRATION_LIMIT = 20
 REGISTRATION_WINDOW = timedelta(minutes=1)
+# Registration is public, so clients that never signed in are kept to this many.
+UNUSED_CLIENT_LIMIT = 200
 CODE_LIFETIME = timedelta(seconds=60)
 ACCESS_LIFETIME = timedelta(seconds=3600)
 REFRESH_LIFETIME = timedelta(days=30)
@@ -118,6 +121,15 @@ async def register_client(db: AsyncSession, request: RegistrationRequest) -> OAu
         )
         if count is not None and count >= REGISTRATION_LIMIT:
             return None
+        # Make room by dropping the oldest unused ones: refusing instead would let anyone
+        # who fills the table lock the real connector out.
+        surplus = (
+            select(OAuthClient.id)
+            .where(*unused_client())  # type: ignore[arg-type]
+            .order_by(OAuthClient.created_at.desc(), OAuthClient.id)
+            .offset(UNUSED_CLIENT_LIMIT - 1)
+        )
+        await db.execute(delete(OAuthClient).where(OAuthClient.id.in_(surplus)))
         client = OAuthClient(
             id=secrets.token_urlsafe(24),
             name=request.client_name.strip() or "Unnamed client",
@@ -206,6 +218,10 @@ class OAuthFailure(Exception):
         self.status = status
 
 
+async def _is_active(db: AsyncSession, user_id: UUID) -> bool:
+    return bool(await db.scalar(select(User.is_active).where(User.id == user_id)))
+
+
 class IssuedTokens(BaseModel):
     access_token: str
     token_type: Literal["Bearer"] = "Bearer"
@@ -278,6 +294,8 @@ async def exchange_authorization_code(
         pkce_challenge(code_verifier), stored.code_challenge
     ):
         raise OAuthFailure("invalid_grant", "The code verifier does not match the challenge.")
+    if not await _is_active(db, stored.user_id):
+        raise grant_error
     row, issued = _new_token_row(
         client_id=client_id,
         user_id=stored.user_id,
@@ -316,7 +334,7 @@ async def refresh_tokens(
         await revoke_family(db, stored.family_id)
         await db.commit()
         raise invalid
-    if stored.refresh_expires_at <= now:
+    if stored.refresh_expires_at <= now or not await _is_active(db, stored.user_id):
         raise invalid
     requested = sorted(set(scope.split())) if scope else list(stored.scopes)
     if not requested or not set(requested).issubset(stored.scopes):
