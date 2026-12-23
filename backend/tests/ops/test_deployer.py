@@ -146,6 +146,9 @@ class Fake:
         self.healthy = True
         self.bad_shas: set[str] = set()  # commits whose containers never become healthy
         self.current = ""
+        # schema revision each commit ships, and what the database is at
+        self.heads = {SHA: "0012", OLD: "0012"}
+        self.db_rev = "0012"
         self.public_ok = True
         self.ps_rows = [
             {"Service": "app", "State": "running"},
@@ -188,8 +191,17 @@ class Fake:
             return 1, "boom"
         if "checkout" in cmd:
             self.current = cmd[-1]
+        if "psql" in cmd:
+            return 0, 'time="x" level=warning msg="noise"\n' + self.db_rev + "\n"
+        if "downgrade" in cmd:
+            self.db_rev = cmd[-1]
+        if "up" in cmd:  # start-up runs `alembic upgrade head`
+            self.db_rev = max(self.db_rev, self.heads.get(self.current, self.db_rev))
         if "exec" in cmd:
-            return (0 if self.healthy and self.current not in self.bad_shas else 1), ""
+            # code cannot start on a schema newer than it knows
+            unknown = self.db_rev > self.heads.get(self.current, self.db_rev)
+            broken = self.current in self.bad_shas or unknown
+            return (0 if self.healthy and not broken else 1), ""
         if "ps" in cmd:
             return 0, "\n".join(json.dumps(r) for r in self.ps_rows)
         if "rev-parse" in cmd:
@@ -209,6 +221,10 @@ class Fake:
                 names.append("checkout " + cmd[-1][:1])
             elif "backup" in cmd:
                 names.append("backup")
+            elif "stop" in cmd:
+                names.append("stop")
+            elif "downgrade" in cmd:
+                names.append("downgrade " + cmd[-1])
             elif "up" in cmd:
                 names.append("up")
         return names
@@ -290,6 +306,40 @@ def test_failure_with_nothing_to_roll_back_to(world: Fake) -> None:
     world.bad_shas = {SHA}
     world.d.deploy()
     assert "no earlier deploy" in world.sent[-1]
+
+
+def migrating(world: Fake) -> None:
+    """A release that adds migration 0013 and then fails its health check."""
+    world.d.save_state({"deployed_sha": OLD})
+    world.heads[SHA] = "0013"
+    world.bad_shas = {SHA}
+
+
+def test_rollback_downgrades_the_database_with_the_new_image_first(world: Fake) -> None:
+    migrating(world)
+    world.d.deploy()
+    assert world.steps() == [
+        "checkout a", "backup", "up", "stop", "downgrade 0012", "checkout b", "up",
+    ]  # fmt: skip
+    assert world.db_rev == "0012"
+    assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
+    assert "from 0013 to 0012" in world.sent[-1]
+
+
+def test_failed_downgrade_is_reported(world: Fake) -> None:
+    migrating(world)
+    world.fail = {"downgrade"}
+    world.d.deploy()
+    assert "downgrading the database from 0013 to 0012 FAILED" in world.sent[-1]
+    assert "boom" in world.sent[-1] and "ALSO failed" in world.sent[-1]
+
+
+def test_unreadable_revision_stops_the_deploy(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.fail = {"psql"}
+    assert world.d.deploy() == 1
+    assert "up" not in world.steps()
+    assert "database revision" in world.sent[-1] and "Nothing changed" in world.sent[-1]
 
 
 def test_backup_failure_stops_before_touching_anything(world: Fake) -> None:
