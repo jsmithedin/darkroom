@@ -133,6 +133,7 @@ async def callback(
         await db.flush()
     else:
         user.email, user.name = identity.email, identity.name
+        user.is_active = True  # the address has just passed the allowlist
     raw = await create_session(db, user)
 
     resp = RedirectResponse(
