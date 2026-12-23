@@ -195,7 +195,7 @@ async def low_stock(db: AsyncSession, today: date) -> list[LowStock]:
     since = today - timedelta(days=WINDOW_DAYS - 1)
     developed = func.count(Roll.id)
     balance = func.coalesce(stock_levels.c.rolls, 0)
-    rows = await db.execute(
+    result = await db.execute(
         select(Film.id, Film.name, Film.type, Format.id, Format.name, developed, balance)
         .select_from(Roll)
         .join(Film, Film.id == Roll.film_id)
@@ -217,7 +217,7 @@ async def low_stock(db: AsyncSession, today: date) -> list[LowStock]:
             balance * WINDOW_DAYS <= COVER_DAYS * developed,
         )
     )
-    rows = list(rows)
+    rows = list(result)
     spooled = set(
         (await db.execute(select(BulkRoll.film_id).where(BulkRoll.finished.is_(False))))
         .scalars()
