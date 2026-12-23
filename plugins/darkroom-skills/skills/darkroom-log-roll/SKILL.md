@@ -10,6 +10,7 @@ A log entry records a roll that has been developed: date, camera, lens, film, EI
 ## Tools
 - `log_roll`: dev_date, camera, film, ei, developer (all required); format (default 35mm), lenses (list of names in the order used, several if the lens was changed mid-roll; [] for a fixed-lens camera), dev_time_min, filter, subject, notes, source ("factory", or "bulk" for hand-rolled cassettes), counts_against_stock (default true; false for an old roll that must not be taken from stock).
 - `update_roll`: roll_id plus only the fields to change, including source and counts_against_stock. To empty filter, subject, notes or dev_time_min, list it in `clear`.
+- `add_dev_time_ref` (film, ei, developer, minutes, notes), `update_dev_time_ref` (ref_id, minutes, notes): save or change a reference time from a datasheet or chart, only when the person asks. Logged roll times are kept without this.
 - `list_rolls`: find a roll (and the last one for a camera). `get_dev_times`: times used before for a film, EI and developer.
 - `get_stock`, `record_purchase`, `record_stock_adjustment`: for stock problems.
 
