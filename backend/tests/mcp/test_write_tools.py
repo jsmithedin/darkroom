@@ -252,3 +252,54 @@ async def test_log_roll_with_several_lenses(env: McpEnv, mcp_session: Session) -
         assert "list_reference_data" in unknown["content"][0]["text"]
     finally:
         await session.aclose()
+
+
+async def test_log_roll_without_using_stock(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        no_stock = WRITE_TOOLS["log_roll"] | {"format": "120"}
+        refused = await call_tool(session, "log_roll", no_stock)
+        assert refused["isError"] is True
+        old = await call_tool(session, "log_roll", no_stock | {"counts_against_stock": False})
+        assert old["structuredContent"]["counts_against_stock"] is False
+        # counting it later needs stock again
+        counted = await call_tool(
+            session,
+            "update_roll",
+            {"roll_id": old["structuredContent"]["id"], "counts_against_stock": True},
+        )
+        assert counted["isError"] is True
+    finally:
+        await session.aclose()
+
+
+async def test_update_roll_changes_source_and_clears_fields(
+    env: McpEnv, mcp_session: Session
+) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        await call_tool(session, "add_reference_item", {"kind": "filters", "name": "Yellow"})
+        full = {"filter": "Yellow", "subject": "s", "notes": "n", "dev_time_min": 9}
+        logged = await call_tool(session, "log_roll", WRITE_TOOLS["log_roll"] | full)
+        roll_id = logged["structuredContent"]["id"]
+
+        changed = await call_tool(session, "update_roll", {"roll_id": roll_id, "source": "bulk"})
+        assert changed["structuredContent"]["source"] == "bulk"
+        assert changed["structuredContent"]["notes"] == "n"
+
+        cleared = await call_tool(
+            session,
+            "update_roll",
+            {"roll_id": roll_id, "clear": ["filter", "subject", "notes", "dev_time_min"]},
+        )
+        roll = cleared["structuredContent"]
+        assert [roll[k] for k in ("filter", "subject", "notes", "dev_time_min")] == [None] * 4
+        assert roll["source"] == "bulk"
+
+        both = await call_tool(
+            session, "update_roll", {"roll_id": roll_id, "notes": "x", "clear": ["notes"]}
+        )
+        assert both["isError"] is True
+        assert "notes" in both["content"][0]["text"]
+    finally:
+        await session.aclose()
