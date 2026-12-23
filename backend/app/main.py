@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 from starlette.routing import Mount
 
 from app.api import audit as audit_api
@@ -27,6 +27,7 @@ from app.auth.oauth_server import oauth_metadata_routes
 from app.config import Settings
 from app.db import make_engine
 from app.mcp.server import build_mcp, transport_security
+from app.services.access import sync_allowed_users
 from app.services.purge import purge_daily, purge_once
 from app.services.stock import InsufficientStockError, StocktakeChangedError
 from app.spa import RootApp
@@ -44,6 +45,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # FastAPI does not run a mounted sub-app's lifespan, so enter the MCP one here.
+        # ALLOWED_EMAILS only changes with a restart, so applying it here is enough.
+        async with async_sessionmaker(app.state.engine)() as db:
+            await sync_allowed_users(db, app.state.settings.allowed_emails)
         await purge_once(app.state.engine)
         purging = asyncio.create_task(purge_daily(app.state.engine))
         async with mcp.session_manager.run():

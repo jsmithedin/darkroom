@@ -22,7 +22,7 @@ from starlette.routing import Route
 
 from app.auth.identity import ALL_SCOPES, READ
 from app.auth.sessions import hash_token
-from app.models import OAuthClient, OAuthCode, OAuthToken
+from app.models import OAuthClient, OAuthCode, OAuthToken, User
 from app.services.purge import unused_client
 
 AUTHORIZE_PATH = "/oauth/authorize"
@@ -218,6 +218,10 @@ class OAuthFailure(Exception):
         self.status = status
 
 
+async def _is_active(db: AsyncSession, user_id: UUID) -> bool:
+    return bool(await db.scalar(select(User.is_active).where(User.id == user_id)))
+
+
 class IssuedTokens(BaseModel):
     access_token: str
     token_type: Literal["Bearer"] = "Bearer"
@@ -290,6 +294,8 @@ async def exchange_authorization_code(
         pkce_challenge(code_verifier), stored.code_challenge
     ):
         raise OAuthFailure("invalid_grant", "The code verifier does not match the challenge.")
+    if not await _is_active(db, stored.user_id):
+        raise grant_error
     row, issued = _new_token_row(
         client_id=client_id,
         user_id=stored.user_id,
@@ -328,7 +334,7 @@ async def refresh_tokens(
         await revoke_family(db, stored.family_id)
         await db.commit()
         raise invalid
-    if stored.refresh_expires_at <= now:
+    if stored.refresh_expires_at <= now or not await _is_active(db, stored.user_id):
         raise invalid
     requested = sorted(set(scope.split())) if scope else list(stored.scopes)
     if not requested or not set(requested).issubset(stored.scopes):
