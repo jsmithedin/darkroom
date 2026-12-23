@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { clearDraft } from "../lib/draft";
 import { ApiError, apiFetch } from "./client";
 
@@ -93,10 +93,19 @@ export function rollToDraft(r: Roll): RollDraft {
   };
 }
 
-export function useRolls(limit: number) {
-  return useQuery({
-    queryKey: ["rolls", { limit }],
-    queryFn: () => apiFetch<RollPage>(`/api/rolls?limit=${limit}`),
+const ROLL_PAGE = 20;
+
+/** Newest rolls first, a page at a time; each page is asked for by offset. */
+export function useRecentRolls() {
+  return useInfiniteQuery({
+    queryKey: ["rolls", "recent"],
+    queryFn: ({ pageParam }) =>
+      apiFetch<RollPage>(`/api/rolls?limit=${ROLL_PAGE}&offset=${pageParam}`),
+    initialPageParam: 0,
+    getNextPageParam: (last) => {
+      const next = last.offset + last.items.length;
+      return last.items.length && next < last.total ? next : undefined;
+    },
   });
 }
 

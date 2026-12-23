@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { type MockApi, installMockApi } from "../test/mockApi";
+import { type MockApi, installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
 import { RecentRolls } from "./RecentRolls";
 
@@ -55,3 +55,25 @@ it("deleting asks for confirmation first", async () => {
   await waitFor(() => expect(screen.queryByText("Tri-X")).not.toBeInTheDocument());
   confirm.mockRestore();
 });
+
+it("pages past 200 rolls with offset, keeping the earlier cards", async () => {
+  const many = Array.from({ length: 230 }, (_, i) => ({ ...roll, id: `r${i}`, subject: `roll ${i}` }));
+  api.handler = (url, method) => {
+    if (method !== "GET" || !url.startsWith("/api/rolls?")) return undefined;
+    const query = new URLSearchParams(url.split("?")[1]);
+    const limit = Number(query.get("limit"));
+    const offset = Number(query.get("offset") ?? 0);
+    if (limit > 200) return reply({ detail: "Input should be less than or equal to 200" }, 422);
+    return reply({ items: many.slice(offset, offset + limit), total: many.length, limit, offset });
+  };
+  const user = renderRecent();
+  await screen.findByText("roll 0");
+  for (let shown = 20; shown < 230; shown += 20) {
+    await user.click(screen.getByRole("button", { name: `Show more (${230 - shown} older)` }));
+    expect(screen.getByText("roll 0")).toBeInTheDocument();
+    await screen.findByText(`roll ${shown}`);
+  }
+  expect(screen.getByText("roll 229")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /show more/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+}, 30000);
