@@ -55,6 +55,31 @@ export function useRevokeToken() {
   });
 }
 
+export interface Connection {
+  client_id: string;
+  name: string;
+  scopes: Scope[];
+  connected_at: string;
+  last_refreshed_at: string;
+  expires_at: string;
+}
+
+export function useConnections() {
+  return useQuery({
+    queryKey: ["connections"],
+    queryFn: () => apiFetch<Connection[]>("/api/connections"),
+  });
+}
+
+export function useRevokeConnection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (clientId: string) =>
+      apiFetch<void>(`/api/connections/${encodeURIComponent(clientId)}`, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["connections"] }),
+  });
+}
+
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
