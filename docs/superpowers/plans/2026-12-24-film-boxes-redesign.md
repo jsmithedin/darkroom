@@ -30,57 +30,57 @@
 
 **Produces:** CSS tokens `--bg --up --deep --line --fg --mute --danger`; classes `page-head`, `actions`, `button`, `button.primary|quiet|danger`, `panel`, `cards`, `sheet`.
 
-- [ ] Tests: nav has the ten links; `More` toggles `aria-expanded`; Escape and following a link close it; More is marked current on `/purchases`.
-- [ ] Implement `AppShell` with one `<nav aria-label="Main">`: primary links, a More button, secondary links and Sign out. Rail from 56rem, bar below.
-- [ ] Tests pass; commit.
+- [x] Tests: nav has the ten links; `More` toggles `aria-expanded`; Escape and following a link close it; More is marked current on `/purchases`.
+- [x] Implement `AppShell` with one `<nav aria-label="Main">`: primary links, a More button, secondary links and Sign out. Rail from 56rem, bar below.
+- [x] Tests pass; commit.
 
 ### Task 2: Film boxes
 
 **Files:** create `src/filmboxes/designs.tsx`, `src/filmboxes/FilmBox.tsx`, `FilmBox.test.tsx`; modify `src/test/setup.ts` (ignore `svg *` in text queries).
 
-**Produces:** `FilmBox({ film: { name: string; type?: FilmType }, format?: string })`, `filmAccent(film): string`, `findDesign(name): Design | undefined`, `isLong(format?: string): boolean`.
+**Produces:** `FilmBox({ film: { name: string; type?: FilmType }, format?: string })`, `filmAccent(name: string): string`, `findDesign(name): Design | undefined`, `isLong(format?: string): boolean`.
 
-- [ ] Tests: every drawn film resolves; spelling variants resolve; near misses do not; plain box wraps a long name to at most three lines; 120 gets the long shape; the SVG is `aria-hidden`.
-- [ ] Implement from the approved mockup; tests pass; commit.
+- [x] Tests: every drawn film resolves; spelling variants resolve; near misses do not; plain box wraps a long name to at most three lines; 120 gets the long shape; the SVG is `aria-hidden`.
+- [x] Implement from the approved mockup; tests pass; commit.
 
 ### Task 3: Stock
 
-**Files:** create `src/components/Sheet.tsx`, `src/components/Filters.tsx`; modify `src/pages/Stock.tsx`, `src/components/BulkMeter.tsx`; test `Stock.test.tsx`.
+**Files:** create `src/components/Sheet.tsx`, `src/components/FilterButton.tsx`; modify `src/pages/Stock.tsx`, `src/components/BulkMeter.tsx`; test `Stock.test.tsx`.
 
 **Produces:** `Sheet({ label, onClose, children })` on native `<dialog>`; `FilterButton` and `FilterPanel` (`open`, `count`).
 
-- [ ] Tests: tapping a box opens the recount for that film and format; a low film shows Low on the shelf; filters open from the button; existing behaviour tests still hold.
-- [ ] Implement; tests pass; commit.
+- [x] Tests: tapping a box opens the recount for that film and format; a low film shows Low on the shelf; filters open from the button; existing behaviour tests still hold.
+- [x] Implement; tests pass; commit.
 
 ### Task 4: History
 
 **Files:** modify `src/components/RecentRolls.tsx`, `src/pages/Rolls.tsx`; tests beside them.
 
-- [ ] Tests: month headings; subject is the headline, film name when there is none; panel open with a count when the address has filters.
-- [ ] Implement; tests pass; commit.
+- [x] Tests: month headings; subject is the headline, film name when there is none; panel open with a count when the address has filters.
+- [x] Implement; tests pass; commit.
 
 ### Task 5: Log
 
 **Files:** modify `src/components/RollForm.tsx`, `src/pages/LogRoll.tsx`; test `RollForm.test.tsx`.
 
-- [ ] Tests: the label shows the film's box, `EI 1600`, `Pushed 2 stops`, `Pulled 1 stop`, `Box speed`.
-- [ ] Implement with film first and the save row sticky on phones; tests pass; commit.
+- [x] Tests: the label shows the film's box, `EI 1600`, `Pushed 2 stops`, `Pulled 1 stop`, `Box speed`.
+- [x] Implement with film first and the save row sticky on phones; tests pass; commit.
 
 ### Task 6: Stats
 
 **Files:** modify `src/pages/Dashboard.tsx`, `src/components/MonthlyChart.tsx`, `src/components/Breakdown.tsx`; test `Dashboard.test.tsx`.
 
-- [ ] Tests: the headline compares with last year; film rows have boxes and other rows do not.
-- [ ] Implement; tests pass; commit.
+- [x] Tests: the headline compares with last year; film rows have boxes and other rows do not.
+- [x] Implement; tests pass; commit.
 
 ### Task 7: Everything else
 
 **Files:** modify `Purchases`, `DevTimes`, `Reference`/`RefList`, `Inventory`, `Audit`, `Settings`, `SettingsBulk`, `Login`; extend `touch.test.tsx` to Dev times, Activity, History and Stats.
 
-- [ ] Tests: touch test covers the new screens; Dev times and Activity have an `h1`.
-- [ ] Implement; tests pass; commit.
+- [x] Tests: touch test covers the new screens; Dev times and Activity have an `h1`.
+- [x] Implement; tests pass; commit.
 
 ### Task 8: Icon, docs, final check
 
-- [ ] Icons at 180, 192, 512 and maskable 512; update `CLAUDE.md`, `docs/backlog.md` (B7, B10).
-- [ ] Typecheck, full test run with coverage floors, production build, screenshots of every screen at 1440, 768, 393 and 320 wide, with iOS safe areas and with the CSP from `task-130` applied. Commit.
+- [x] Icons at 180, 192, 512 and maskable 512; update `CLAUDE.md`. (B7 and B10 are tracked in issue #125, not ticked off in `docs/backlog.md`.)
+- [x] Typecheck, full test run with coverage floors, production build, screenshots of every screen at 1440, 768, 393 and 320 wide, with iOS safe areas and with the CSP from `task-130` applied. Commit.
