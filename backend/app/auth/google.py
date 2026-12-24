@@ -1,4 +1,7 @@
+import logging
 import secrets
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -9,6 +12,8 @@ from joserfc.jwk import KeySet
 
 DISCOVERY_URL = "https://accounts.google.com/.well-known/openid-configuration"
 ISSUERS = ("https://accounts.google.com", "accounts.google.com")
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -21,6 +26,22 @@ class Identity:
 
 class LoginError(Exception):
     """The provider response could not be trusted."""
+
+
+@contextmanager
+def provider_errors() -> Iterator[None]:
+    """Report anything that goes wrong while talking to the provider as a `LoginError`.
+
+    Deliberately broad: Authlib and our own requests use different HTTP libraries, and a bad
+    reply can fail in many ways. The traceback is logged.
+    """
+    try:
+        yield
+    except LoginError:
+        raise
+    except Exception as exc:
+        logger.warning("sign-in provider request failed", exc_info=True)
+        raise LoginError("The sign-in provider request failed") from exc
 
 
 class OIDCProvider(Protocol):
@@ -84,26 +105,28 @@ class GoogleOIDC:
         )
 
     async def authorization_url(self, state: str, nonce: str, code_verifier: str) -> str:
-        meta = await self._discover()
-        async with self._client() as client:
-            url, _ = client.create_authorization_url(
-                meta["authorization_endpoint"],
-                state=state,
-                nonce=nonce,
-                code_verifier=code_verifier,
-            )
-        return str(url)
+        with provider_errors():
+            meta = await self._discover()
+            async with self._client() as client:
+                url, _ = client.create_authorization_url(
+                    meta["authorization_endpoint"],
+                    state=state,
+                    nonce=nonce,
+                    code_verifier=code_verifier,
+                )
+            return str(url)
 
     async def exchange(self, code: str, code_verifier: str, nonce: str) -> Identity:
-        meta = await self._discover()
-        async with self._client() as client:
-            token = await client.fetch_token(
-                meta["token_endpoint"], code=code, code_verifier=code_verifier
-            )
-        id_token = token.get("id_token")
-        if not id_token:
-            raise LoginError("No ID token returned")
-        async with httpx.AsyncClient(timeout=10) as http:
-            resp = await http.get(meta["jwks_uri"])
-            resp.raise_for_status()
-        return verify_id_token(id_token, resp.json(), self.client_id, nonce)
+        with provider_errors():
+            meta = await self._discover()
+            async with self._client() as client:
+                token = await client.fetch_token(
+                    meta["token_endpoint"], code=code, code_verifier=code_verifier
+                )
+            id_token = token.get("id_token")
+            if not id_token:
+                raise LoginError("No ID token returned")
+            async with httpx.AsyncClient(timeout=10) as http:
+                resp = await http.get(meta["jwks_uri"])
+                resp.raise_for_status()
+            return verify_id_token(id_token, resp.json(), self.client_id, nonce)

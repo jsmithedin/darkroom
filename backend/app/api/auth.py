@@ -54,23 +54,28 @@ def _page(message: str, status: int, *, retry: str = "/api/auth/login") -> HTMLR
     )
 
 
-@router.get("/auth/login")
+@router.get("/auth/login", response_model=None)
 async def login(
     settings: Annotated[Settings, Depends(get_settings)],
     oidc: Annotated[OIDCProvider, Depends(get_oidc)],
-) -> RedirectResponse:
+) -> Response:
     return await start_google_login(settings, oidc)
 
 
 async def start_google_login(
     settings: Settings, oidc: OIDCProvider, *, oauth_query: str | None = None
-) -> RedirectResponse:
+) -> Response:
     state, nonce, verifier = (
         secrets.token_urlsafe(24),
         secrets.token_urlsafe(24),
         new_code_verifier(),
     )
-    url = await oidc.authorization_url(state, nonce, verifier)
+    try:
+        url = await oidc.authorization_url(state, nonce, verifier)
+    except LoginError:
+        # 503, not 502: Cloudflare replaces an origin's 502 with its own page.
+        retry = f"{AUTHORIZE_PATH}?{oauth_query}" if oauth_query else "/api/auth/login"
+        return _page("Google sign-in is unavailable. Please try again.", 503, retry=retry)
     resp = RedirectResponse(url, status_code=302, headers={"Cache-Control": "no-store"})
     transaction = {"s": state, "n": nonce, "v": verifier}
     if oauth_query is not None:
