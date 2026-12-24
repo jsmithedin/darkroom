@@ -55,8 +55,10 @@ main { max-width: 46rem; padding: calc(1.25rem + var(--safe-top)) calc(1.25rem +
 main:has(.wide) { max-width: 84rem; }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .9rem 1rem; margin-bottom: 1.25rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-main > * + h2, main > section { margin-top: 2.25rem; }
+main > * + h2, main > section, .wide > section { margin-top: 2.25rem; }
+.wide > .panel:first-of-type { margin-top: 0; }
 main > h1 { margin-bottom: 1.1rem; }
+section > h2 { margin-bottom: .75rem; }
 .section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem; margin-bottom: .75rem; }
 .stack { display: grid; gap: .9rem; }
 .row { display: flex; gap: .5rem .75rem; flex-wrap: wrap; align-items: end; }
@@ -108,7 +110,8 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 
 /* Stock shelves: three short or two long boxes across a phone, fixed sizes above that */
 .shelf { display: flex; flex-wrap: wrap; gap: 1.35rem .75rem; margin: 0; padding: .5rem 0 0; list-style: none; }
-.shelf + .shelf { margin-top: 1.1rem; }
+.shelf-group + .shelf-group { margin-top: 1.6rem; }
+.shelf-group > h3 { color: var(--mute); font-weight: 500; font-size: 1rem; }
 .shelf li { width: calc((100% - 1.5rem) / 3); }
 .shelf li.long { width: calc((100% - .75rem) / 2); }
 .shelf-item { display: grid; gap: .5rem; align-content: start; width: 100%; height: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--mute); font: inherit; font-size: .85rem; line-height: 1.2; text-align: left; cursor: pointer; }
@@ -134,7 +137,11 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .cards > li.boxed { grid-template-columns: 78px minmax(0, 1fr); gap: .9rem; }
 .cards > li.boxed > .film-box { margin-top: .15rem; }
 .cards > li.boxed > .film-box:not(.long) { width: 60px; justify-self: center; }
-.record { display: grid; gap: .15rem; min-width: 0; }
+/* Two or more columns of records where the page is wide enough */
+.wide .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); column-gap: 3rem; display: grid; }
+.panel .cards > li:last-child { padding-bottom: 0; }
+.record { display: grid; align-content: start; gap: .15rem; min-width: 0; }
+.record > .actions { margin-top: .5rem; }
 .record-head { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
 .record-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
 /* 44px to tap without making the headline row 44px tall */
@@ -145,7 +152,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 /* Sheet: rises from the bottom of a phone, sits in the middle of a larger screen */
 .sheet { width: 100%; max-width: 100%; max-height: calc(100dvh - var(--safe-top) - 1rem); margin: auto 0 0; padding: 1.4rem calc(1.25rem + var(--safe-right)) calc(1.4rem + var(--safe-bottom)) calc(1.25rem + var(--safe-left)); border: 0; border-radius: 20px 20px 0 0; background: #353535; color: var(--fg); overflow: auto; overscroll-behavior: contain; }
 .sheet::backdrop { background: rgb(0 0 0 / .6); }
-.sheet .film-box { width: 156px; margin-bottom: 1rem; }
+.sheet .film-box { width: 156px; }
 .sheet .film-box:not(.long) { width: 130px; }
 @media (min-width: 40rem) {
   .sheet { width: 27rem; margin: auto; padding: 1.75rem; border-radius: 18px; }
@@ -158,6 +165,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 
 /* Logging a roll */
 .notebook { display: grid; gap: 2.75rem; }
+.notebook > section { margin-top: 0; }
 .roll-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem .75rem; align-items: start; }
 .roll-form > * { grid-column: 1 / -1; min-width: 0; }
 .roll-form > .half { grid-column: auto; }
@@ -169,6 +177,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .lenses .button { justify-self: start; }
 .save-row { position: sticky; bottom: var(--bar); z-index: 5; display: flex; flex-wrap: wrap; gap: .6rem; margin-inline: -1.25rem; padding: .75rem 1.25rem; background: var(--bg); border-top: 1px solid var(--line); }
 .save-row .primary { flex: 1 1 9rem; }
+.save-row > p, .save-row > .error { flex: 1 0 100%; }
 .save-row .button:not(.primary) { min-height: 52px; border-radius: 12px; }
 /* An edit form opens inside a list, where there is no bar to stick to */
 .cards .save-row { position: static; margin-inline: 0; padding-inline: 0; border: 0; }

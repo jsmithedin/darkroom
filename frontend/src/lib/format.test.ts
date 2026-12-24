@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatDay,
   formatMetres,
+  formatMonth,
   formatPounds,
   metresInput,
   parseMetres,
@@ -50,4 +52,13 @@ describe("lengths", () => {
     expect(metresInput(17000)).toBe("17");
     expect(metresInput(7300)).toBe("7.3");
   });
+});
+
+describe("dates", () => {
+  it("leaves the year off this year's days", () => {
+    expect(formatDay("2026-11-01", 2026)).toBe("1 November");
+    expect(formatDay("2025-11-01", 2026)).toBe("1 November 2025");
+  });
+
+  it("names the month", () => expect(formatMonth("2026-01-31")).toBe("January 2026"));
 });

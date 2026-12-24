@@ -135,7 +135,7 @@ const KODAK_RED = "#c4161c";
 
 function KodakProfessional() {
   return (
-    <T x={9} y={63.5} size={10} fill={KODAK_RED} weight={800}>
+    <T x={9} y={63.5} size={9.1} fill={KODAK_RED} weight={800}>
       Kodak <tspan fontWeight={450}>Professional</tspan>
     </T>
   );

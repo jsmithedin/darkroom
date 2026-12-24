@@ -116,19 +116,19 @@ it("picking a film sets EI to box ISO and updates stops live", async () => {
   const user = renderForm();
   await choose(user, "Film", "Tri-X");
   expect(screen.getByLabelText("EI")).toHaveValue("400");
-  expect(screen.getByText(/Stops vs box/)).toHaveTextContent("0");
+  expect(screen.getByText("At box speed")).toHaveTextContent("(box ISO 400)");
 
   await user.clear(screen.getByLabelText("EI"));
   await user.type(screen.getByLabelText("EI"), "800");
-  expect(screen.getByText(/Stops vs box/)).toHaveTextContent("+1");
+  expect(screen.getByText("Pushed 1 stop")).toBeInTheDocument();
 
   await user.clear(screen.getByLabelText("EI"));
   await user.type(screen.getByLabelText("EI"), "250");
-  expect(screen.getByText(/Stops vs box/)).toHaveTextContent("-0.7");
+  expect(screen.getByText("Pulled 0.7 stops")).toBeInTheDocument();
 
   await choose(user, "Film", "Portra 160");
   expect(screen.getByLabelText("EI")).toHaveValue("160");
-  expect(screen.getByText(/Stops vs box/)).toHaveTextContent("box ISO 160");
+  expect(screen.getByText("At box speed")).toHaveTextContent("(box ISO 160)");
 });
 
 it("EI input accepts 12.5", async () => {
@@ -137,7 +137,7 @@ it("EI input accepts 12.5", async () => {
   await user.clear(screen.getByLabelText("EI"));
   await user.type(screen.getByLabelText("EI"), "12.5");
   expect(screen.getByLabelText("EI")).toHaveValue("12.5");
-  expect(screen.getByText(/Stops vs box/)).toHaveTextContent("-5");
+  expect(screen.getByText("Pulled 5 stops")).toBeInTheDocument();
 });
 
 it("rejects an EI that is not a number, without calling the API", async () => {
