@@ -41,8 +41,12 @@ class RootApp:
         not_found = JSONResponse({"detail": "Not Found"}, status_code=404)
         if _owned_by(path, ("/api", "/oauth")) or method not in ("GET", "HEAD"):
             return not_found
-        candidate = (self.dist / path.lstrip("/")).resolve()
-        if candidate.is_file() and candidate.is_relative_to(self.dist):
+        try:
+            candidate = (self.dist / path.lstrip("/")).resolve()
+            found = candidate.is_file()
+        except (OSError, ValueError):  # a NUL byte or an overlong name
+            return not_found
+        if found and candidate.is_relative_to(self.dist):
             hashed = _owned_by(path, ("/assets",))
             return FileResponse(candidate, headers=IMMUTABLE if hashed else REVALIDATE)
         if _owned_by(path, ("/assets",)):
