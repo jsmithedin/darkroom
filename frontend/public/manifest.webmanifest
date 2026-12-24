@@ -3,8 +3,8 @@
   "short_name": "Darkroom",
   "display": "standalone",
   "start_url": "/",
-  "theme_color": "#181c1b",
-  "background_color": "#181c1b",
+  "theme_color": "#2b2b2b",
+  "background_color": "#2b2b2b",
   "icons": [
     {
       "src": "/icons/icon-192.png",
