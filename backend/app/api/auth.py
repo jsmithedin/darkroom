@@ -17,6 +17,7 @@ from app.auth.sessions import ABSOLUTE, SESSION_COOKIE, create_session, delete_s
 from app.config import Settings
 from app.db import get_session
 from app.models import User
+from app.security import INLINE_STYLE_CSP
 
 router = APIRouter(prefix="/api")
 
@@ -50,7 +51,7 @@ def _page(message: str, status: int, *, retry: str = "/api/auth/login") -> HTMLR
     return HTMLResponse(
         body,
         status_code=status,
-        headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
+        headers={"Cache-Control": "no-store", "Content-Security-Policy": INLINE_STYLE_CSP},
     )
 
 

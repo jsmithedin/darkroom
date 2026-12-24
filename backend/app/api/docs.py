@@ -12,6 +12,7 @@ from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.auth.principal import READ, Principal, require_scope
+from app.security import REDOC_CSP, SWAGGER_CSP
 
 router = APIRouter(prefix="/api", include_in_schema=False)
 
@@ -25,9 +26,13 @@ async def openapi_schema(request: Request, _: Reader) -> JSONResponse:
 
 @router.get("/docs")
 async def swagger_ui(_: Reader) -> HTMLResponse:
-    return get_swagger_ui_html(openapi_url="/api/openapi.json", title="Darkroom API")
+    page = get_swagger_ui_html(openapi_url="/api/openapi.json", title="Darkroom API")
+    page.headers["Content-Security-Policy"] = SWAGGER_CSP
+    return page
 
 
 @router.get("/redoc")
 async def redoc(_: Reader) -> HTMLResponse:
-    return get_redoc_html(openapi_url="/api/openapi.json", title="Darkroom API")
+    page = get_redoc_html(openapi_url="/api/openapi.json", title="Darkroom API")
+    page.headers["Content-Security-Policy"] = REDOC_CSP
+    return page

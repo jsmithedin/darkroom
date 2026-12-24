@@ -28,6 +28,7 @@ from app.auth.oauth_server import oauth_metadata_routes
 from app.config import Settings
 from app.db import make_engine
 from app.mcp.server import build_mcp, transport_security
+from app.security import SecurityHeaders, check_session_secret
 from app.services.access import sync_allowed_users
 from app.services.purge import purge_daily, purge_once
 from app.services.stock import InsufficientStockError, StocktakeChangedError
@@ -36,6 +37,7 @@ from app.spa import RootApp
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    check_session_secret(settings)
 
     mcp = build_mcp(settings, lambda: app.state.engine)
     mcp_app = mcp.streamable_http_app(transport_security=transport_security(settings))
@@ -101,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
+    app.add_middleware(SecurityHeaders, https=settings.public_base_url.startswith("https://"))
     app.state.settings = settings
     app.state.oidc = GoogleOIDC(
         settings.google_client_id,
