@@ -9,7 +9,7 @@ export function Reference() {
 
   return (
     <>
-      <h1>Reference lists</h1>
+      <h1>Reference</h1>
       <nav className="tabs" aria-label="Reference lists">
         {REF_KINDS.map((k) => (
           <NavLink key={k.kind} to={`/reference/${k.kind}`}>
@@ -17,7 +17,6 @@ export function Reference() {
           </NavLink>
         ))}
       </nav>
-      <h2>{current.label}</h2>
       <RefList key={current.kind} kind={current.kind} singular={current.singular} />
     </>
   );

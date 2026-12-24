@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { clearDraft } from "../lib/draft";
 import { ApiError, apiFetch } from "./client";
+import type { FilmType } from "./reference";
 
 export interface Ref {
   id: string;
@@ -14,7 +15,7 @@ export interface Roll {
   /** In the order used; the first is the main lens. Empty means N/A. */
   lenses: Ref[];
   format: Ref;
-  film: Ref & { type: string; box_iso: number };
+  film: Ref & { type: FilmType; box_iso: number };
   ei: number;
   developer: Ref;
   dev_time_min: number | null;

@@ -61,7 +61,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("lists owned gear grouped by mount with counts and lens details", async () => {
   renderApp(<Inventory />);
-  expect(await screen.findByText("3 cameras · 2 lenses")).toBeInTheDocument();
+  expect(await screen.findByText("3 cameras, 2 lenses")).toBeInTheDocument();
   expect(screen.queryByText("Pentax MX")).not.toBeInTheDocument();
 
   const cams = screen.getByRole("region", { name: "Cameras" });
@@ -71,7 +71,7 @@ it("lists owned gear grouped by mount with counts and lens details", async () =>
 
   const lensSection = screen.getByRole("region", { name: "Lenses" });
   expect(within(lensSection).getByText("28-85mm f/3.5")).toBeInTheDocument();
-  expect(within(lensSection).getByText("50mm f/1.4 · Ai-s")).toBeInTheDocument();
+  expect(within(lensSection).getByText("50mm f/1.4, Ai-s")).toBeInTheDocument();
 });
 
 it("filters by status and shows the status badge for all", async () => {
@@ -80,11 +80,11 @@ it("filters by status and shows the status badge for all", async () => {
 
   await user.selectOptions(screen.getByLabelText("Show"), "sold");
   expect(await screen.findByText("Pentax MX")).toBeInTheDocument();
-  expect(screen.getByText("1 camera · 0 lenses")).toBeInTheDocument();
+  expect(screen.getByText("1 camera, 0 lenses")).toBeInTheDocument();
   expect(screen.queryByText("Nikon FM2")).not.toBeInTheDocument();
 
   await user.selectOptions(screen.getByLabelText("Show"), "all");
-  expect(await screen.findByText("4 cameras · 2 lenses")).toBeInTheDocument();
+  expect(await screen.findByText("4 cameras, 2 lenses")).toBeInTheDocument();
   expect(screen.getByText("sold")).toBeInTheDocument();
 });
 
@@ -95,7 +95,7 @@ it("marks an item sold, which drops it from the owned list", async () => {
   await user.selectOptions(screen.getByLabelText("Status of Nikon FM2"), "sold");
   await waitFor(() => expect(screen.queryByText("Nikon FM2")).not.toBeInTheDocument());
   expect(patches).toEqual([{ url: "/api/cameras/c2", body: { status: "sold" } }]);
-  expect(screen.getByText("2 cameras · 2 lenses")).toBeInTheDocument();
+  expect(screen.getByText("2 cameras, 2 lenses")).toBeInTheDocument();
 });
 
 it("shows a refused change", async () => {

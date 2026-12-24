@@ -1,14 +1,52 @@
 import { readFileSync } from "node:fs";
 import { screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Purchases } from "../pages/Purchases";
-import { Stock } from "../pages/Stock";
+import { Audit } from "../pages/Audit";
+import { Dashboard } from "../pages/Dashboard";
+import { DevTimes } from "../pages/DevTimes";
+import { Inventory } from "../pages/Inventory";
 import { LogRoll } from "../pages/LogRoll";
+import { Purchases } from "../pages/Purchases";
+import { Rolls } from "../pages/Rolls";
+import { Stock } from "../pages/Stock";
 import { installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
 
+// jsdom has no canvas.
+vi.mock("chart.js", () => {
+  class Chart {
+    static register() {}
+    static defaults = { font: {} };
+    update() {}
+    destroy() {}
+  }
+  const part = {};
+  return {
+    Chart,
+    BarController: part, BarElement: part, CategoryScale: part, Legend: part, LineController: part,
+    LineElement: part, LinearScale: part, PointElement: part, Tooltip: part,
+  };
+});
+
 // Vitest is configured with css: false, so read the real stylesheet from disk.
 const css = readFileSync(`${process.cwd()}/src/styles/global.css`, "utf8");
+
+const film = { id: "f1", name: "Tri-X", type: "bw", box_iso: 400 };
+const roll = {
+  id: "r1", dev_date: "2026-01-01", camera: { id: "c1", name: "FM2" }, lenses: [], film,
+  format: { id: "m35", name: "35mm" }, ei: 400, developer: { id: "d1", name: "HC-110" },
+  dev_time_min: null, filter: null, subject: "Harbour", notes: null, source: "factory",
+  counts_against_stock: true, stops_vs_box: "0",
+};
+const group = {
+  film, ei: 400, developer: { id: "d1", name: "HC-110" },
+  entries: [{ roll_id: "r1", dev_date: "2026-01-01", minutes: 6 }],
+  reference: { id: "ref1", film, ei: 400, developer: { id: "d1", name: "HC-110" }, minutes: 6, notes: null },
+};
+const event = {
+  id: "e1", occurred_at: "2026-01-01T10:00:00Z", via: "token", client_id: null, actor: "laptop",
+  tool: "log_roll", entity_type: "roll", entity_id: "r1", summary: {},
+};
 
 // jsdom does no layout, but it does cascade the real stylesheet, so declared sizes can be checked.
 let style: HTMLStyleElement;
@@ -32,7 +70,21 @@ beforeEach(() => {
         return reply([{ film: { id: "f1", name: "Tri-X", type: "bw" }, format: { id: "m35", name: "35mm" }, rolls: 3 }]);
       }
       if (url.startsWith("/api/bulk-rolls") || url === "/api/stats/low-stock") return reply([]);
-      if (url.startsWith("/api/rolls")) return reply({ items: [], total: 0, limit: 20, offset: 0 });
+      if (url.startsWith("/api/rolls")) return reply({ items: [roll], total: 30, limit: 20, offset: 0 });
+      if (url.startsWith("/api/dev-times")) return reply([group]);
+      if (url.startsWith("/api/audit-events")) return reply({ items: [event], total: 120, limit: 50, offset: 0 });
+      if (url.startsWith("/api/inventory")) {
+        const gear = { mount: "Nikon F", notes: null, archived_at: null, status: "owned" };
+        return reply({ cameras: [{ ...gear, id: "c1", name: "FM2" }], lenses: [{ ...gear, id: "l1", name: "50mm" }] });
+      }
+      if (url === "/api/stats/camera-idle" || url === "/api/stats/spend") return reply([]);
+      if (url.startsWith("/api/stats")) {
+        return reply({
+          year: 2026, monthly: [], previous_monthly: [],
+          ytd: { this_year: 5, last_year_to_date: 3 },
+          breakdowns: { film: [{ id: "f1", name: "Tri-X", count: 5 }] },
+        });
+      }
       return undefined;
     },
   });
@@ -53,6 +105,8 @@ const px = (value: string) => {
 function controls(root: HTMLElement) {
   return [...root.querySelectorAll<HTMLElement>(TARGETS)].filter((el) => {
     if (el instanceof HTMLInputElement && (el.type === "hidden")) return false;
+    // A link in the middle of a sentence stays the height of the sentence.
+    if (el.matches("p a:not(.button)")) return false;
     return true;
   });
 }
@@ -69,6 +123,11 @@ const screens = [
   ["log", <LogRoll key="log" />, "/"],
   ["purchases", <Purchases key="p" />, "/purchases"],
   ["stock", <Stock key="s" />, "/stock"],
+  ["history", <Rolls key="r" />, "/rolls"],
+  ["stats", <Dashboard key="d" />, "/dashboard"],
+  ["dev times", <DevTimes key="t" />, "/dev-times"],
+  ["inventory", <Inventory key="i" />, "/inventory"],
+  ["activity", <Audit key="a" />, "/audit"],
 ] as const;
 
 for (const [name, ui, route] of screens) {
@@ -89,7 +148,7 @@ for (const [name, ui, route] of screens) {
     const fields = [...container.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
       (el) => !(el instanceof HTMLInputElement && ["hidden", "checkbox", "radio"].includes(el.type)),
     );
-    expect(fields.length).toBeGreaterThan(0);
+    if (name !== "activity") expect(fields.length).toBeGreaterThan(0);
     const wrong = fields
       .filter((el) => px(getComputedStyle(el).fontSize) < 16)
       .map((el) => el.getAttribute("name") || el.getAttribute("aria-label") || el.tagName);

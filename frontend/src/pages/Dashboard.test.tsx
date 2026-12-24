@@ -93,11 +93,31 @@ it("breakdown bars scale to the largest row", async () => {
   expect(bars[1]).toHaveStyle({ width: "25%" });
 });
 
-it("compares with the same date last year", async () => {
-  renderApp(<Dashboard />);
+it("compares this year with the same date last year, and a past year with all of the one before", async () => {
+  const { user } = renderApp(<Dashboard />);
   const ytd = await screen.findByRole("region", { name: "Year to date" });
-  expect(within(ytd).getByText("5 rolls in 2026")).toBeInTheDocument();
-  expect(within(ytd).getByText(/3 rolls by the same date in 2025 \(\+2\)/)).toBeInTheDocument();
+  expect(ytd).toHaveTextContent("5 rolls in 2026, 2 more than at this point in 2025");
+  await waitFor(() => expect(screen.getByRole("option", { name: "2025" })).toBeInTheDocument());
+  await user.selectOptions(screen.getByLabelText("Year"), "2025");
+  expect(await screen.findByText("5 rolls in 2025, 2 more than in 2024")).toBeInTheDocument();
+});
+
+it.each([
+  [3, "3 rolls in 2026, the same as at this point in 2025"],
+  [1, "1 roll in 2026, 2 fewer than at this point in 2025"],
+])("words a level or slower year (%i)", async (rolls, headline) => {
+  api.handler = (url) =>
+    url === "/api/stats"
+      ? reply({ ...stats(2026), ytd: { this_year: rolls, last_year_to_date: 3 } })
+      : reply([]);
+  renderApp(<Dashboard />);
+  expect(await screen.findByText(headline)).toBeInTheDocument();
+});
+
+it("names film types in words", async () => {
+  renderApp(<Dashboard />);
+  const types = await screen.findByRole("region", { name: "Film type" });
+  expect(within(types).getByText("Black and white")).toBeInTheDocument();
 });
 
 it("lists idle cameras and spend", async () => {

@@ -14,8 +14,9 @@ import {
   useUpdateRoll,
 } from "../api/rolls";
 import { hasContent, loadDraft, saveDraft } from "../lib/draft";
-import { formatStops, stopsVsBox } from "../lib/stops";
+import { pushPull, stopsVsBox } from "../lib/stops";
 import { applyCameraDefaults, loadSetup, saveSetup } from "../lib/setup";
+import { FilmBox } from "../filmboxes/FilmBox";
 import { ErrorNote } from "./ErrorNote";
 import { RefSelect } from "./RefSelect";
 
@@ -195,6 +196,7 @@ export function RollForm({ roll, onDone }: Props) {
   const stock = useStock(false);
   const films = useRefItems("films", { includeArchived: true });
   const formats = useRefItems("formats", { includeArchived: true });
+  const developers = useRefItems("developers", { includeArchived: true });
   // film id -> rolls in stock, for the chosen format
   const counts =
     stock.data && draft.format_id
@@ -238,28 +240,30 @@ export function RollForm({ roll, onDone }: Props) {
   }
 
 
+  const developer = developers.data?.find((d) => d.id === draft.developer_id);
+
   return (
     <form onSubmit={submit} className="stack roll-form" aria-label={editing ? "Edit roll" : "Log a roll"}>
-      <fieldset>
-        <legend>Roll details</legend>
-      <label>
-        Developed on
-        <input
-          type="date"
-          value={draft.dev_date}
-          onChange={(e) => set("dev_date", e.target.value)}
-          required
-        />
-      </label>
-      <RefSelect kind="cameras" label="Camera" value={draft.camera_id} onChange={pickCamera} required />
-      <LensPicker value={draft.lens_ids} onChange={(ids) => set("lens_ids", ids)} />
-      <RefSelect
-        kind="formats"
-        label="Format"
-        value={draft.format_id}
-        onChange={(id) => set("format_id", id)}
-        required
-      />
+      {/* The roll as it will be written on the sleeve. */}
+      <div className="roll-label">
+        {film ? <FilmBox film={film} format={format?.name} /> : <div className="blank-box" aria-hidden="true" />}
+        <div>
+          {!film && <p className="muted">Choose the film to start.</p>}
+          {eiNumber > 0 && <span className="ei">EI {draft.ei}</span>}
+          {stops !== null && boxIso !== null && (
+            <p className="stops" aria-live="polite">
+              {pushPull(stops)} <span className="small">(box ISO {boxIso})</span>
+            </p>
+          )}
+          {film && developer && (
+            <p className="small">
+              {developer.name}
+              {TIME_PATTERN.test(draft.dev_time_min) && `, ${draft.dev_time_min} min`}
+            </p>
+          )}
+        </div>
+      </div>
+
       <RefSelect
         kind="films"
         label="Film"
@@ -275,32 +279,38 @@ export function RollForm({ roll, onDone }: Props) {
           untick “Counts against stock” for an old roll.
         </p>
       )}
-      <label>
+      <label className="half">
         EI
         <input
           inputMode="decimal"
           value={draft.ei}
           onChange={(e) => set("ei", e.target.value)}
-          placeholder="e.g. 400 or 12.5"
+          placeholder="400 or 12.5"
           required
         />
       </label>
-      {stops !== null && boxIso !== null && (
-        <p className="stops" aria-live="polite">
-          Stops vs box: <strong>{formatStops(stops)}</strong> <span className="small">(box ISO {boxIso})</span>
-        </p>
-      )}
-      </fieldset>
-      <fieldset>
-        <legend>Development</legend>
-      <RefSelect
-        kind="developers"
-        label="Developer"
-        value={draft.developer_id}
-        onChange={(id) => set("developer_id", id)}
-        required
-      />
-      <label>
+      <div className="half">
+        <RefSelect
+          kind="formats"
+          label="Format"
+          value={draft.format_id}
+          onChange={(id) => set("format_id", id)}
+          required
+        />
+      </div>
+      <RefSelect kind="cameras" label="Camera" value={draft.camera_id} onChange={pickCamera} required />
+      <LensPicker value={draft.lens_ids} onChange={(ids) => set("lens_ids", ids)} />
+
+      <div className="half">
+        <RefSelect
+          kind="developers"
+          label="Developer"
+          value={draft.developer_id}
+          onChange={(id) => set("developer_id", id)}
+          required
+        />
+      </div>
+      <label className="half">
         Development time (min)
         <input
           inputMode="decimal"
@@ -316,23 +326,24 @@ export function RollForm({ roll, onDone }: Props) {
         rollId={roll?.id}
         onPick={(minutes) => set("dev_time_min", minutes)}
       />
-      <RefSelect
-        kind="filters"
-        label="Filter"
-        value={draft.filter_id}
-        onChange={(id) => set("filter_id", id)}
-        emptyLabel="None"
-      />
-      <label>
-        Source
-        <select value={draft.source} onChange={(e) => set("source", e.target.value as RollDraft["source"])}>
-          <option value="factory">Factory roll</option>
-          <option value="bulk">Loaded from bulk</option>
-        </select>
+      <label className="half">
+        Developed on
+        <input
+          type="date"
+          value={draft.dev_date}
+          onChange={(e) => set("dev_date", e.target.value)}
+          required
+        />
       </label>
-      </fieldset>
-      <fieldset>
-        <legend>Field notes</legend>
+      <div className="half">
+        <RefSelect
+          kind="filters"
+          label="Filter"
+          value={draft.filter_id}
+          onChange={(id) => set("filter_id", id)}
+          emptyLabel="None"
+        />
+      </div>
       <label>
         Subject
         <input value={draft.subject} onChange={(e) => set("subject", e.target.value)} />
@@ -341,8 +352,13 @@ export function RollForm({ roll, onDone }: Props) {
         Notes
         <textarea value={draft.notes} onChange={(e) => set("notes", e.target.value)} rows={3} />
       </label>
-
-      </fieldset>
+      <label>
+        Source
+        <select value={draft.source} onChange={(e) => set("source", e.target.value as RollDraft["source"])}>
+          <option value="factory">Factory roll</option>
+          <option value="bulk">Loaded from bulk</option>
+        </select>
+      </label>
       <label className="check">
         <input
           type="checkbox"
@@ -352,7 +368,19 @@ export function RollForm({ roll, onDone }: Props) {
         Counts against stock
       </label>
 
-      <div className="row">
+      <div className="save-row">
+        {saved && <p role="status">Roll logged.</p>}
+        {localError && (
+          <p role="alert" className="error">
+            {localError}
+          </p>
+        )}
+        <ErrorNote error={mutation.error} />
+        {remove.isError && (
+          <p role="alert" className="error">
+            {remove.error.message}
+          </p>
+        )}
         <button type="submit" className="button primary" disabled={mutation.isPending}>
           {editing ? "Save changes" : "Log roll"}
         </button>
@@ -381,18 +409,6 @@ export function RollForm({ roll, onDone }: Props) {
           </>
         )}
       </div>
-      {saved && <p role="status">Roll logged.</p>}
-      {localError && (
-        <p role="alert" className="error">
-          {localError}
-        </p>
-      )}
-      <ErrorNote error={mutation.error} />
-      {remove.isError && (
-        <p role="alert" className="error">
-          {remove.error.message}
-        </p>
-      )}
     </form>
   );
 }

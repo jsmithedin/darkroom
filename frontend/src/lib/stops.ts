@@ -6,9 +6,9 @@ export function stopsVsBox(ei: number, boxIso: number): number | null {
   return rounded === 0 ? 0 : rounded;
 }
 
-/** "+1", "-2", "0", "-0.7": a sign, and a decimal only when there is a fractional part. */
-export function formatStops(stops: number): string {
-  if (stops === 0) return "0";
-  const text = Number.isInteger(stops) ? String(Math.abs(stops)) : Math.abs(stops).toFixed(1);
-  return (stops > 0 ? "+" : "-") + text;
+/** What those stops mean for the roll: "Pushed 2 stops", "Pulled 1 stop", "At box speed". */
+export function pushPull(stops: number): string {
+  if (stops === 0) return "At box speed";
+  const size = Math.abs(stops);
+  return `${stops > 0 ? "Pushed" : "Pulled"} ${size} ${size === 1 ? "stop" : "stops"}`;
 }

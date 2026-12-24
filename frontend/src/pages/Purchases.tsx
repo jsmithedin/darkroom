@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { formatMetres, formatPounds, parsePounds } from "../lib/format";
+import { formatDay, formatMetres, formatPounds, parsePounds } from "../lib/format";
 import {
   type Movement,
   type NewMovement,
@@ -16,6 +16,7 @@ import { ErrorNote } from "../components/ErrorNote";
 import { RefSelect } from "../components/RefSelect";
 import { SpoolForm } from "../components/SpoolForm";
 import { todayLocal } from "../components/RollForm";
+import { FilmBox } from "../filmboxes/FilmBox";
 
 type Mode = "bought" | "spool" | "bulk" | "given";
 
@@ -99,7 +100,7 @@ function BoughtForm({ film, format }: { film: string; format: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="stack" aria-label="Bought film">
+    <form onSubmit={submit} className="stack form-grid" aria-label="Bought film">
       <label>
         Date
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -189,7 +190,7 @@ function BulkForm() {
   }
 
   return (
-    <form onSubmit={submit} className="stack" aria-label="Loaded from bulk">
+    <form onSubmit={submit} className="stack form-grid" aria-label="Loaded from bulk">
       <label>
         Date
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -274,7 +275,7 @@ function GivenForm({ film, format }: { film: string; format: string }) {
   }
 
   return (
-    <form onSubmit={submit} className="stack" aria-label="Given away">
+    <form onSubmit={submit} className="stack form-grid" aria-label="Given away">
       <label>
         Date
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
@@ -385,49 +386,48 @@ function MovementCard({ m }: { m: Movement }) {
       </li>
     );
   }
+  const details = [
+    m.cost_pence !== null ? formatPounds(m.cost_pence) : "",
+    m.supplier ?? "",
+    m.metres_mm !== null ? `${formatMetres(m.metres_mm)} of film` : "",
+    m.notes ?? "",
+  ].filter(Boolean);
   return (
-    <li>
-      <div className="row spread">
-        <strong>{KIND_LABEL[m.kind]}</strong>
-        <span className="small">{m.occurred_on}</span>
+    <li className="boxed">
+      <FilmBox film={m.film} format={m.format.name} />
+      <div className="record">
+        <div className="record-head">
+          <strong>
+            {m.rolls > 0 ? "+" : ""}
+            {m.rolls} {m.film.name}
+          </strong>
+          <span className="small">{m.format.name}</span>
+        </div>
+        <p className="small">
+          {KIND_LABEL[m.kind]}
+          {m.kind === "adjustment" && m.counted_to !== null && ` (counted ${m.counted_to})`},{" "}
+          <time dateTime={m.occurred_on}>{formatDay(m.occurred_on)}</time>
+        </p>
+        {details.length > 0 && <p className="small">{details.join(", ")}</p>}
+        <div className="actions">
+          <button type="button" className="button" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+          <button
+            type="button"
+            className="button danger"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm("Delete this entry? The stock figure will change.")) {
+                remove.mutate(m.id);
+              }
+            }}
+          >
+            Delete
+          </button>
+        </div>
+        <ErrorNote error={remove.error} />
       </div>
-      <div>
-        {m.film.name} · {m.format.name} ·{" "}
-        <strong>
-          {m.rolls > 0 ? "+" : ""}
-          {m.rolls}
-        </strong>{" "}
-        {Math.abs(m.rolls) === 1 ? "roll" : "rolls"}
-        {m.kind === "adjustment" && m.counted_to !== null ? ` (counted ${m.counted_to})` : ""}
-      </div>
-      <div className="small">
-        {[
-          m.cost_pence !== null ? formatPounds(m.cost_pence) : "",
-          m.supplier ?? "",
-          m.metres_mm !== null ? `${formatMetres(m.metres_mm)} of film` : "",
-          m.notes ?? "",
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </div>
-      <div className="row">
-        <button type="button" className="button" onClick={() => setEditing(true)}>
-          Edit
-        </button>
-        <button
-          type="button"
-          className="button danger"
-          disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm("Delete this entry? The stock figure will change.")) {
-              remove.mutate(m.id);
-            }
-          }}
-        >
-          Delete
-        </button>
-      </div>
-      <ErrorNote error={remove.error} />
     </li>
   );
 }
@@ -441,7 +441,7 @@ function RecentMovements() {
   return (
     <section aria-label="Recent entries">
       <h2>Recent entries</h2>
-      <div className="row">
+      <div className="row list-filters">
         <label>
           Show type
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -490,25 +490,29 @@ export function Purchases() {
   return (
     <>
       <h1>Purchases</h1>
-      <div className="tabs" role="tablist" aria-label="What happened">
-        {MODES.map((m) => (
-          <button
-            key={m.mode}
-            type="button"
-            role="tab"
-            aria-selected={mode === m.mode}
-            className={mode === m.mode ? "tab active" : "tab"}
-            onClick={() => setMode(m.mode)}
-          >
-            {m.label}
-          </button>
-        ))}
+      <div className="notebook wide">
+        <div>
+          <div className="tabs" role="tablist" aria-label="What happened">
+            {MODES.map((m) => (
+              <button
+                key={m.mode}
+                type="button"
+                role="tab"
+                aria-selected={mode === m.mode}
+                className={mode === m.mode ? "tab active" : "tab"}
+                onClick={() => setMode(m.mode)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          {mode === "bought" && <BoughtForm film={film} format={format} />}
+          {mode === "spool" && <SpoolPurchase />}
+          {mode === "bulk" && <BulkForm />}
+          {mode === "given" && <GivenForm film={film} format={format} />}
+        </div>
+        <RecentMovements />
       </div>
-      {mode === "bought" && <BoughtForm film={film} format={format} />}
-      {mode === "spool" && <SpoolPurchase />}
-      {mode === "bulk" && <BulkForm />}
-      {mode === "given" && <GivenForm film={film} format={format} />}
-      <RecentMovements />
     </>
   );
 }

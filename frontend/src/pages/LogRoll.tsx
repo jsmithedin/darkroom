@@ -5,7 +5,7 @@ export function LogRoll() {
   return (
     <>
       <h1>Log a roll</h1>
-      <div className="notebook">
+      <div className="notebook wide">
         <RollForm />
         <RecentRolls />
       </div>

@@ -32,3 +32,18 @@ export function metresInput(mm: number): string {
 export function poundsInput(pence: number): string {
   return (pence / 100).toFixed(2);
 }
+
+/** "2026-11-01" -> "1 November", with the year when it is not `thisYear`. */
+export function formatDay(date: string, thisYear = new Date().getFullYear()): string {
+  return new Date(date).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: date.startsWith(`${thisYear}-`) ? undefined : "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** "2026-11-01" -> "November 2026". */
+export function formatMonth(date: string): string {
+  return new Date(date).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
@@ -6,7 +6,7 @@ import { Rolls } from "./Rolls";
 
 const roll = (i: number) => ({
   id: `r${i}`,
-  dev_date: "2026-01-01",
+  dev_date: i < 3 ? "2026-02-14" : "2026-01-01",
   camera: { id: "cam1", name: "Nikon FM2" },
   lenses: [],
   format: { id: "f35", name: "35mm" },
@@ -66,6 +66,7 @@ it("filters as you choose, pages back, and can offer archived gear", async () =>
   await screen.findByText("roll 0");
   await user.click(screen.getByRole("button", { name: "Show more (10 older)" }));
   expect(await screen.findByText("roll 29")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Filter" }));
   await screen.findByRole("option", { name: "Nikon FM2 (archived)" });
   await user.selectOptions(screen.getByLabelText("Camera"), "cam1");
   await waitFor(() => expect(lastQuery().get("camera")).toBe("cam1"));
@@ -76,4 +77,23 @@ it("says when nothing matches and clears the filters", async () => {
   expect(await screen.findByText("No rolls match.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(await screen.findByText("roll 0")).toBeInTheDocument();
+});
+
+it("keeps the filters closed until asked for, but open when the address has some", async () => {
+  const plain = renderApp(<Rolls />, "/rolls");
+  await screen.findByText("roll 0");
+  expect(screen.getByLabelText("Search subject and notes")).not.toBeVisible();
+  plain.unmount();
+
+  renderApp(<Rolls />, "/rolls?film=film1&q=sea");
+  await screen.findByText("roll 0");
+  expect(screen.getByLabelText("Search subject and notes")).toBeVisible();
+  expect(screen.getByRole("button", { name: /Filter/, expanded: true })).toHaveTextContent("Filter2");
+});
+
+it("groups the rolls by the month they were developed", async () => {
+  renderApp(<Rolls />, "/rolls");
+  const february = await screen.findByRole("region", { name: "February 2026" });
+  expect(within(february).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(screen.getByRole("region", { name: "January 2026" })).getAllByRole("listitem")).toHaveLength(17);
 });
