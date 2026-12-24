@@ -51,7 +51,7 @@ function NewTokenForm({ onCreated }: { onCreated: (t: CreatedToken) => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="stack">
+    <form onSubmit={submit} className="stack form-grid">
       <label>
         Name
         <input
@@ -128,10 +128,10 @@ function TokenList() {
             <span className="badge">{status(t)}</span>
           </div>
           <div>
-            <code>{t.prefix}…</code> · {t.scopes.includes("films:write") ? "read and write" : "read only"}
+            <code>{t.prefix}…</code>, {t.scopes.includes("films:write") ? "read and write" : "read only"}
           </div>
           <div className="small">
-            Created {formatDate(t.created_at)} · Expires {formatDate(t.expires_at)} · Last used{" "}
+            Created {formatDate(t.created_at)}, Expires {formatDate(t.expires_at)}, Last used{" "}
             {formatDate(t.last_used_at)}
           </div>
           {status(t) === "active" && (
@@ -174,8 +174,8 @@ function ConnectedApps() {
             <strong>{app.name}</strong>
             <div>{app.scopes.includes("films:write") ? "read and write" : "read only"}</div>
             <div className="small">
-              Connected {formatDate(app.connected_at)} · Last refreshed{" "}
-              {formatDate(app.last_refreshed_at)} · Expires {formatDate(app.expires_at)} unless used
+              Connected {formatDate(app.connected_at)}, Last refreshed{" "}
+              {formatDate(app.last_refreshed_at)}, Expires {formatDate(app.expires_at)} unless used
             </div>
             <button
               type="button"
@@ -233,14 +233,13 @@ export function Settings() {
   const [revealed, setRevealed] = useState<CreatedToken | null>(null);
   return (
     <>
-      <h1>Settings</h1>
-      <h2>Access tokens</h2>
-      <p>
-        Tokens let scripts and AI clients use your data. Treat them like passwords.
-      </p>
-      {revealed && <RevealedToken token={revealed} onDismiss={() => setRevealed(null)} />}
-      <NewTokenForm onCreated={setRevealed} />
-      <TokenList />
+      <section aria-labelledby="tokens-heading">
+        <h2 id="tokens-heading">Access tokens</h2>
+        <p>Tokens let scripts and AI clients use your data. Treat them like passwords.</p>
+        {revealed && <RevealedToken token={revealed} onDismiss={() => setRevealed(null)} />}
+        <NewTokenForm onCreated={setRevealed} />
+        <TokenList />
+      </section>
       <ConnectedApps />
       <ExportSection />
     </>

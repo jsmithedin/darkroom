@@ -133,7 +133,7 @@ it("edits a lens's inventory details and status", async () => {
   expect(screen.getByText(/Saving archives it/)).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Save" }));
 
-  expect(await screen.findByText("50mm f/1.4 · Nikon F")).toBeInTheDocument();
+  expect(await screen.findByText("50mm f/1.4, Nikon F")).toBeInTheDocument();
   expect(sent[0]).toMatchObject({
     status: "sold", mount: "Nikon F", focal_min_mm: 50, focal_max_mm: null, max_aperture: 1.4,
   });

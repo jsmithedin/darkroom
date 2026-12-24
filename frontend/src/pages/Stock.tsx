@@ -388,7 +388,7 @@ export function Stock() {
             )}
           </div>
           {visibleSpools.length === 0 && <p>No bulk film matches your filters.</p>}
-          <ul className="cards spools">
+          <ul className="cards">
             {visibleSpools.map((b) => (
               <li key={b.id} className="boxed">
                 <FilmBox film={b.film} format="35mm" />

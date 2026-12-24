@@ -10,6 +10,7 @@ import {
 import { BulkMeter } from "../components/BulkMeter";
 import { ErrorNote } from "../components/ErrorNote";
 import { SpoolForm } from "../components/SpoolForm";
+import { FilmBox, filmAccent } from "../filmboxes/FilmBox";
 import { formatPounds } from "../lib/format";
 
 const isWhole = (s: string) => /^\d{1,5}$/.test(s) && Number(s) > 0;
@@ -40,7 +41,7 @@ function BulkMathsForm() {
   }
 
   return (
-    <form onSubmit={submit} className="stack" aria-label="Bulk film maths">
+    <form onSubmit={submit} className="stack form-grid" aria-label="Bulk film maths">
       <h2>Bulk film maths</h2>
       <p className="small">
         A 36-exposure cassette uses the leader plus 36 frames. Changing these never alters loads
@@ -86,38 +87,42 @@ function SpoolCard({ spool }: { spool: BulkRoll }) {
     );
   }
   return (
-    <li className={spool.finished ? "muted" : ""}>
-      <div className="row spread">
-        <strong>{spool.label}</strong>
-        {spool.finished && <span className="badge">finished</span>}
+    <li className={`boxed${spool.finished ? " muted" : ""}`}>
+      <FilmBox film={spool.film} format="35mm" />
+      <div className="record">
+        <div className="record-head">
+          <strong>{spool.label}</strong>
+          {spool.finished && <span className="badge">finished</span>}
+        </div>
+        <div className="small">
+          {spool.film.name}, {spool.cassettes_loaded} cassettes loaded
+          {spool.cost_per_36_pence !== null
+            ? `, ${formatPounds(spool.cost_per_36_pence)} per 36`
+            : ", unpriced"}
+        </div>
+        <BulkMeter
+          left_mm={spool.left_mm}
+          length_mm={spool.length_mm}
+          exposures_left={spool.exposures_left}
+          accent={filmAccent(spool.film.name)}
+        />
+        <div className="actions">
+          <button type="button" className="button" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+          <button
+            type="button"
+            className="button danger"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm(`Delete "${spool.label}"?`)) remove.mutate(spool.id);
+            }}
+          >
+            Delete
+          </button>
+        </div>
+        <ErrorNote error={remove.error} />
       </div>
-      <div className="small">
-        {spool.film.name} · {spool.cassettes_loaded} cassettes loaded
-        {spool.cost_per_36_pence !== null
-          ? ` · ${formatPounds(spool.cost_per_36_pence)} per 36`
-          : " · unpriced"}
-      </div>
-      <BulkMeter
-        left_mm={spool.left_mm}
-        length_mm={spool.length_mm}
-        exposures_left={spool.exposures_left}
-      />
-      <div className="row">
-        <button type="button" className="button" onClick={() => setEditing(true)}>
-          Edit
-        </button>
-        <button
-          type="button"
-          className="button danger"
-          disabled={remove.isPending}
-          onClick={() => {
-            if (window.confirm(`Delete "${spool.label}"?`)) remove.mutate(spool.id);
-          }}
-        >
-          Delete
-        </button>
-      </div>
-      <ErrorNote error={remove.error} />
     </li>
   );
 }
@@ -126,7 +131,6 @@ export function SettingsBulk() {
   const spools = useBulkRolls({ includeFinished: true });
   return (
     <>
-      <h1>Bulk film</h1>
       <BulkMathsForm />
       <section aria-label="Bulk spools">
         <h2>Spools</h2>
