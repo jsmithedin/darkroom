@@ -4,10 +4,12 @@ import { Link } from "react-router-dom";
 import { useRefItems } from "../api/reference";
 import { stockCounts, useStock } from "../api/stock";
 import { useDevTimes } from "../api/devtimes";
+import { type LoadedRoll, useLoadedRolls } from "../api/loaded";
 import {
   type Roll,
   type RollDraft,
   fetchLastRoll,
+  loadedToDraft,
   rollToDraft,
   useCreateRoll,
   useDeleteRoll,
@@ -15,6 +17,7 @@ import {
 } from "../api/rolls";
 import { EI_PATTERN } from "../lib/ei";
 import { hasContent, loadDraft, saveDraft } from "../lib/draft";
+import { formatDay } from "../lib/format";
 import { pushPull, stopsVsBox } from "../lib/stops";
 import { applyCameraDefaults, loadSetup, saveSetup } from "../lib/setup";
 import { FilmBox } from "../filmboxes/FilmBox";
@@ -46,6 +49,7 @@ function emptyDraft(): RollDraft {
     notes: "",
     source: "factory",
     counts_against_stock: true,
+    loaded_roll_id: "",
   };
 }
 
@@ -134,21 +138,37 @@ function TimeSuggestions({
   );
 }
 
+/** The loaded roll an entry is probably about: waiting to be developed first, then the oldest. */
+function findLoaded(rolls: LoadedRoll[] | undefined, d: RollDraft): LoadedRoll | undefined {
+  const order = (r: LoadedRoll) => `${r.finished_on ?? "9999-12-31"} ${r.loaded_on}`;
+  return rolls
+    ?.filter(
+      (r) => r.camera.id === d.camera_id && r.film.id === d.film_id && r.format.id === d.format_id,
+    )
+    .sort((a, b) => order(a).localeCompare(order(b)))[0];
+}
+
 interface Props {
   /** Present when editing an existing roll. */
   roll?: Roll;
+  /** A loaded roll to develop: fills a new entry, replacing any stored draft. */
+  start?: LoadedRoll;
   onDone?: () => void;
 }
 
-export function RollForm({ roll, onDone }: Props) {
+export function RollForm({ roll, start, onDone }: Props) {
   const editing = roll !== undefined;
   const qc = useQueryClient();
-  const [restored] = useState(() => (roll ? null : loadDraft(emptyDraft())));
+  const [restored] = useState(() => (roll || start ? null : loadDraft(emptyDraft())));
   const [draft, setDraft] = useState<RollDraft>(() =>
-    roll ? rollToDraft(roll) : (restored?.draft ?? emptyDraft()),
+    roll
+      ? rollToDraft(roll)
+      : start
+        ? loadedToDraft(emptyDraft(), start)
+        : (restored?.draft ?? emptyDraft()),
   );
   const [boxIso, setBoxIso] = useState<number | null>(
-    roll ? roll.film.box_iso : (restored?.boxIso ?? null),
+    (roll ?? start)?.film.box_iso ?? restored?.boxIso ?? null,
   );
   const [saved, setSaved] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -160,6 +180,27 @@ export function RollForm({ roll, onDone }: Props) {
   useEffect(() => {
     if (!editing) saveDraft({ draft, boxIso });
   }, [editing, draft, boxIso]);
+
+  /** Take the camera's lenses, and its format unless the roll is known, from its last roll. */
+  async function fillFromLastRoll(id: string) {
+    const last = await qc.fetchQuery({
+      queryKey: ["rolls", "last", id],
+      queryFn: () => fetchLastRoll(id),
+      staleTime: 0,
+    });
+    // only apply if the camera is still the chosen one when the answer arrives
+    setDraft((d) => {
+      if (d.camera_id !== id) return d;
+      const filled = { ...d, ...applyCameraDefaults(d, last) } as RollDraft;
+      return d.loaded_roll_id ? { ...filled, format_id: d.format_id } : filled;
+    });
+  }
+
+  const startCamera = start?.camera.id;
+  useEffect(() => {
+    // the lenses are a convenience: without them the entry is still complete
+    if (startCamera) fillFromLastRoll(startCamera).catch(() => {});
+  }, [startCamera]);
 
   function clearForm() {
     if (!window.confirm("Clear this entry?")) return;
@@ -177,13 +218,21 @@ export function RollForm({ roll, onDone }: Props) {
   async function pickCamera(id: string) {
     set("camera_id", id);
     if (editing || !id) return;
-    const last = await qc.fetchQuery({
-      queryKey: ["rolls", "last", id],
-      queryFn: () => fetchLastRoll(id),
-      staleTime: 0,
-    });
-    // only apply if the camera is still the chosen one when the answer arrives
-    setDraft((d) => (d.camera_id === id ? ({ ...d, ...applyCameraDefaults(d, last) } as RollDraft) : d));
+    await fillFromLastRoll(id);
+  }
+
+  /** This entry is about that loaded roll: link it, and keep whatever was typed. */
+  function linkLoaded(r: LoadedRoll) {
+    setSaved(false);
+    setDraft((d) => ({
+      ...d,
+      loaded_roll_id: r.id,
+      counts_against_stock: r.counts_against_stock,
+      source: r.source,
+      notes: d.notes || (r.notes ?? ""),
+      // an EI still at box speed was filled in by the form, not typed
+      ei: !d.ei || Number(d.ei) === r.film.box_iso ? String(r.ei) : d.ei,
+    }));
   }
 
   function pickFilm(id: string, item?: { box_iso?: number }) {
@@ -200,9 +249,12 @@ export function RollForm({ roll, onDone }: Props) {
   const counts = stockCounts(stock.data, draft.format_id);
   const film = films.data?.find((f) => f.id === draft.film_id);
   const format = formats.data?.find((f) => f.id === draft.format_id);
-  // Only for new rolls: an existing one has already taken its roll from stock.
+  const linked = draft.loaded_roll_id !== "";
+  const loaded = useLoadedRolls({ enabled: !editing });
+  const match = editing || linked ? undefined : findLoaded(loaded.data, draft);
+  // Only for new rolls: an existing or loaded one has already taken its roll from stock.
   const outOfStock =
-    !editing && draft.counts_against_stock && counts && film && format && !counts.has(film.id);
+    !editing && !linked && !match && draft.counts_against_stock && counts && film && format && !counts.has(film.id);
 
   const eiNumber = EI_PATTERN.test(draft.ei) ? Number(draft.ei) : NaN;
   const stops = boxIso && eiNumber > 0 ? stopsVsBox(eiNumber, boxIso) : null;
@@ -270,6 +322,19 @@ export function RollForm({ roll, onDone }: Props) {
           <Link to={`/purchases?film=${film.id}&format=${format.id}`}>Record a purchase</Link>, or
           untick “Counts against stock” for an old roll.
         </p>
+      )}
+      {match && (
+        <div className="stack" role="status">
+          <p className="small">
+            This looks like the {match.film.name} loaded in the {match.camera.name} on{" "}
+            {formatDay(match.loaded_on)}.
+          </p>
+          <div className="actions">
+            <button type="button" className="button" onClick={() => linkLoaded(match)}>
+              Use that roll
+            </button>
+          </div>
+        </div>
       )}
       <label className="half">
         EI
@@ -351,14 +416,29 @@ export function RollForm({ roll, onDone }: Props) {
           <option value="bulk">Loaded from bulk</option>
         </select>
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={draft.counts_against_stock}
-          onChange={(e) => set("counts_against_stock", e.target.checked)}
-        />
-        Counts against stock
-      </label>
+      {linked ? (
+        <div className="stack">
+          <p className="small">
+            {draft.counts_against_stock
+              ? "Already taken from stock when it was loaded."
+              : "Not taken from stock."}
+          </p>
+          <div className="actions">
+            <button type="button" className="button" onClick={() => set("loaded_roll_id", "")}>
+              Log as a different roll
+            </button>
+          </div>
+        </div>
+      ) : (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={draft.counts_against_stock}
+            onChange={(e) => set("counts_against_stock", e.target.checked)}
+          />
+          Counts against stock
+        </label>
+      )}
 
       <div className="save-row">
         {saved && <p role="status">Roll logged.</p>}

@@ -273,6 +273,7 @@ th { color: var(--mute); font-size: .85rem; font-weight: 550; }
 
 /* The rail and a form leave no room for a second column until here */
 @media (min-width: 72rem) {
+  .notebook > section > h2 { display: flex; align-items: center; min-height: 44px; } /* level with Recent rolls */
   .notebook { grid-template-columns: minmax(0, 32rem) minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 5rem); align-items: start; }
 }
 

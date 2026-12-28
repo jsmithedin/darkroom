@@ -32,10 +32,11 @@ export interface LoadedRollInput {
 
 export type RemoveOutcome = "restock" | "wasted";
 
-export function useLoadedRolls() {
+export function useLoadedRolls(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["loaded"],
     queryFn: () => apiFetch<LoadedRoll[]>("/api/loaded-rolls"),
+    ...options,
   });
 }
 

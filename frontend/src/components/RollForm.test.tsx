@@ -2,6 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
+import type { LoadedRoll } from "../api/loaded";
+import type { Roll } from "../api/rolls";
 import { RollForm } from "./RollForm";
 
 const ref = (id: string, name: string, extra: object = {}) => ({
@@ -353,4 +355,161 @@ it("suggests nothing for a combination never developed", async () => {
   await choose(user, "Developer", "HC-110");
   await waitFor(() => expect(api.calls.some((c) => c.url.startsWith("/api/dev-times?"))).toBe(true));
   expect(screen.queryByRole("button", { name: /min/ })).not.toBeInTheDocument();
+});
+
+const year = new Date().getFullYear();
+const loadedRoll: LoadedRoll = {
+  id: "l1",
+  camera: { id: "cam1", name: "Nikon FM2" },
+  film: { id: "film1", name: "Tri-X", type: "bw", box_iso: 400 },
+  format: { id: "f35", name: "35mm" },
+  ei: 1600,
+  loaded_on: `${year}-12-12`,
+  finished_on: null,
+  source: "bulk",
+  counts_against_stock: true,
+  notes: "gig",
+  stops_vs_box: "+2",
+};
+const posted = () => api.calls.filter((c) => c.method === "POST").at(-1)?.body;
+const stockBox = () => screen.queryByLabelText("Counts against stock");
+
+it("developing a loaded roll hides the stock box", async () => {
+  serveStock(); // no Tri-X 35mm left: this roll was the last one
+  const { unmount } = renderApp(<RollForm start={loadedRoll} />);
+  expect(screen.getByText("Already taken from stock when it was loaded.")).toBeInTheDocument();
+  expect(stockBox()).not.toBeInTheDocument();
+  await screen.findByRole("option", { name: "Portra 160 (3)" });
+  expect(screen.queryByText(/No Tri-X/)).not.toBeInTheDocument();
+  unmount();
+
+  localStorage.clear();
+  renderApp(<RollForm start={{ ...loadedRoll, counts_against_stock: false }} />);
+  expect(screen.getByText("Not taken from stock.")).toBeInTheDocument();
+  expect(stockBox()).not.toBeInTheDocument();
+});
+
+it("changing the camera while developing keeps the loaded roll's format", async () => {
+  const { user } = renderApp(<RollForm start={{ ...loadedRoll, camera: { id: "cam2", name: "Olympus XA" } }} />);
+  await choose(user, "Camera", "Nikon FM2"); // its last roll was 120
+  await waitFor(() => expect(screen.getByLabelText("Lens")).toHaveValue("len2"));
+  expect(screen.getByLabelText("Format")).toHaveValue("f35");
+});
+
+it("keeps the loaded roll across a remount", async () => {
+  const first = renderApp(<RollForm start={loadedRoll} />);
+  await waitFor(() => expect(screen.getByLabelText("Lens")).toHaveValue("len2"));
+  first.unmount();
+
+  const user = renderForm();
+  expect(screen.getByText("Already taken from stock when it was loaded.")).toBeInTheDocument();
+  await choose(user, "Developer", "HC-110");
+  await user.click(screen.getByRole("button", { name: "Log roll" }));
+  await screen.findByText("Roll logged.");
+  expect(posted()).toMatchObject({ loaded_roll_id: "l1", ei: 1600 });
+});
+
+it("Clear lets go of the loaded roll", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const { user } = renderApp(<RollForm start={loadedRoll} />);
+  await user.click(screen.getByRole("button", { name: "Clear" }));
+  expect(stockBox()).toBeChecked();
+  expect(localStorage.getItem("darkroom.draft")).toBeNull();
+});
+
+const offer = `This looks like the Tri-X loaded in the Nikon FM2 on 12 December.`;
+
+async function fillByHand(user: ReturnType<typeof renderForm>) {
+  await choose(user, "Camera", "Nikon FM2");
+  await waitFor(() => expect(screen.getByLabelText("Lens")).toHaveValue("len2"));
+  await choose(user, "Film", "Tri-X");
+  await choose(user, "Developer", "HC-110");
+}
+
+it("offers the matching loaded roll", async () => {
+  api.loaded = [{ ...loadedRoll }];
+  const user = renderForm();
+  await fillByHand(user);
+  expect(screen.queryByText(/This looks like/)).not.toBeInTheDocument(); // still 120
+  await choose(user, "Format", "35mm");
+  await user.type(screen.getByLabelText("Subject"), "harbour");
+  await user.type(screen.getByLabelText("Notes"), "mine");
+  expect(await screen.findByText(offer)).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Use that roll" }));
+  expect(screen.queryByText(offer)).not.toBeInTheDocument();
+  expect(stockBox()).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Subject")).toHaveValue("harbour");
+  expect(screen.getByLabelText("Notes")).toHaveValue("mine");
+  // 400 was only the box speed filled in for them; the roll was loaded at 1600
+  expect(screen.getByLabelText("EI")).toHaveValue("1600");
+
+  await user.click(screen.getByRole("button", { name: "Log roll" }));
+  await screen.findByText("Roll logged.");
+  expect(posted()).toMatchObject({ loaded_roll_id: "l1", subject: "harbour", source: "bulk" });
+});
+
+it("using the loaded roll keeps an EI that was typed", async () => {
+  api.loaded = [{ ...loadedRoll }];
+  const user = renderForm();
+  await fillByHand(user);
+  await choose(user, "Format", "35mm");
+  await user.clear(screen.getByLabelText("EI"));
+  await user.type(screen.getByLabelText("EI"), "800");
+  await user.click(await screen.findByRole("button", { name: "Use that roll" }));
+  expect(screen.getByLabelText("EI")).toHaveValue("800");
+  expect(screen.getByLabelText("Notes")).toHaveValue("gig");
+});
+
+it("offers a roll waiting to be developed before one still in the camera", async () => {
+  api.loaded = [
+    { ...loadedRoll, id: "in-camera", loaded_on: `${year}-10-01` },
+    { ...loadedRoll, id: "newer", loaded_on: `${year}-09-05`, finished_on: `${year}-11-20` },
+    { ...loadedRoll, id: "older", loaded_on: `${year}-09-10`, finished_on: `${year}-11-02` },
+  ];
+  const user = renderForm();
+  await fillByHand(user);
+  await choose(user, "Format", "35mm");
+  expect(await screen.findByText(/on 10 September\.$/)).toBeInTheDocument();
+});
+
+it("a loaded roll chosen by mistake can be let go without losing the entry", async () => {
+  const { user } = renderApp(<RollForm start={loadedRoll} />);
+  await user.type(screen.getByLabelText("Subject"), "harbour");
+  await choose(user, "Developer", "HC-110");
+  await user.click(screen.getByRole("button", { name: "Log as a different roll" }));
+  expect(stockBox()).toBeChecked();
+  expect(screen.getByLabelText("Subject")).toHaveValue("harbour");
+  await user.click(screen.getByRole("button", { name: "Log roll" }));
+  await screen.findByText("Roll logged.");
+  expect(posted()).toMatchObject({ loaded_roll_id: null, counts_against_stock: true });
+});
+
+it("a roll logged elsewhere shows the reason", async () => {
+  const detail = "That roll is no longer loaded or waiting. It may already have been logged.";
+  api.handler = (url, method) =>
+    url === "/api/rolls" && method === "POST" ? reply({ detail }, 404) : undefined;
+  const { user } = renderApp(<RollForm start={loadedRoll} />);
+  await user.type(screen.getByLabelText("Subject"), "harbour");
+  await choose(user, "Developer", "HC-110");
+  await user.click(screen.getByRole("button", { name: "Log roll" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+  expect(screen.getByLabelText("Subject")).toHaveValue("harbour");
+  expect(JSON.parse(localStorage.getItem("darkroom.draft")!).draft.loaded_roll_id).toBe("l1");
+});
+
+it("editing a logged roll never sends loaded_roll_id", async () => {
+  api.loaded = [{ ...loadedRoll }];
+  const roll = {
+    ...loadedRoll, id: "r9", dev_date: `${year}-12-20`, lenses: [], developer: { id: "dev1", name: "HC-110" },
+    dev_time_min: 9, filter: null, subject: null, year, month: 12, film_type: "bw", box_iso: 400,
+  } as Roll;
+  api.handler = (_url, method, body) => (method === "PATCH" ? reply({ ...roll, ...body }) : undefined);
+  const { user } = renderApp(<RollForm roll={roll} />);
+  await waitFor(() => expect(screen.getByLabelText("Film")).toHaveValue("film1"));
+  expect(screen.queryByText(/This looks like/)).not.toBeInTheDocument();
+  expect(stockBox()).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(api.calls.some((c) => c.method === "PATCH")).toBe(true));
+  expect(api.calls.find((c) => c.method === "PATCH")!.body).not.toHaveProperty("loaded_roll_id");
 });
