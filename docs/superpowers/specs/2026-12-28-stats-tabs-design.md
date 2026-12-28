@@ -70,7 +70,7 @@ Spend, only when a year has a price
 
 - This year and up to four before it, newest first; years before the first logged roll are left out.
 - **Up to today's date** is the default, so every year is counted to the same day. **Whole year** counts finished years in full and marks this year "so far". On 29 February, earlier years count to 28 February.
-- The last column is this year against last year. Films and cameras are ordered by this year's count, then last year's, so ones no longer used stay visible.
+- The change column is this year against last year and sits straight after last year's, so older years come after it. Films and cameras are ordered by this year's count, then last year's, so ones no longer used stay visible.
 - With only one year logged, the tab says there is nothing to compare yet.
 - Spend moves here and is hidden while every purchase and spool is unpriced or priced at zero.
 
