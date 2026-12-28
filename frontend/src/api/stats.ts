@@ -47,6 +47,39 @@ export function usePeriodStats(period: Period) {
   });
 }
 
+export interface YearSummary {
+  year: number;
+  end: string;
+  rolls: number;
+  films: number;
+  cameras: number;
+  monthly: MonthPoint[];
+}
+
+export interface CompareRow {
+  id: string | null;
+  name: string;
+  /** One per year, in the order of `years`. */
+  counts: number[];
+  /** This year less last year; null with one year. */
+  change: number | null;
+}
+
+export interface YearComparison {
+  whole_years: boolean;
+  today: string;
+  /** Newest first. */
+  years: YearSummary[];
+  breakdowns: Record<string, CompareRow[]>;
+}
+
+export function useYearComparison(wholeYears: boolean) {
+  return useQuery({
+    queryKey: ["stats", "compare", wholeYears],
+    queryFn: () => apiFetch<YearComparison>(`/api/stats/compare?whole_years=${wholeYears}`),
+  });
+}
+
 export function useCameraIdle() {
   return useQuery({
     queryKey: ["stats", "camera-idle"],

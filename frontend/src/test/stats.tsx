@@ -41,6 +41,8 @@ const low = (item: object, format: object, rolls_remaining: number, days_of_stoc
 export const answers = (): Record<string, unknown> => ({
   "/api/stats/period?period=year": period(),
   "/api/stats/period?period=last12": last12,
+  "/api/stats/compare?whole_years=false": comparison(),
+  "/api/stats/compare?whole_years=true": comparison({ whole_years: true }),
   "/api/stats/low-stock": [
     low(film("f2", "Fomapan 100"), FORMATS.m35, 0, 0, true),
     low(film("f3", "Ilford Pan F"), FORMATS.m120, 1, 9),
@@ -92,3 +94,31 @@ export const chartMock = {
     />
   ),
 };
+
+const summary = (year: number, end: string, rolls: number, films: number, cameras: number) => ({
+  year, end, rolls, films, cameras,
+  monthly: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, count: i === 0 ? rolls : 0, cumulative: rolls })),
+});
+
+export const comparison = (over: Record<string, unknown> = {}) => ({
+  whole_years: false,
+  today: "2026-12-28",
+  years: [
+    summary(2026, "2026-12-28", 60, 22, 14),
+    summary(2025, "2025-12-28", 59, 23, 17),
+    summary(2024, "2024-12-28", 30, 9, 6),
+  ],
+  breakdowns: {
+    film: [
+      { id: "f1", name: "Ilford HP5", counts: [8, 1, 0], change: 7 },
+      { id: "f6", name: "Fomapan 400", counts: [4, 4, 1], change: 0 },
+      { id: "f7", name: "Kentmere 400", counts: [2, 8, 3], change: -6 },
+    ],
+    camera: [{ id: "c1", name: "Contax RX", counts: [11, 0, 0], change: 11 }],
+    developer: [{ id: "d1", name: "Rodinal 1+50", counts: [25, 10, 4], change: 15 }],
+    format: [{ id: "m35", name: "35mm", counts: [37, 30, 20], change: 7 }],
+    type: [{ id: null, name: "bw", counts: [51, 48, 30], change: 3 }],
+    source: [{ id: null, name: "bulk", counts: [6, 0, 0], change: 6 }],
+  },
+  ...over,
+});

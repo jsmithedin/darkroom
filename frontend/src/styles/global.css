@@ -238,6 +238,16 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 th, td { padding: .55rem .75rem .55rem 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 tr:last-child td { border: 0; }
 th { color: var(--mute); font-size: .85rem; font-weight: 550; }
+.switch + .small { margin-top: .6rem; }
+.compare th { white-space: nowrap; }
+.compare :is(td, thead th:not(:first-child)) { text-align: end; }
+.compare td:first-of-type { font-weight: 700; }
+.compare th:first-child { position: sticky; left: 0; z-index: 1; width: 100%; min-width: 9rem; background: var(--bg); white-space: normal; }
+.compare thead th:first-child { color: var(--fg); font-size: 1.15rem; font-weight: 650; }
+.compare tbody th { color: var(--fg); font-size: .92rem; font-weight: 400; }
+.compare tr > :last-child { padding-right: 0; }
+.compare .with-box { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: .75rem; align-items: center; }
+.scroll-x + .button { margin-top: .75rem; }
 .flagged td { background: rgb(255 155 149 / .12); }
 .flagged td:first-child { box-shadow: inset 3px 0 var(--danger); padding-left: .75rem; }
 
