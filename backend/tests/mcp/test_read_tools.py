@@ -14,6 +14,7 @@ READ_TOOLS = {
     "get_bulk_rolls",
     "get_stats",
     "get_period_stats",
+    "compare_years",
     "get_dev_times",
     "list_reference_data",
     "get_low_stock",
@@ -103,6 +104,14 @@ async def test_get_period_stats_matches_rest(reader: Any) -> None:
     expected = (await rest.get("/api/stats/period?period=last12")).json()
     assert result["structuredContent"] == expected
     assert expected["period"] == "last12"
+
+
+async def test_compare_years_matches_rest(reader: Any) -> None:
+    session, rest, _ = reader
+    result = await call_tool(session, "compare_years", {"whole_years": True})
+    expected = (await rest.get("/api/stats/compare?whole_years=true")).json()
+    assert result["structuredContent"] == expected
+    assert expected["whole_years"] is True
 
 
 async def test_get_low_stock_matches_rest(reader: Any) -> None:

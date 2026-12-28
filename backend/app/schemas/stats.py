@@ -52,6 +52,29 @@ class PeriodStats(BaseModel):
     breakdowns: dict[str, list[BreakdownRow]]
 
 
+class YearSummary(BaseModel):
+    year: int
+    end: date  # the last day counted
+    rolls: int
+    films: int  # different films
+    cameras: int
+    monthly: list[MonthPoint]  # twelve; cumulative is null after the month of `end`
+
+
+class CompareRow(BaseModel):
+    id: UUID | None = None
+    name: str
+    counts: list[int]  # one per year, in the order of `years`
+    change: int | None  # this year less last year; null with one year
+
+
+class YearComparison(BaseModel):
+    whole_years: bool
+    today: date
+    years: list[YearSummary]  # newest first
+    breakdowns: dict[str, list[CompareRow]]
+
+
 class CameraIdle(BaseModel):
     camera_id: UUID
     name: str

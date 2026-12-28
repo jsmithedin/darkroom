@@ -11,11 +11,20 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Camera, Developer, Film, Format, Roll
-from app.schemas.stats import BreakdownRow, Period, PeriodPoint, PeriodStats
+from app.schemas.stats import (
+    BreakdownRow,
+    CompareRow,
+    MonthPoint,
+    Period,
+    PeriodPoint,
+    PeriodStats,
+    YearComparison,
+    YearSummary,
+)
 
 KINDS = ("camera", "film", "developer", "format", "type", "source")
 YEAR_DAYS = 365
@@ -133,3 +142,63 @@ async def get_period(db: AsyncSession, period: Period, today: date) -> PeriodSta
         points=_points(current, start, today, last),
         breakdowns={kind: _ranked(current, kind) for kind in KINDS},
     )
+
+
+# This year and up to four before it.
+MAX_YEARS = 5
+
+
+def _months(facts: list[RollFact], end: date) -> list[MonthPoint]:
+    points = _points(facts, date(end.year, 1, 1), end, date(end.year, 12, 31))
+    return [MonthPoint(month=p.month, count=p.count, cumulative=p.cumulative) for p in points]
+
+
+async def compare_years(db: AsyncSession, today: date, whole_years: bool = False) -> YearComparison:
+    """This year beside the ones before it, newest first.
+
+    Every year is counted to today's date unless `whole_years`, which counts finished years
+    in full. Years before the first logged roll are left out; a year with no rolls is zero.
+    """
+    first_day = await db.scalar(select(func.min(Roll.dev_date)).where(Roll.dev_date <= today))
+    first_year = first_day.year if first_day else today.year
+    oldest = max(first_year, today.year - MAX_YEARS + 1)
+    facts = await roll_facts(db, date(oldest, 1, 1), today)
+
+    ends = {
+        year: date(year, 12, 31) if whole_years and year < today.year else same_day(today, year)
+        for year in range(today.year, oldest - 1, -1)
+    }
+    by_year = {
+        year: [fact for fact in facts if fact.day.year == year and fact.day <= end]
+        for year, end in ends.items()
+    }
+    return YearComparison(
+        whole_years=whole_years,
+        today=today,
+        years=[
+            YearSummary(
+                year=year,
+                end=ends[year],
+                rolls=len(rolls),
+                films=len(tally(rolls, "film")),
+                cameras=len(tally(rolls, "camera")),
+                monthly=_months(rolls, ends[year]),
+            )
+            for year, rolls in by_year.items()
+        ],
+        breakdowns={kind: _compared(list(by_year.values()), kind) for kind in KINDS},
+    )
+
+
+def _compared(years: list[list[RollFact]], kind: str) -> list[CompareRow]:
+    tallies = [tally(rolls, kind) for rolls in years]
+    rows = [
+        CompareRow(
+            id=item[0],
+            name=item[1],
+            counts=(counts := [t[item] for t in tallies]),
+            change=counts[0] - counts[1] if len(counts) > 1 else None,
+        )
+        for item in set().union(*tallies)
+    ]
+    return sorted(rows, key=lambda row: ([-count for count in row.counts], row.name.lower()))

@@ -14,7 +14,15 @@ from app.schemas import reference as ref_schemas
 from app.schemas.bulk import BulkRollOut
 from app.schemas.devtimes import DevTimeGroup
 from app.schemas.rolls import RollOut, RollPage
-from app.schemas.stats import CameraIdle, LowStock, Period, PeriodStats, SpendYear, Stats
+from app.schemas.stats import (
+    CameraIdle,
+    LowStock,
+    Period,
+    PeriodStats,
+    SpendYear,
+    Stats,
+    YearComparison,
+)
 from app.schemas.stock import FilmRef, FormatRef, MovementOut, MovementPage, StockRowOut
 from app.services import bulk as bulk_svc
 from app.services import devtimes as devtimes_svc
@@ -167,6 +175,24 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
             settings = await get_settings(db)
             today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
             return await period_svc.get_period(db, period, today)
+
+    @mcp.tool()
+    async def compare_years(
+        whole_years: Annotated[
+            bool, Field(description="Count finished years in full, not to today's date.")
+        ] = False,
+    ) -> YearComparison:
+        """Compare this year with up to four before it, newest first.
+
+        Rolls, films and cameras used, months, and counts per film, camera, developer, format,
+        type and source. `counts` follows the order of `years`; `change` is this year less last.
+        By default every year is counted to today's date; whole_years counts finished years in full.
+        """
+        caller(READ)
+        async with tool_session(engine) as db:
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await period_svc.compare_years(db, today, whole_years)
 
     @mcp.tool()
     async def get_dev_times(
