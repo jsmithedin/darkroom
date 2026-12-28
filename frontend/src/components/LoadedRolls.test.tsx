@@ -199,8 +199,31 @@ it("edits a loaded roll", async () => {
 it("edits a waiting roll and puts it back in the camera", async () => {
   const { user, sheet } = await openEdit("Waiting to be developed", "Nikon FM2");
   expect(sheet.getByLabelText("Finished on")).toHaveValue(`${year}-12-03`);
+  await user.clear(sheet.getByLabelText("Notes"));
+  await user.type(sheet.getByLabelText("Notes"), "half shot");
   await user.click(sheet.getByRole("button", { name: "Put back in the camera" }));
-  await waitFor(() => expect(sent("PATCH")[0]?.body).toEqual({ finished_on: null }));
+  // what was changed in the sheet is saved with it
+  await waitFor(() => expect(sent("PATCH")[0]?.body).toMatchObject({ finished_on: null, notes: "half shot", ei: 50 }));
+});
+
+it("correcting the film keeps the EI the roll was loaded at", async () => {
+  const { user, sheet } = await openEdit("In cameras", "Nikon FM2");
+  await user.selectOptions(sheet.getByLabelText("Film"), "film2");
+  expect(sheet.getByLabelText("EI")).toHaveValue("1600");
+});
+
+it("correcting the film of a roll at box speed follows the new box speed", async () => {
+  const { user, sheet } = await openEdit("Waiting to be developed", "Nikon FM2");
+  await user.selectOptions(sheet.getByLabelText("Film"), "film1");
+  expect(sheet.getByLabelText("EI")).toHaveValue("400");
+});
+
+it("explains when to leave stock alone", async () => {
+  const user = await show();
+  await user.click(screen.getByRole("button", { name: "Load a camera" }));
+  expect(
+    screen.getByText("Untick this only if your stock count already leaves this roll out, such as after a recount."),
+  ).toBeInTheDocument();
 });
 
 it.each([

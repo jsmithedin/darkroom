@@ -131,3 +131,26 @@ async def test_deleting_the_developed_roll_returns_it_to_stock(
     logged = (await develop(authed, gear, roll["id"])).json()
     assert (await authed.delete(f"/api/rolls/{logged['id']}")).status_code == 204
     assert await stock_of(authed, "Tri-X", "35mm") == 1
+
+
+async def test_lens_archived_while_loaded_can_still_be_logged(
+    authed: AsyncClient, gear: dict[str, str]
+) -> None:
+    await purchase(authed, gear, 1)
+    roll = await load(authed, gear)
+    await authed.post(f"/api/lenses/{gear['lens']}/archive")
+    resp = await develop(authed, gear, roll["id"], lens_ids=[gear["lens"]])
+    assert resp.status_code == 201, resp.text
+    assert [lens["id"] for lens in resp.json()["lenses"]] == [gear["lens"]]
+
+
+async def test_lens_archived_before_loading_is_refused(
+    authed: AsyncClient, gear: dict[str, str]
+) -> None:
+    await purchase(authed, gear, 1)
+    await authed.post(f"/api/lenses/{gear['lens']}/archive")
+    roll = await load(authed, gear, loaded_on="2099-01-01")
+    resp = await develop(authed, gear, roll["id"], lens_ids=[gear["lens"]])
+    assert resp.status_code == 422
+    assert "is archived" in resp.json()["detail"]
+    assert len(await loaded(authed)) == 1

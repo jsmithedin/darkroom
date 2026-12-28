@@ -10,7 +10,7 @@ import {
 import { fetchLastRoll } from "../api/rolls";
 import { stockCounts, useStock } from "../api/stock";
 import { FilmBox } from "../filmboxes/FilmBox";
-import { EI_PATTERN } from "../lib/ei";
+import { EI_PATTERN, keepChosenEi } from "../lib/ei";
 import { ErrorNote } from "./ErrorNote";
 import { RefSelect } from "./RefSelect";
 import { todayLocal } from "./RollForm";
@@ -70,6 +70,7 @@ export function LoadForm({ loaded, onDone }: Props) {
   const [film, setFilm] = useState(loaded?.film.id ?? "");
   const [format, setFormat] = useState(loaded?.format.id ?? "");
   const [ei, setEi] = useState(loaded ? String(loaded.ei) : "");
+  const [boxIso, setBoxIso] = useState(loaded?.film.box_iso ?? null);
   const [loadedOn, setLoadedOn] = useState(loaded?.loaded_on ?? todayLocal());
   const [finishedOn, setFinishedOn] = useState(loaded?.finished_on ?? "");
   const [source, setSource] = useState(loaded?.source ?? "factory");
@@ -104,8 +105,8 @@ export function LoadForm({ loaded, onDone }: Props) {
     });
   }
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
+  /** `finished_on` is only sent for a roll waiting to be developed; null puts it back. */
+  function save(finished: { finished_on?: string | null }) {
     setLocalError("");
     if (!EI_PATTERN.test(ei) || !(Number(ei) > 0)) {
       return setLocalError("EI must be a positive number, such as 400 or 12.5.");
@@ -121,11 +122,15 @@ export function LoadForm({ loaded, onDone }: Props) {
       notes: notes.trim() || null,
     };
     if (loaded) {
-      const finished = loaded.finished_on ? { finished_on: finishedOn } : {};
       update.mutate({ ...body, ...finished }, { onSuccess: onDone });
     } else {
       load.mutate({ ...body, keep_current: keep }, { onSuccess: onDone });
     }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    save(loaded?.finished_on ? { finished_on: finishedOn } : {});
   }
 
   if (loaded && removing) {
@@ -149,7 +154,10 @@ export function LoadForm({ loaded, onDone }: Props) {
         value={film}
         onChange={(id, item) => {
           setFilm(id);
-          if (item?.box_iso) setEi(String(item.box_iso)); // EI starts at the box speed
+          if (!item?.box_iso) return;
+          // EI starts at the box speed; a loaded roll already has one
+          setEi(loaded ? keepChosenEi(ei, boxIso, item.box_iso) : String(item.box_iso));
+          setBoxIso(item.box_iso);
         }}
         required
         counts={stockCounts(stock.data, format)}
@@ -188,7 +196,11 @@ export function LoadForm({ loaded, onDone }: Props) {
         <input type="checkbox" checked={fromStock} onChange={(e) => setFromStock(e.target.checked)} />
         Take from stock
       </label>
-      {!loaded && <p className="small">Untick this for film that was in the camera before you tracked it here.</p>}
+      {!loaded && (
+        <p className="small">
+          Untick this only if your stock count already leaves this roll out, such as after a recount.
+        </p>
+      )}
       {localError && (
         <p role="alert" className="error">
           {localError}
@@ -204,7 +216,7 @@ export function LoadForm({ loaded, onDone }: Props) {
             type="button"
             className="button"
             disabled={update.isPending}
-            onClick={() => update.mutate({ finished_on: null }, { onSuccess: onDone })}
+            onClick={() => save({ finished_on: null })}
           >
             Put back in the camera
           </button>

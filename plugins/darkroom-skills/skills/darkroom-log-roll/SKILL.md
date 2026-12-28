@@ -20,7 +20,7 @@ A log entry records a roll that has been developed: date, camera, lens, film, EI
 ## Loading a camera
 1. Collect the camera, film, EI and date (default today). If the EI is not stated, offer the film's box speed. Take the format from the camera's last roll (`list_rolls`, limit 1).
 2. Check `list_loaded_rolls` for a roll already in that camera. If there is one, say that it will be marked finished. Only offer keep_current if the person says it is staying in use.
-3. Confirm in one line, then call `load_camera`. A roll already in the camera before Darkroom tracked it was not in the freezer, so use counts_against_stock false and say so.
+3. Confirm in one line, then call `load_camera`. For film that went into the camera a while ago, ask whether the stock count already leaves it out (for example after a recount). Only then use counts_against_stock false, and say so.
 
 "Loaded cassettes from the bulk spool" is not this: that is `record_bulk_load`, in the purchases skill.
 

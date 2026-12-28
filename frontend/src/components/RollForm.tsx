@@ -15,7 +15,7 @@ import {
   useDeleteRoll,
   useUpdateRoll,
 } from "../api/rolls";
-import { EI_PATTERN } from "../lib/ei";
+import { EI_PATTERN, keepChosenEi } from "../lib/ei";
 import { hasContent, loadDraft, saveDraft } from "../lib/draft";
 import { formatDay } from "../lib/format";
 import { pushPull, stopsVsBox } from "../lib/stops";
@@ -221,6 +221,11 @@ export function RollForm({ roll, start, onDone }: Props) {
     await fillFromLastRoll(id);
   }
 
+  /** Not that roll after all, so stock is counted as for any new entry. */
+  function unlinkLoaded() {
+    setDraft((d) => ({ ...d, loaded_roll_id: "", counts_against_stock: true }));
+  }
+
   /** This entry is about that loaded roll: link it, and keep whatever was typed. */
   function linkLoaded(r: LoadedRoll) {
     setSaved(false);
@@ -231,7 +236,7 @@ export function RollForm({ roll, start, onDone }: Props) {
       source: r.source,
       notes: d.notes || (r.notes ?? ""),
       // an EI still at box speed was filled in by the form, not typed
-      ei: !d.ei || Number(d.ei) === r.film.box_iso ? String(r.ei) : d.ei,
+      ei: keepChosenEi(d.ei, r.film.box_iso, r.ei),
     }));
   }
 
@@ -239,7 +244,8 @@ export function RollForm({ roll, start, onDone }: Props) {
     set("film_id", id);
     const box = item?.box_iso ?? null;
     setBoxIso(box);
-    if (box) set("ei", String(box)); // EI starts at the box speed
+    // EI starts at the box speed; a loaded roll already has one
+    if (box) set("ei", draft.loaded_roll_id ? keepChosenEi(draft.ei, boxIso, box) : String(box));
   }
 
   const stock = useStock(false);
@@ -424,7 +430,7 @@ export function RollForm({ roll, start, onDone }: Props) {
               : "Not taken from stock."}
           </p>
           <div className="actions">
-            <button type="button" className="button" onClick={() => set("loaded_roll_id", "")}>
+            <button type="button" className="button" onClick={unlinkLoaded}>
               Log as a different roll
             </button>
           </div>

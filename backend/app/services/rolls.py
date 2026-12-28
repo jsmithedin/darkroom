@@ -64,16 +64,22 @@ async def check_refs(
 
 
 async def _check_lenses(
-    db: AsyncSession, lens_ids: list[uuid.UUID], current: list[uuid.UUID]
+    db: AsyncSession,
+    lens_ids: list[uuid.UUID],
+    current: list[uuid.UUID],
+    loaded: LoadedRoll | None = None,
 ) -> None:
-    """Same rule for each lens: an archived one may stay on the roll but not be newly added."""
+    """Same rule for each lens: an archived one may stay on the roll but not be newly added,
+    unless it was archived after the roll was loaded, so may well have shot it."""
     for lens_id in lens_ids:
         if lens_id in current:
             continue
         lens = await db.get(Lens, lens_id)
         if lens is None:
             raise InvalidReferenceError("Unknown lens.")
-        if lens.archived_at is not None:
+        if lens.archived_at is not None and not (
+            loaded and lens.archived_at.date() >= loaded.loaded_on
+        ):
             raise InvalidReferenceError(f"The lens '{lens.name}' is archived.")
 
 
@@ -113,7 +119,7 @@ async def create_roll(db: AsyncSession, actor: Principal, data: RollIn) -> Roll:
         values["counts_against_stock"] = loaded.counts_against_stock
     # Gear archived while the roll was in the camera is still what it was shot with.
     await check_refs(db, values, loaded)
-    await _check_lenses(db, lens_ids, [])
+    await _check_lenses(db, lens_ids, [], loaded)
     roll = Roll(**values, created_by=actor.user_id, updated_by=actor.user_id)
     roll.lens_links = _links(lens_ids)
     pair: Pair = (roll.film_id, roll.format_id)

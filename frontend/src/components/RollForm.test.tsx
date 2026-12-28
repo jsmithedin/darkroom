@@ -513,3 +513,22 @@ it("editing a logged roll never sends loaded_roll_id", async () => {
   await waitFor(() => expect(api.calls.some((c) => c.method === "PATCH")).toBe(true));
   expect(api.calls.find((c) => c.method === "PATCH")!.body).not.toHaveProperty("loaded_roll_id");
 });
+
+it("correcting the film while developing keeps the EI the roll was loaded at", async () => {
+  const { user } = renderApp(<RollForm start={loadedRoll} />);
+  await choose(user, "Film", "Portra 160");
+  expect(screen.getByLabelText("EI")).toHaveValue("1600");
+  expect(screen.getByText("(box ISO 160)")).toBeInTheDocument();
+});
+
+it("correcting the film of a roll loaded at box speed follows the new box speed", async () => {
+  const { user } = renderApp(<RollForm start={{ ...loadedRoll, ei: 400 }} />);
+  await choose(user, "Film", "Portra 160");
+  expect(screen.getByLabelText("EI")).toHaveValue("160");
+});
+
+it("logging a different roll takes it from stock even if the loaded one was not", async () => {
+  const { user } = renderApp(<RollForm start={{ ...loadedRoll, counts_against_stock: false }} />);
+  await user.click(screen.getByRole("button", { name: "Log as a different roll" }));
+  expect(stockBox()).toBeChecked();
+});

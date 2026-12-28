@@ -20,7 +20,7 @@ Darkroom only knows about developed rolls, so film sitting in a camera still cou
 
 ## Behaviour
 
-**Loading.** Camera, film, format, EI, date, factory or bulk, optional notes. Format comes from the camera's last roll and EI starts at box speed. It takes one roll from stock and is refused when there is none, like logging. "Take from stock" can be unticked for film that was already loaded.
+**Loading.** Camera, film, format, EI, date, factory or bulk, optional notes. Format comes from the camera's last roll and EI starts at box speed. It takes one roll from stock and is refused when there is none, like logging. "Take from stock" can be unticked when the stock count already leaves the roll out, such as film loaded before a recount.
 
 **Camera already loaded.** The roll in it is marked finished on the new roll's loading date. Only then, the form shows one extra box, unticked: "Keep the Pan F in use too (it's in another back)". Ticked, the camera has two rolls in use. This covers the Bronica and works for any camera.
 
@@ -56,7 +56,7 @@ Waiting to be developed
 
 - The section sits at the top of the Log page.
 - Remove lives inside Edit, so the list has fewer buttons.
-- A loaded roll can still be developed after its camera or film has been archived or sold.
+- A loaded roll can still be developed after its camera or film has been archived or sold, and with a lens archived since it was loaded.
 - Tapping Develop while a half-typed entry is on the form asks before replacing it.
 
 ## Left to the builder
