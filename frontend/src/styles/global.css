@@ -217,6 +217,8 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .bars li:has(.film-box) { grid-template-columns: 48px minmax(0, 1fr) 2rem; }
 .bars .film-box { grid-row: span 2; }
 .bar-label { align-self: end; overflow-wrap: anywhere; }
+.bar-label a { display: inline-flex; align-items: flex-end; min-height: 44px; color: inherit; }
+.bars + .button { margin-top: .75rem; }
 .bar-track { display: block; grid-column: 1; height: 5px; border-radius: 3px; }
 .bars li:has(.film-box) .bar-track { grid-column: 2; align-self: start; }
 .bar-fill { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--accent, var(--mute)); }

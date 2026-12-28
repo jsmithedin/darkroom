@@ -6,19 +6,12 @@ import { Dashboard } from "./Dashboard";
 
 // jsdom has no canvas, so stand in for the chart library.
 vi.mock("../components/MonthlyChart", () => ({
-  MonthlyChart: ({
-    current,
-    previous,
-    label,
-  }: {
-    current: { label: string; points: { count: number }[] };
-    previous: { label: string; points: { count: number }[] };
-    label: string;
-  }) => (
+  MONTHS: [],
+  MonthlyChart: ({ series, label }: { series: { label: string; counts: number[] }[]; label: string }) => (
     <div
       role="img"
       aria-label={label}
-      data-series={`${previous.label}:${previous.points.reduce((n, p) => n + p.count, 0)}|${current.label}:${current.points.reduce((n, p) => n + p.count, 0)}`}
+      data-series={series.map((s) => `${s.label}:${s.counts.reduce((n, c) => n + c, 0)}`).join("|")}
     />
   ),
 }));
@@ -134,7 +127,7 @@ it("lists idle cameras and spend", async () => {
 it("sends both years to the chart", async () => {
   renderApp(<Dashboard />);
   const chart = await screen.findByRole("img", { name: /Rolls per month in 2026/ });
-  expect(chart).toHaveAttribute("data-series", "2025:7|2026:2");
+  expect(chart).toHaveAttribute("data-series", "2026:2|2025:7");
 });
 
 it("keeps the year selector when the stats request fails", async () => {

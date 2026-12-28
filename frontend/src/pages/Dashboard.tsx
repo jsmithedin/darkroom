@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FILM_TYPE_LABELS, useRefItems } from "../api/reference";
-import { type BreakdownRow, type Stats, useCameraIdle, useSpend, useStats } from "../api/stats";
+import { type BreakdownRow, type MonthPoint, type Stats, useCameraIdle, useSpend, useStats } from "../api/stats";
 import { Breakdown } from "../components/Breakdown";
-import { MonthlyChart } from "../components/MonthlyChart";
+import { MONTHS, MonthlyChart, type Series } from "../components/MonthlyChart";
 import { formatDay, formatPounds } from "../lib/format";
 
 const BREAKDOWNS: { key: string; title: string }[] = [
@@ -153,6 +153,10 @@ function comparison(s: Stats, current: boolean): string {
   return `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than ${when}`;
 }
 
+function line(year: number, points: MonthPoint[]): Series {
+  return { label: String(year), counts: points.map((p) => p.count), cumulative: points.map((p) => p.cumulative) };
+}
+
 function YearResults({ s, current }: { s: Stats; current: boolean }) {
   const films = useRefItems("films", { includeArchived: true });
   const film = (row: BreakdownRow) => ({
@@ -169,8 +173,8 @@ function YearResults({ s, current }: { s: Stats; current: boolean }) {
         </section>
         <section aria-label="Rolls per month">
           <MonthlyChart
-            current={{ label: String(s.year), points: s.monthly }}
-            previous={{ label: String(s.year - 1), points: s.previous_monthly }}
+            series={[line(s.year, s.monthly), line(s.year - 1, s.previous_monthly)]}
+            labels={MONTHS}
             label={`Rolls per month in ${s.year}, compared with ${s.year - 1}`}
           />
         </section>
