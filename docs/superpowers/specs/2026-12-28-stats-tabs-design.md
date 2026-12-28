@@ -1,6 +1,6 @@
 # Stats in two tabs: design
 
-Date: 2026-12-28. Status: waiting for approval.
+Date: 2026-12-28. Status: approved in conversation.
 
 ## Why
 
