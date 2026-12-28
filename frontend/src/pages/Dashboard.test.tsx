@@ -35,6 +35,6 @@ it("keeps the tab and the period in the address", async () => {
   await user.click(screen.getByRole("tab", { name: "Past years" }));
   expect(screen.getByLabelText("address")).toHaveTextContent("?period=last12&tab=past");
   await user.click(screen.getByRole("tab", { name: "This year" }));
-  await user.click(await screen.findByRole("button", { name: "This year" }));
+  await user.click(await screen.findByRole("button", { name: "Calendar year" }));
   expect(screen.getByLabelText("address")).toBeEmptyDOMElement();
 });

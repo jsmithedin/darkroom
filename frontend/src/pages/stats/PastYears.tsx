@@ -68,6 +68,13 @@ function Comparison({ c }: { c: YearComparison }) {
       </p>
     );
   }
+  if (c.years.every((y) => y.rolls === 0)) {
+    return (
+      <p className="muted">
+        No rolls up to {formatDay(c.today, years[0])} in any of these years. Whole years shows their full figures.
+      </p>
+    );
+  }
   return (
     <>
       <CompareTable title="Totals" years={years} rows={totals(c)} />

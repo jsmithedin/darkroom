@@ -77,6 +77,18 @@ it("says when there is nothing to compare", async () => {
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
 
+it("says so instead of drawing empty tables early in January", async () => {
+  const years = comparison().years.map((y) => ({ ...y, rolls: 0, films: 0, cameras: 0 }));
+  const breakdowns = { film: [], camera: [], developer: [], format: [], type: [], source: [] };
+  installStatsApi({ [TO_DATE]: comparison({ today: "2026-01-01", years, breakdowns }), "/api/stats/spend": [] });
+  show();
+  expect(
+    await screen.findByText("No rolls up to 1 January in any of these years. Whole years shows their full figures."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Whole years" })).toBeInTheDocument();
+});
+
 it("shows spend when something has a price", async () => {
   installStatsApi();
   show();

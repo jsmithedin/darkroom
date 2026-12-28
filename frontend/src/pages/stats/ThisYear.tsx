@@ -6,11 +6,11 @@ import { Breakdown } from "../../components/Breakdown";
 import { MONTHS, MonthlyChart } from "../../components/MonthlyChart";
 import { FilmBox } from "../../filmboxes/FilmBox";
 import { formatDay } from "../../lib/format";
-import { FIRST_FEW, Failed, SMALLER, Switch, named, plural, useBoxedFilm } from "./shared";
+import { Counts, FIRST_FEW, Failed, SMALLER, Switch, named, plural, useBoxedFilm } from "./shared";
 import { useAddress } from "./useAddress";
 
 const PERIODS: { value: Period; text: string }[] = [
-  { value: "year", text: "This year" },
+  { value: "year", text: "Calendar year" },
   { value: "last12", text: "Last 12 months" },
 ];
 
@@ -90,8 +90,6 @@ function sum(rows: StockRow[], key: (row: StockRow) => string): [string, number]
   return [...totals].sort((a, b) => b[1] - a[1]);
 }
 
-const inline = (pairs: [string, number][]) => pairs.map(([name, count]) => `${name} ${count}`).join(" · ");
-
 function StockPanel() {
   const stock = useStock(false);
   const rows = stock.data ?? [];
@@ -103,8 +101,16 @@ function StockPanel() {
       {stock.data && (
         <>
           <p className="big-number">{plural(rows.reduce((n, row) => n + row.rolls, 0), "roll")}</p>
-          <p>{inline(sum(rows, (row) => row.format.name))}</p>
-          <p>{inline(sum(rows, (row) => FILM_TYPE_LABELS[row.film.type]))}</p>
+          {rows.length > 0 && (
+            <>
+              <p>
+                <Counts rows={sum(rows, (row) => row.format.name)} />
+              </p>
+              <p>
+                <Counts rows={sum(rows, (row) => FILM_TYPE_LABELS[row.film.type])} />
+              </p>
+            </>
+          )}
         </>
       )}
     </section>
@@ -138,7 +144,9 @@ function Also({ s }: { s: PeriodStats }) {
         {SMALLER.map(({ key, title }) => (
           <div key={key}>
             <dt>{title}</dt>
-            <dd>{inline(named(s.breakdowns[key]).map((r) => [r.name, r.count])) || "No rolls."}</dd>
+            <dd>
+              <Counts rows={named(s.breakdowns[key]).map((r) => [r.name, r.count])} />
+            </dd>
           </div>
         ))}
       </dl>

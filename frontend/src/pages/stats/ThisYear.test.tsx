@@ -88,6 +88,8 @@ it("lists the smaller tallies in words", async () => {
   expect(rest).toHaveTextContent("Black and white 51");
   expect(rest).toHaveTextContent("Rodinal 1+50 25");
   expect(rest).toHaveTextContent("Factory roll 54 · Loaded from bulk 6");
+  // "120 23" is two numbers in a row, so the count stands out from the name.
+  expect(within(rest).getByText("23").tagName).toBe("STRONG");
 });
 
 it("lists cameras not used lately", async () => {

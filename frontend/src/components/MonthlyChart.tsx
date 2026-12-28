@@ -106,7 +106,11 @@ export function MonthlyChart({
         animation: false,
         interaction: { mode: "index", intersect: false },
         plugins: {
-          legend: { position: "top", align: "start", labels: { color: fg, boxWidth: 12, boxHeight: 12, padding: 16 } },
+          legend: { position: "top", align: "start", labels: {
+              color: fg, boxWidth: 12, boxHeight: 12, padding: 16,
+              // Lines are drawn as lines in the key too, so a dashed year can be found.
+              usePointStyle: cumulative, pointStyle: "line", pointStyleWidth: 28,
+            } },
           tooltip: { backgroundColor: "#111", padding: 10, cornerRadius: 8 },
         },
         scales: {

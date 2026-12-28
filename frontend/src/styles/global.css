@@ -211,6 +211,8 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .dashboard > *, .activity > * { min-width: 0; }
 .activity { display: grid; gap: 1.25rem; }
 .dashboard .page-head { margin-bottom: -1rem; }
+.dashboard .page-head .tabs { margin: 0; }
+.dashboard > section { margin-top: 0; }
 .page-head label { display: flex; align-items: center; gap: .6rem; }
 .breakdown-grid, .dashboard-ledger { display: grid; gap: 2.25rem 3rem; align-items: start; }
 .bars { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
@@ -219,7 +221,11 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .bars .film-box { grid-row: span 2; }
 .bar-label { align-self: end; overflow-wrap: anywhere; }
 .bar-label a { display: inline-flex; align-items: flex-end; min-height: 44px; color: inherit; }
-.bars + .button { margin-top: .75rem; }
+.bars li:has(a) .bar-count { grid-row: 1; align-self: end; }
+.bars li:has(a) .film-box { align-self: end; }
+.bars:has(a) { gap: 0; margin-top: -1rem; }
+/* Lined up with the list it belongs to, which its padding would push it off */
+:is(.bars, .scroll-x, .boxed-rows) + .button.quiet { margin: .75rem 0 0 -.6rem; }
 .bar-track { display: block; grid-column: 1; height: 5px; border-radius: 3px; }
 .bars li:has(.film-box) .bar-track { grid-column: 2; align-self: start; }
 .bar-fill { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--accent, var(--mute)); }
@@ -246,8 +252,9 @@ th { color: var(--mute); font-size: .85rem; font-weight: 550; }
 .compare thead th:first-child { color: var(--fg); font-size: 1.15rem; font-weight: 650; }
 .compare tbody th { color: var(--fg); font-size: .92rem; font-weight: 400; }
 .compare tr > :last-child { padding-right: 0; }
+.compare tbody tr > * { vertical-align: middle; }
+.compare tbody tr:last-child th { border: 0; }
 .compare .with-box { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: .75rem; align-items: center; }
-.scroll-x + .button { margin-top: .75rem; }
 .flagged td { background: rgb(255 155 149 / .12); }
 .flagged td:first-child { box-shadow: inset 3px 0 var(--danger); padding-left: .75rem; }
 

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { FILM_TYPE_LABELS, useRefItems } from "../../api/reference";
 import type { BoxedFilm } from "../../filmboxes/FilmBox";
 
@@ -38,6 +39,17 @@ export function Failed({ what, onRetry }: { what: string; onRetry: () => void })
       </button>
     </p>
   );
+}
+
+/** Names with their counts on one line, the counts standing out: "120" is a name here too. */
+export function Counts({ rows }: { rows: [name: string, count: number][] }) {
+  if (rows.length === 0) return "No rolls.";
+  return rows.map(([name, count], i) => (
+    <Fragment key={name}>
+      {i > 0 && " · "}
+      <span className="muted">{name}</span> <strong>{count}</strong>
+    </Fragment>
+  ));
 }
 
 /** Two or more views of the same figures, one of them pressed. */
