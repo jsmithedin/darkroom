@@ -14,10 +14,11 @@ from app.schemas import reference as ref_schemas
 from app.schemas.bulk import BulkRollOut
 from app.schemas.devtimes import DevTimeGroup
 from app.schemas.rolls import RollOut, RollPage
-from app.schemas.stats import CameraIdle, LowStock, SpendYear, Stats
+from app.schemas.stats import CameraIdle, LowStock, Period, PeriodStats, SpendYear, Stats
 from app.schemas.stock import FilmRef, FormatRef, MovementOut, MovementPage, StockRowOut
 from app.services import bulk as bulk_svc
 from app.services import devtimes as devtimes_svc
+from app.services import period_stats as period_svc
 from app.services import reference as ref_svc
 from app.services import rolls as rolls_svc
 from app.services import stats as stats_svc
@@ -150,6 +151,22 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
             settings = await get_settings(db)
             today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
             return await stats_svc.get_stats(db, today.year if year is None else year, today)
+
+    @mcp.tool()
+    async def get_period_stats(
+        period: Annotated[
+            Period, Field(description="'year' for this year so far, 'last12' for 12 months.")
+        ] = "year",
+    ) -> PeriodStats:
+        """Rolls developed this year or in the last 12 months, by month, with breakdowns.
+
+        `previous_total` is the period before: the same dates last year, or the 12 months before.
+        """
+        caller(READ)
+        async with tool_session(engine) as db:
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await period_svc.get_period(db, period, today)
 
     @mcp.tool()
     async def get_dev_times(

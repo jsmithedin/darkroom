@@ -8,20 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState
 
 from app.services.stats import camera_idle, get_stats, london_today, low_stock
-from tests.support import roll_body
+from tests.support import add_roll, roll_body
 
 
 def test_london_today_between_midnight_and_1am_bst() -> None:
     now = datetime(2026, 7, 1, 23, 30, tzinfo=UTC)
     assert london_today(now, "Europe/London") == date(2026, 7, 2)
     assert london_today(now, "UTC") == date(2026, 7, 1)
-
-
-async def add_roll(client: AsyncClient, gear: dict[str, str], day: str, **fields: str) -> None:
-    result = await client.post(
-        "/api/rolls", json=roll_body(gear, dev_date=day, counts_against_stock=False, **fields)
-    )
-    assert result.status_code == 201, result.text
 
 
 async def test_cumulative_stops_at_current_month(

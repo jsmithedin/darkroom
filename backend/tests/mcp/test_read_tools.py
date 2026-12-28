@@ -13,6 +13,7 @@ READ_TOOLS = {
     "get_stock",
     "get_bulk_rolls",
     "get_stats",
+    "get_period_stats",
     "get_dev_times",
     "list_reference_data",
     "get_low_stock",
@@ -94,6 +95,14 @@ async def test_list_reference_data_matches_rest(reader: Any) -> None:
     for kind in ("films", "cameras", "lenses", "formats"):
         result = await call_tool(session, "list_reference_data", {"kind": kind})
         assert result["structuredContent"]["result"] == (await rest.get(f"/api/{kind}")).json()
+
+
+async def test_get_period_stats_matches_rest(reader: Any) -> None:
+    session, rest, _ = reader
+    result = await call_tool(session, "get_period_stats", {"period": "last12"})
+    expected = (await rest.get("/api/stats/period?period=last12")).json()
+    assert result["structuredContent"] == expected
+    assert expected["period"] == "last12"
 
 
 async def test_get_low_stock_matches_rest(reader: Any) -> None:

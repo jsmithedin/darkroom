@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.principal import READ, Principal, require_scope
 from app.db import get_session
-from app.schemas.stats import CameraIdle, LowStock, SpendYear, Stats
+from app.schemas.stats import CameraIdle, LowStock, Period, PeriodStats, SpendYear, Stats
+from app.services import period_stats as period_svc
 from app.services import stats as svc
 from app.services.settings import get_settings
 
@@ -23,6 +24,13 @@ async def read_stats(
     settings = await get_settings(db)
     today = svc.london_today(datetime.now(UTC), settings.timezone)
     return await svc.get_stats(db, today.year if year is None else year, today)
+
+
+@router.get("/period")
+async def read_period(_: Reader, db: Db, period: Period = "year") -> PeriodStats:
+    settings = await get_settings(db)
+    today = svc.london_today(datetime.now(UTC), settings.timezone)
+    return await period_svc.get_period(db, period, today)
 
 
 @router.get("/camera-idle")
