@@ -80,11 +80,13 @@ async def test_low_stock_catches_film_used_slowly_but_steadily(
 ```python
 Period = Literal["year", "last12"]
 
+
 class PeriodPoint(BaseModel):
     year: int
     month: int
     count: int
     cumulative: int | None  # null for months still to come
+
 
 class PeriodStats(BaseModel):
     period: Period
@@ -101,10 +103,12 @@ class PeriodStats(BaseModel):
 ```python
 KINDS = ("camera", "film", "developer", "format", "type", "source")
 
+
 @dataclass(frozen=True)
 class RollFact:
     day: date
     items: dict[str, tuple[UUID | None, str]]  # kind -> (id, name); type and source have no id
+
 
 async def roll_facts(db: AsyncSession, start: date, end: date) -> list[RollFact]: ...
 async def get_period(db: AsyncSession, period: Period, today: date) -> PeriodStats: ...
@@ -160,7 +164,10 @@ async def test_period_breakdowns_ranked_with_archived_items(authed, gear, db_ses
     await authed.post(f"/api/cameras/{gear['camera2']}/archive")
     stats = await get_period(db_session, "year", date(2026, 3, 1))
     assert set(stats.breakdowns) == set(KINDS)
-    assert [(r.name, r.count) for r in stats.breakdowns["camera"]] == [("Nikon FM2", 2), ("Olympus XA", 1)]
+    assert [(r.name, r.count) for r in stats.breakdowns["camera"]] == [
+        ("Nikon FM2", 2),
+        ("Olympus XA", 1),
+    ]
     assert all(sum(r.count for r in rows) == 3 for rows in stats.breakdowns.values())
     assert stats.breakdowns["source"][0].id is None
 ```
@@ -195,11 +202,13 @@ class YearSummary(BaseModel):
     cameras: int
     monthly: list[MonthPoint]  # twelve; cumulative is null after the month of `end`
 
+
 class CompareRow(BaseModel):
     id: UUID | None = None
     name: str
     counts: list[int]  # one per year, in the order of `years`
     change: int | None  # this year less last year; null with one year
+
 
 class YearComparison(BaseModel):
     whole_years: bool
@@ -207,7 +216,10 @@ class YearComparison(BaseModel):
     years: list[YearSummary]  # newest first
     breakdowns: dict[str, list[CompareRow]]
 
-async def compare_years(db: AsyncSession, today: date, whole_years: bool = False) -> YearComparison: ...
+
+async def compare_years(
+    db: AsyncSession, today: date, whole_years: bool = False
+) -> YearComparison: ...
 ```
 
 - `GET /api/stats/compare?whole_years=true|false` (default false, `films:read`) and MCP tool `compare_years(whole_years=False)`.
@@ -220,10 +232,15 @@ async def test_compares_to_the_same_date_or_whole_years(authed, gear, db_session
         await add_roll(authed, gear, day)
     to_date = await compare_years(db_session, date(2026, 6, 30))
     assert [(y.year, y.end, y.rolls) for y in to_date.years] == [
-        (2026, date(2026, 6, 30), 2), (2025, date(2025, 6, 30), 1)]
+        (2026, date(2026, 6, 30), 2),
+        (2025, date(2025, 6, 30), 1),
+    ]
     assert to_date.years[1].monthly[6].cumulative is None
     whole = await compare_years(db_session, date(2026, 6, 30), whole_years=True)
-    assert [(y.end, y.rolls) for y in whole.years] == [(date(2026, 6, 30), 2), (date(2025, 12, 31), 2)]
+    assert [(y.end, y.rolls) for y in whole.years] == [
+        (date(2026, 6, 30), 2),
+        (date(2025, 12, 31), 2),
+    ]
     assert whole.years[1].monthly[11].cumulative == 2
 
 
@@ -233,7 +250,9 @@ async def test_rows_keep_items_no_longer_used(authed, gear, db_session) -> None:
     await add_roll(authed, gear, "2026-02-01")
     result = await compare_years(db_session, date(2026, 6, 30))
     assert [(r.name, r.counts, r.change) for r in result.breakdowns["camera"]] == [
-        ("Nikon FM2", [1, 0], 1), ("Olympus XA", [0, 2], -2)]
+        ("Nikon FM2", [1, 0], 1),
+        ("Olympus XA", [0, 2], -2),
+    ]
     assert [(y.films, y.cameras) for y in result.years] == [(1, 1), (1, 1)]
 
 
@@ -242,7 +261,12 @@ async def test_five_years_at_most_and_empty_years_are_zero(authed, gear, db_sess
         await add_roll(authed, gear, day)
     result = await compare_years(db_session, date(2026, 6, 30))
     assert [(y.year, y.rolls) for y in result.years] == [
-        (2026, 1), (2025, 0), (2024, 0), (2023, 0), (2022, 1)]
+        (2026, 1),
+        (2025, 0),
+        (2024, 0),
+        (2023, 0),
+        (2022, 1),
+    ]
 
 
 async def test_starts_at_the_first_logged_year(authed, gear, db_session) -> None:
@@ -266,7 +290,10 @@ async def test_29_february_counts_earlier_years_to_the_28th(authed, gear, db_ses
     for day in ("2023-02-28", "2023-03-01", "2024-02-29"):
         await add_roll(authed, gear, day)
     result = await compare_years(db_session, date(2024, 2, 29))
-    assert [(y.end, y.rolls) for y in result.years] == [(date(2024, 2, 29), 1), (date(2023, 2, 28), 1)]
+    assert [(y.end, y.rolls) for y in result.years] == [
+        (date(2024, 2, 29), 1),
+        (date(2023, 2, 28), 1),
+    ]
 ```
 
   Also: signed out gives 401; add `"compare_years"` to `READ_TOOLS` with a `matches_rest` test for `{"whole_years": True}`.
