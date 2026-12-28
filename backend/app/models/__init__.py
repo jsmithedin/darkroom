@@ -12,6 +12,7 @@ from app.models.auth import (
 from app.models.base import AuditMixin, Base
 from app.models.devtimes import DevTimeRef
 from app.models.imports import ImportLedger
+from app.models.loaded import LoadedRoll
 from app.models.reference import (
     AppSettings,
     Camera,
@@ -39,6 +40,7 @@ __all__ = [
     "Format",
     "ImportLedger",
     "Lens",
+    "LoadedRoll",
     "OAuthClient",
     "OAuthCode",
     "OAuthToken",

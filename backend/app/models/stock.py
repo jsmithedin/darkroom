@@ -127,7 +127,8 @@ class StockMovement(AuditMixin, Base):
     format: Mapped[Format] = relationship(lazy="joined")
 
 
-# Read-only view: movements minus rolls that count against stock (created in migration 0006).
+# Read-only view: movements minus developed and loaded rolls that count against stock
+# (created in migration 0006, loaded rolls added in 0014).
 stock_levels = table(
     "stock_levels",
     column("film_id", Uuid),
@@ -142,6 +143,8 @@ FROM (
     SELECT film_id, format_id, rolls FROM stock_movements
     UNION ALL
     SELECT film_id, format_id, -1 FROM rolls WHERE counts_against_stock
+    UNION ALL
+    SELECT film_id, format_id, -1 FROM loaded_rolls WHERE counts_against_stock
 ) AS movements
 GROUP BY film_id, format_id
 """

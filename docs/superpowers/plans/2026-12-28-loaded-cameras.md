@@ -72,8 +72,11 @@
 ```python
 def load_body(g: dict[str, str], **over: Any) -> dict[str, Any]:
     return {
-        "camera_id": g["camera"], "film_id": g["film"], "format_id": g["format35"],
-        "ei": 1600, "loaded_on": "2026-12-12",
+        "camera_id": g["camera"],
+        "film_id": g["film"],
+        "format_id": g["format35"],
+        "ei": 1600,
+        "loaded_on": "2026-12-12",
     } | over
 ```
 

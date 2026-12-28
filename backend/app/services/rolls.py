@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.identity import Principal
-from app.models import Roll, RollLens
+from app.models import LoadedRoll, Roll, RollLens
 from app.models.reference import MODELS, Lens, RefKind
 from app.schemas.rolls import RollIn, RollUpdate
 from app.services.stock import Pair, assert_non_negative, lock_pairs
@@ -48,11 +48,13 @@ REFS: dict[str, tuple[RefKind, str]] = {
 }
 
 
-async def _check_refs(db: AsyncSession, data: dict[str, Any], current: Roll | None) -> None:
+async def check_refs(
+    db: AsyncSession, data: dict[str, Any], current: Roll | LoadedRoll | None
+) -> None:
     """Every referenced item must exist, and archived ones may only be kept, not newly chosen."""
     for column, (kind, label) in REFS.items():
         item_id = data.get(column)
-        if item_id is None or (current is not None and getattr(current, column) == item_id):
+        if item_id is None or (current is not None and getattr(current, column, None) == item_id):
             continue
         item = await db.get(MODELS[kind], item_id)
         if item is None:
@@ -86,10 +88,18 @@ async def get_roll(db: AsyncSession, roll_id: uuid.UUID) -> Roll:
     return roll
 
 
+async def locked_loaded_roll(db: AsyncSession, loaded_id: uuid.UUID) -> LoadedRoll | None:
+    """The loaded roll, held until this transaction ends. Take it before any stock lock."""
+    row = await db.execute(
+        select(LoadedRoll).where(LoadedRoll.id == loaded_id).with_for_update(of=LoadedRoll)
+    )
+    return row.scalar_one_or_none()
+
+
 async def create_roll(db: AsyncSession, actor: Principal, data: RollIn) -> Roll:
     values = data.model_dump()
     lens_ids: list[uuid.UUID] = values.pop("lens_ids")
-    await _check_refs(db, values, None)
+    await check_refs(db, values, None)
     await _check_lenses(db, lens_ids, [])
     roll = Roll(**values, created_by=actor.user_id, updated_by=actor.user_id)
     roll.lens_links = _links(lens_ids)
@@ -111,7 +121,7 @@ async def update_roll(
     roll = await get_roll(db, roll_id)
     values = data.model_dump(exclude_unset=True)
     lens_ids: list[uuid.UUID] | None = values.pop("lens_ids", None)
-    await _check_refs(db, values, roll)
+    await check_refs(db, values, roll)
     if lens_ids is not None:
         await _check_lenses(db, lens_ids, roll.lens_ids)
 
