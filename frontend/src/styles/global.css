@@ -208,7 +208,8 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .chart-modes, .switch { display: flex; flex-wrap: wrap; gap: .4rem; }
 .chart-modes { margin-bottom: 1rem; }
 .dashboard { display: grid; gap: 2.25rem; }
-.dashboard > *, .activity > * { min-width: 0; }
+/* Wide tables scroll inside their own column instead of widening the page */
+.dashboard > *, .activity > *, .dashboard-ledger > * { min-width: 0; }
 .activity { display: grid; gap: 1.25rem; }
 .dashboard .page-head { margin-bottom: -1rem; }
 .dashboard .page-head .tabs { margin: 0; }

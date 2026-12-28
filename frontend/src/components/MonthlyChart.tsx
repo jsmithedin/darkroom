@@ -110,6 +110,11 @@ export function MonthlyChart({
               color: fg, boxWidth: 12, boxHeight: 12, padding: 16,
               // Lines are drawn as lines in the key too, so a dashed year can be found.
               usePointStyle: cumulative, pointStyle: "line", pointStyleWidth: 28,
+              generateLabels: (c) =>
+                Chart.defaults.plugins.legend.labels.generateLabels(c).map((item, i) => ({
+                  ...item,
+                  lineDash: STYLES[i % STYLES.length].dash,
+                })),
             } },
           tooltip: { backgroundColor: "#111", padding: 10, cornerRadius: 8 },
         },
