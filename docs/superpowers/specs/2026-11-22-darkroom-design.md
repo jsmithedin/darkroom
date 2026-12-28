@@ -53,6 +53,9 @@ Indexes: `dev_date`, `(film_id, ei, developer_id)`, `(camera_id, dev_date)`.
 
 Derived, never stored: year, month, film type, box ISO, stops vs box = log2(EI / box ISO), shown as +2, -1.
 
+### loaded_rolls (#150, 2026-12-28)
+A roll in a camera, or shot and waiting to be developed: `camera_id`, `film_id`, `format_id`, `ei`, `loaded_on`, `finished_on` (null while in the camera, never before `loaded_on`), `source`, `counts_against_stock`, `notes`. Development replaces the row with a `rolls` row in one transaction, copying `loaded_on` (null for a roll that was never loaded). Design: `2026-12-28-loaded-cameras-design.md`.
+
 ### stock_movements
 Common: `film_id`, `format_id`, `kind` (`purchase|bulk_load|given_away|adjustment|opening`), `occurred_on`, `rolls int <> 0` (signed), `notes`.
 - purchase: `rolls > 0`, `cost_pence` (receipt total), `supplier`.
@@ -84,13 +87,14 @@ Check against the sheet: Bulk 1, 17 000 mm, 9 700 used before tracking, 7 300 le
 - Auth tables: see section 6.
 
 ### Stock rule
-`in_stock(film, format) = sum(movements.rolls) - count(rolls where counts_against_stock and same film/format)`, exposed as a SQL view.
+`in_stock(film, format) = sum(movements.rolls) - count(rolls and loaded_rolls where counts_against_stock and same film/format)`, exposed as a SQL view.
 
 **Why a per-row flag for imported history:** the sheet used a cutoff date, which breaks when you backfill or edit old rolls. A per-row flag is explicit, visible and editable. The import sets it false for every roll dated on or before 2026-11-22; new rolls default true.
 
 ### Non-negative stock (decision 7)
 The service layer takes `pg_advisory_xact_lock` on each affected `(film, format)` pair (in sorted order when two are touched), recomputes stock inside the transaction and rejects the write if any pair would be below zero. Covered writes:
 - Create or edit a roll (film, format or flag changes).
+- Load a camera, or change the film, format or flag of a loaded roll.
 - Create `given_away`.
 - Edit or delete any movement a roll depends on.
 - Flipping `counts_against_stock` on.
@@ -108,6 +112,7 @@ REST under `/api`, Pydantic v2 schemas. Cookie auth requires CSRF; Bearer auth d
 - Session: `GET /me`, `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout`.
 - Reference data (`cameras|lenses|developers|filters|films|formats`): `GET` (`include_archived`), `POST`, `PATCH /{id}`, `POST /{id}/archive|unarchive`.
 - Rolls: `GET /rolls` (filters: `from`, `to`, `film`, `camera`, `developer`, `source`, `q`, pagination), `POST`, `GET|PATCH|DELETE /rolls/{id}`, `GET /cameras/{id}/last-roll` (lens and format prefill).
+- Loaded rolls: `GET|POST /loaded-rolls`, `PATCH /loaded-rolls/{id}`, `DELETE /loaded-rolls/{id}?outcome=restock|wasted`. `POST /rolls` takes `loaded_roll_id` to develop one.
 - Stock: `GET /stock`, `GET|POST /stock-movements` (one body shape per kind), `PATCH|DELETE /stock-movements/{id}`, `POST /stock-adjustments` (counted figure in, delta computed server-side).
 - Bulk: `GET|POST /bulk-rolls`, `GET|PATCH|DELETE /bulk-rolls/{id}` (with derived fields).
 - Dev times: `GET /dev-times` (grouped by film + EI + developer, newest first), CRUD `/dev-time-refs`.
@@ -124,8 +129,8 @@ For a selected year (default current) against the previous year: rolls per month
 
 Typed with Pydantic models; descriptions written for an LLM. Every write runs through the same service layer and is recorded in `audit_events`.
 
-- Read (`films:read`): `list_rolls` (date range, film, camera, developer, source, text search), `get_stock`, `get_bulk_rolls`, `get_stats` (year), `get_dev_times` (film, EI, developer), `list_reference_data`, `get_inventory` (status).
-- Write (`films:write`): `log_roll`, `update_roll`, `record_purchase`, `record_bulk_load`, `record_given_away`, `record_stock_adjustment`, `create_bulk_roll`, `update_bulk_roll`, `add_reference_item`, `update_gear` (camera or lens status and details).
+- Read (`films:read`): `list_rolls` (date range, film, camera, developer, source, text search), `get_stock`, `get_bulk_rolls`, `get_stats` (year), `get_dev_times` (film, EI, developer), `list_reference_data`, `get_inventory` (status), `list_loaded_rolls`.
+- Write (`films:write`): `load_camera`, `update_loaded_roll`, `log_roll` (must say which loaded roll it is when one matches), `update_roll`, `record_purchase`, `record_bulk_load`, `record_given_away`, `record_stock_adjustment`, `create_bulk_roll`, `update_bulk_roll`, `add_reference_item`, `update_gear` (camera or lens status and details).
 - No delete tools.
 - `films:write` implies `films:read` (the spec requires scope hierarchies to be accounted for).
 - A blocked stock write returns a clear tool error naming the missing purchase or recount.
@@ -174,6 +179,7 @@ Created in the UI with a name, scopes and an expiry. Format `drk_<random>`, show
 ## 9. Frontend (mobile first)
 
 - Log screen: remembers last camera, lens, format and developer. Picking a camera fills lens and format from its most recent roll. Picking a film sets EI to its box ISO; stops vs box updates live. After saving, setup fields are kept and subject, notes and dev time cleared. Recent rolls list below. The "Counts against stock" toggle sits below the fold on the roll form.
+- Loaded rolls, at the top of the Log screen: "In cameras" and "Waiting to be developed", with Load a camera, Finished, Develop (fills the log form) and Edit. A roll logged by hand that matches a loaded one is offered it, so stock is not taken twice.
 - Purchases screen with three modes: Bought, Loaded from bulk (shows metres and exposures left on the chosen spool) and Given away.
 - Stock view grouped by type, zero rows hidden by default, with a meter per bulk spool. Negative cannot occur, so no red state.
 - Edit and delete for rolls and movements, with a confirm dialog on delete.

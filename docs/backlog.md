@@ -111,7 +111,7 @@ In rough order of value for effort.
 | F7 | #147 | Lens picker ordered by the camera's mount | S | Mounts are already recorded. Keep other lenses available for adapters. |
 | F8 | #148 | Lens statistics | S | A lens breakdown on the dashboard and "lenses not used lately", as for cameras. |
 | F9 | #149 | MCP gaps | S–M | List stock movements ("when did I last buy this?"), page `list_rolls` past 200, add dev-time references. |
-| F10 | #150 | "Loaded in camera" | M–L | Record film and EI at loading time, then finish the entry at development. Needs a decision on how it affects stock. |
+| F10 | #150 | "Loaded in camera" (done 2026-12-28) | M–L | Film leaves stock when it is loaded; the entry is finished at development. See `docs/superpowers/specs/2026-12-28-loaded-cameras-design.md`. |
 | F11 | #151 | Development timer | M | Starts from the suggested time, with agitation prompts, and logs the roll when done. |
 | F12 | #152 | Negative and scan references | S–M | Sleeve or binder number and a scan link per roll, so negatives can be found again. |
 | F13 | #153 | Chemistry tracking | L | Bottles and kits: opened date, rolls processed, remaining capacity, processing cost in cost per roll. |

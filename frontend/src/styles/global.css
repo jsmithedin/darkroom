@@ -145,6 +145,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .cards > li.boxed { grid-template-columns: 78px minmax(0, 1fr); gap: .9rem; }
 .cards > li.boxed > .film-box { margin-top: .15rem; }
 .cards > li.boxed > .film-box:not(.long) { width: 60px; justify-self: center; }
+.loaded { margin-bottom: 2.75rem; }
 /* Two or more columns of records where the page is wide enough */
 .wide .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); column-gap: 3rem; display: grid; }
 .panel .cards > li:last-child { padding-bottom: 0; }
@@ -300,6 +301,7 @@ th { color: var(--mute); font-size: .85rem; font-weight: 550; }
 
 /* The rail and a form leave no room for a second column until here */
 @media (min-width: 72rem) {
+  .notebook > section > h2 { display: flex; align-items: center; min-height: 44px; } /* level with Recent rolls */
   .notebook { grid-template-columns: minmax(0, 32rem) minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 5rem); align-items: start; }
 }
 

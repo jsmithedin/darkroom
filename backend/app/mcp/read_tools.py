@@ -13,6 +13,7 @@ from app.models.reference import RefKind
 from app.schemas import reference as ref_schemas
 from app.schemas.bulk import BulkRollOut
 from app.schemas.devtimes import DevTimeGroup
+from app.schemas.loaded import LoadedRollOut
 from app.schemas.rolls import RollOut, RollPage
 from app.schemas.stats import (
     CameraIdle,
@@ -26,6 +27,7 @@ from app.schemas.stats import (
 from app.schemas.stock import FilmRef, FormatRef, MovementOut, MovementPage, StockRowOut
 from app.services import bulk as bulk_svc
 from app.services import devtimes as devtimes_svc
+from app.services import loaded as loaded_svc
 from app.services import period_stats as period_svc
 from app.services import reference as ref_svc
 from app.services import rolls as rolls_svc
@@ -83,6 +85,17 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
             )
 
     @mcp.tool()
+    async def list_loaded_rolls() -> list[LoadedRollOut]:
+        """Film in the cameras now, and rolls shot and waiting to be developed.
+
+        `finished_on` is null while the roll is still in the camera. These rolls have already
+        left stock and are not in list_rolls until they are developed.
+        """
+        caller(READ)
+        async with tool_session(engine) as db:
+            return [LoadedRollOut.model_validate(r) for r in await loaded_svc.list_loaded(db)]
+
+    @mcp.tool()
     async def list_stock_movements(
         film: Annotated[str | None, Field(description="Film name or id.")] = None,
         format: Annotated[str | None, Field(description="Format name or id.")] = None,
@@ -122,7 +135,8 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
     async def get_stock() -> list[StockRowOut]:
         """Unexposed film in the freezer: rolls on hand per film and format.
 
-        Only counts cassettes and boxes, not bulk film still on a spool (see get_bulk_rolls).
+        Only counts cassettes and boxes, not bulk film still on a spool (see get_bulk_rolls)
+        or rolls already in a camera (see list_loaded_rolls).
         Rows with zero rolls are left out.
         """
         caller(READ)

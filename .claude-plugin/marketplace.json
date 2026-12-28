@@ -5,7 +5,7 @@
     {
       "name": "darkroom-skills",
       "source": "./plugins/darkroom-skills",
-      "description": "Skills for the Darkroom film tracker: stock, purchases, logging developed rolls, and logs and statistics. Needs the Darkroom MCP connector."
+      "description": "Skills for the Darkroom film tracker: stock, purchases, loading cameras, logging developed rolls, and logs and statistics. Needs the Darkroom MCP connector."
     }
   ]
 }
