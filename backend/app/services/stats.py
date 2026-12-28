@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import ColumnElement, ScalarSelect, extract, func, literal, select, union_all
+from sqlalchemy import ColumnElement, ScalarSelect, and_, extract, func, literal, select, union_all
 from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -124,11 +124,11 @@ async def get_stats(db: AsyncSession, year: int, today: date) -> Stats:
     )
 
 
-async def camera_idle(db: AsyncSession) -> list[CameraIdle]:
+async def camera_idle(db: AsyncSession, today: date) -> list[CameraIdle]:
     last_used = func.max(Roll.dev_date)
     rows = await db.execute(
         select(Camera.id, Camera.name, last_used)
-        .outerjoin(Roll, Roll.camera_id == Camera.id)
+        .outerjoin(Roll, and_(Roll.camera_id == Camera.id, Roll.dev_date <= today))
         .where(Camera.archived_at.is_(None))
         .group_by(Camera.id)
         .order_by(last_used.asc().nulls_first(), Camera.name, Camera.id)
@@ -138,7 +138,7 @@ async def camera_idle(db: AsyncSession) -> list[CameraIdle]:
     ]
 
 
-async def spend(db: AsyncSession) -> list[SpendYear]:
+async def spend(db: AsyncSession, today: date) -> list[SpendYear]:
     purchase_year = extract("year", StockMovement.occurred_on)
     bulk_year = extract("year", BulkRoll.bought_on)
     roll_year = extract("year", Roll.dev_date)
@@ -154,7 +154,9 @@ async def spend(db: AsyncSession) -> list[SpendYear]:
         select(bulk_year, literal(0), func.sum(BulkRoll.cost_pence), literal(0))
         .where(BulkRoll.bought_on.is_not(None), BulkRoll.cost_pence.is_not(None))
         .group_by(bulk_year),
-        select(roll_year, literal(0), literal(0), func.count()).group_by(roll_year),
+        select(roll_year, literal(0), literal(0), func.count())
+        .where(Roll.dev_date <= today)
+        .group_by(roll_year),
     ).subquery()
     rows = await db.execute(
         select(

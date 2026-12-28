@@ -7,7 +7,7 @@ from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState
 
-from app.services.stats import camera_idle, get_stats, london_today, low_stock
+from app.services.stats import camera_idle, get_stats, london_today, low_stock, spend
 from tests.support import add_roll, roll_body
 
 
@@ -91,7 +91,7 @@ async def test_camera_idle_oldest_first(
     await add_roll(authed, gear, "2023-01-01", camera_id=archived_id)
     response = await authed.post(f"/api/cameras/{archived_id}/archive")
     assert response.status_code == 200, response.text
-    result = await camera_idle(db_session)
+    result = await camera_idle(db_session, date(2026, 7, 2))
     assert [(row.camera_id, row.name, row.last_used) for row in result] == [
         (UUID(unused.json()["id"]), "Unused", None),
         (UUID(gear["camera2"]), "Olympus XA", date(2024, 9, 1)),
@@ -152,6 +152,22 @@ async def test_spend_excludes_unpriced_and_undated_bulk(
             "cost_per_roll_pence": None,
         },
     ]
+
+
+async def test_rolls_dated_after_today_do_not_count_as_use_or_in_spend(
+    authed: AsyncClient, gear: dict[str, str], db_session: AsyncSession
+) -> None:
+    today = date(2026, 7, 2)
+    await add_roll(authed, gear, "2026-01-01")
+    await add_roll(authed, gear, "2026-07-02")
+    for day in ("2026-07-03", "2027-01-01"):  # typed wrong
+        await add_roll(authed, gear, day)
+        await add_roll(authed, gear, day, camera_id=gear["camera2"])
+    assert [(row.name, row.last_used) for row in await camera_idle(db_session, today)] == [
+        ("Olympus XA", None),
+        ("Nikon FM2", today),
+    ]
+    assert [(row.year, row.rolls) for row in await spend(db_session, today)] == [(2026, 2)]
 
 
 async def test_stats_require_sign_in(client: AsyncClient) -> None:

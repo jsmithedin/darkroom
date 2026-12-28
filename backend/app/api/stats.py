@@ -50,12 +50,16 @@ async def read_comparison(_: Reader, db: Db, whole_years: bool = False) -> YearC
 
 @router.get("/camera-idle")
 async def read_camera_idle(_: Reader, db: Db) -> list[CameraIdle]:
-    return await svc.camera_idle(db)
+    settings = await get_settings(db)
+    today = svc.london_today(datetime.now(UTC), settings.timezone)
+    return await svc.camera_idle(db, today)
 
 
 @router.get("/spend")
 async def read_spend(_: Reader, db: Db) -> list[SpendYear]:
-    return await svc.spend(db)
+    settings = await get_settings(db)
+    today = svc.london_today(datetime.now(UTC), settings.timezone)
+    return await svc.spend(db, today)
 
 
 @router.get("/low-stock")

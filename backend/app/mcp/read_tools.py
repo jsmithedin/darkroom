@@ -267,7 +267,9 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         """Each camera with the date it was last used (null if never), to spot idle cameras."""
         caller(READ)
         async with tool_session(engine) as db:
-            return await stats_svc.camera_idle(db)
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await stats_svc.camera_idle(db, today)
 
     @mcp.tool()
     async def get_spend() -> list[SpendYear]:
@@ -277,4 +279,6 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         """
         caller(READ)
         async with tool_session(engine) as db:
-            return await stats_svc.spend(db)
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await stats_svc.spend(db, today)
