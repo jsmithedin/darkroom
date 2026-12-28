@@ -208,8 +208,8 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
     async def get_low_stock() -> list[LowStock]:
         """Film that is developed regularly and close to running out, with the figures behind it.
 
-        A film appears when at least 3 rolls were developed in the last 90 days and the rolls
-        left would last 30 days or less at that pace. Shows rolls left, rolls developed and
+        A film appears when at least 3 rolls were developed in the last 365 days and the rolls
+        left would last 90 days or less at that pace. Shows rolls left, rolls developed and
         days of stock. `on_bulk_spool` means a 35mm bulk spool of that film exists, so loading
         cassettes (record_bulk_load) may be the fix rather than buying more.
         """

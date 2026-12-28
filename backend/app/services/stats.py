@@ -184,10 +184,11 @@ async def spend(db: AsyncSession) -> list[SpendYear]:
 
 # Rule for "regularly used and running low": at least MIN_ROLLS developed in the last
 # WINDOW_DAYS, and no more than COVER_DAYS of stock left at that pace. Only developed rolls
-# count as usage; purchases and recounts do not.
-WINDOW_DAYS = 90
+# count as usage; purchases and recounts do not. A year of use catches film
+# shot slowly but steadily.
+WINDOW_DAYS = 365
 MIN_ROLLS = 3
-COVER_DAYS = 30
+COVER_DAYS = 90
 
 
 async def low_stock(db: AsyncSession, today: date) -> list[LowStock]:
