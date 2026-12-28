@@ -13,11 +13,16 @@ export interface BreakdownRow {
   count: number;
 }
 
-export interface Stats {
-  year: number;
-  monthly: MonthPoint[];
-  previous_monthly: MonthPoint[];
-  ytd: { this_year: number; last_year_to_date: number };
+export type Period = "year" | "last12";
+
+export interface PeriodStats {
+  period: Period;
+  /** The days counted; `end` is today as the server sees it. */
+  start: string;
+  end: string;
+  total: number;
+  previous_total: number;
+  points: (MonthPoint & { year: number })[];
   breakdowns: Record<string, BreakdownRow[]>;
 }
 
@@ -35,11 +40,10 @@ export interface SpendYear {
   cost_per_roll_pence: number | null;
 }
 
-/** `year` undefined asks the server for the current year in the configured timezone. */
-export function useStats(year: number | undefined) {
+export function usePeriodStats(period: Period) {
   return useQuery({
-    queryKey: ["stats", year ?? "current"],
-    queryFn: () => apiFetch<Stats>(`/api/stats${year ? `?year=${year}` : ""}`),
+    queryKey: ["stats", "period", period],
+    queryFn: () => apiFetch<PeriodStats>(`/api/stats/period?period=${period}`),
   });
 }
 
