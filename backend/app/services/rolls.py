@@ -97,18 +97,33 @@ async def locked_loaded_roll(db: AsyncSession, loaded_id: uuid.UUID) -> LoadedRo
 
 
 async def create_roll(db: AsyncSession, actor: Principal, data: RollIn) -> Roll:
+    """Log a developed roll. One that was loaded has already left stock, so its loaded record is
+    replaced in the same transaction and stock stays as it was."""
     values = data.model_dump()
     lens_ids: list[uuid.UUID] = values.pop("lens_ids")
-    await check_refs(db, values, None)
+    loaded_id: uuid.UUID | None = values.pop("loaded_roll_id")
+    loaded = await locked_loaded_roll(db, loaded_id) if loaded_id else None
+    if loaded_id and loaded is None:
+        raise NotFoundError(
+            "That roll is no longer loaded or waiting. It may already have been logged."
+        )
+    if loaded:
+        values["loaded_on"] = loaded.loaded_on
+        values["counts_against_stock"] = loaded.counts_against_stock
+    # Gear archived while the roll was in the camera is still what it was shot with.
+    await check_refs(db, values, loaded)
     await _check_lenses(db, lens_ids, [])
     roll = Roll(**values, created_by=actor.user_id, updated_by=actor.user_id)
     roll.lens_links = _links(lens_ids)
     pair: Pair = (roll.film_id, roll.format_id)
+    held: Pair | None = (loaded.film_id, loaded.format_id) if loaded else None
     # A roll that counts against stock must have a roll to use; lock, write, then verify.
-    before = await lock_pairs(db, [pair]) if roll.counts_against_stock else {}
+    before = await lock_pairs(db, {pair, held or pair}) if roll.counts_against_stock else {}
+    if loaded:
+        await db.delete(loaded)
     db.add(roll)
     await db.flush()
-    if roll.counts_against_stock:
+    if roll.counts_against_stock and pair != held:
         await assert_non_negative(db, [pair], before)
     await db.commit()
     await db.refresh(roll)
