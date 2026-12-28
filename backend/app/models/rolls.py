@@ -53,6 +53,9 @@ class Roll(AuditMixin, Base):
     source: Mapped[str] = mapped_column(String, default="factory", server_default="factory")
     counts_against_stock: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
+    # When it went into the camera, if it was tracked from loading (#150).
+    loaded_on: Mapped[date | None] = mapped_column(Date, default=None)
+
     camera: Mapped[Camera] = relationship(lazy="joined")
     # In the order given; the first is the main lens. Empty means N/A (fixed-lens camera).
     lens_links: Mapped[list["RollLens"]] = relationship(

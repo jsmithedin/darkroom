@@ -105,3 +105,38 @@ async def test_roll_lens_moves_into_roll_lenses_and_back(
         async with engine.begin() as conn:
             for table in ("rolls", "cameras", "lenses", "films", "developers"):
                 await conn.execute(text(f"delete from {table}"))
+
+
+async def test_0014_downgrade_restores_the_stock_view(migrated: str, engine: AsyncEngine) -> None:
+    """A rolled-back release must leave stock readable, without the loaded rolls."""
+    cfg = alembic_config(migrated)
+    tables = ("loaded_rolls", "cameras", "films")
+    async with engine.begin() as conn:
+        await conn.execute(text("delete from loaded_rolls"))
+        ids = [
+            (await conn.execute(text(f"insert into {sql} returning id"))).scalar_one()
+            for sql in (
+                "cameras (name) values ('m14')",
+                "films (name, type, box_iso) values ('m14', 'bw', 400)",
+            )
+        ]
+        await conn.execute(
+            text(
+                "insert into loaded_rolls (camera_id, film_id, format_id, ei, loaded_on)"
+                " values (:c, :fi, (select id from formats limit 1), 400, '2026-12-01')"
+            ),
+            {"c": ids[0], "fi": ids[1]},
+        )
+    stock = text("select rolls from stock_levels where film_id = :f")
+    try:
+        async with engine.connect() as conn:
+            assert (await conn.execute(stock, {"f": ids[1]})).scalar_one() == -1
+        await run_alembic(command.downgrade, cfg, "0013")
+        assert "loaded_rolls" not in await table_names(engine)
+        async with engine.connect() as conn:
+            assert (await conn.execute(stock, {"f": ids[1]})).scalar_one_or_none() is None
+    finally:
+        await run_alembic(command.upgrade, cfg, "head")
+        async with engine.begin() as conn:
+            for table in tables:
+                await conn.execute(text(f"delete from {table}"))

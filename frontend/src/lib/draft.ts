@@ -32,6 +32,15 @@ export function loadDraft(blank: RollDraft): StoredDraft | null {
   }
 }
 
+/** Whether an unsaved new roll is being kept. */
+export function hasDraft(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export function saveDraft(stored: StoredDraft): void {
   if (!hasContent(stored.draft)) return clearDraft();
   try {

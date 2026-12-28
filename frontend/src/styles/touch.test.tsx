@@ -9,6 +9,8 @@ import { LogRoll } from "../pages/LogRoll";
 import { Purchases } from "../pages/Purchases";
 import { Rolls } from "../pages/Rolls";
 import { Stock } from "../pages/Stock";
+import { LoadForm } from "../components/LoadForm";
+import { Sheet } from "../components/Sheet";
 import { installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
 
@@ -43,6 +45,11 @@ const group = {
   entries: [{ roll_id: "r1", dev_date: "2026-01-01", minutes: 6 }],
   reference: { id: "ref1", film, ei: 400, developer: { id: "d1", name: "HC-110" }, minutes: 6, notes: null },
 };
+const loaded = {
+  id: "l1", camera: { id: "c1", name: "FM2" }, film, format: { id: "m35", name: "35mm" }, ei: 400,
+  loaded_on: "2026-01-01", finished_on: null, source: "factory", counts_against_stock: true,
+  notes: null, stops_vs_box: "0",
+};
 const event = {
   id: "e1", occurred_at: "2026-01-01T10:00:00Z", via: "token", client_id: null, actor: "laptop",
   tool: "log_roll", entity_type: "roll", entity_id: "r1", summary: {},
@@ -55,6 +62,7 @@ beforeEach(() => {
   style.textContent = css;
   document.head.append(style);
   installMockApi({
+    loaded: [loaded, { ...loaded, id: "l2", finished_on: "2026-01-02" }],
     refs: {
       films: [{ id: "f1", name: "Tri-X", archived_at: null, type: "bw", box_iso: 400 }],
       formats: [{ id: "m35", name: "35mm", archived_at: null }],
@@ -121,6 +129,7 @@ function target(el: HTMLElement): HTMLElement {
 
 const screens = [
   ["log", <LogRoll key="log" />, "/"],
+  ["loading a camera", <Sheet key="lc" label="Load a camera" onClose={() => {}}><LoadForm onDone={() => {}} /></Sheet>, "/"],
   ["purchases", <Purchases key="p" />, "/purchases"],
   ["stock", <Stock key="s" />, "/stock"],
   ["history", <Rolls key="r" />, "/rolls"],
