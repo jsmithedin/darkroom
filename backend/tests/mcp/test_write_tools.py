@@ -17,6 +17,16 @@ WRITE_TOOLS = {
         "developer": "HC-110",
     },
     "update_roll": {"roll_id": "00000000-0000-0000-0000-000000000000", "notes": "x"},
+    "load_camera": {
+        "camera": "Nikon FM2",
+        "film": "Tri-X",
+        "ei": 1600,
+        "loaded_on": "2026-11-05",
+    },
+    "update_loaded_roll": {
+        "loaded_roll_id": "00000000-0000-0000-0000-000000000000",
+        "notes": "x",
+    },
     "record_purchase": {
         "film": "Tri-X",
         "occurred_on": "2026-11-12",
@@ -358,3 +368,125 @@ async def test_dev_time_reference_tools(env: McpEnv, mcp_session: Session) -> No
         await session.aclose()
     tools = sorted(e["tool"] for e in await audit_events(env))
     assert tools == ["add_dev_time_ref", "update_dev_time_ref"]
+
+
+async def tri_x_left(session: AsyncClient) -> int:
+    rows = (await call_tool(session, "get_stock"))["structuredContent"]["result"]
+    return sum(int(r["rolls"]) for r in rows if r["film"]["name"] == "Tri-X")
+
+
+async def loaded_ids(session: AsyncClient) -> list[str]:
+    rows = (await call_tool(session, "list_loaded_rolls"))["structuredContent"]["result"]
+    return [r["id"] for r in rows]
+
+
+async def test_load_then_log_uses_one_roll(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        before = await tri_x_left(session)
+        loaded = await call_tool(session, "load_camera", WRITE_TOOLS["load_camera"])
+        assert not loaded.get("isError"), loaded
+        assert await tri_x_left(session) == before - 1
+        roll_id = loaded["structuredContent"]["id"]
+        logged = await call_tool(
+            session, "log_roll", WRITE_TOOLS["log_roll"] | {"loaded_roll": roll_id}
+        )
+        assert logged["structuredContent"]["loaded_on"] == "2026-11-05"
+        assert await tri_x_left(session) == before - 1
+        assert await loaded_ids(session) == []
+    finally:
+        await session.aclose()
+    assert sorted(e["tool"] for e in await audit_events(env)) == ["load_camera", "log_roll"]
+
+
+async def test_log_roll_asks_when_a_loaded_roll_matches(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        loaded = await call_tool(session, "load_camera", WRITE_TOOLS["load_camera"])
+        roll_id = loaded["structuredContent"]["id"]
+        before = await tri_x_left(session)
+        refused = await call_tool(session, "log_roll", WRITE_TOOLS["log_roll"])
+        assert refused["isError"] is True
+        assert (
+            f"This looks like the Tri-X loaded in the Nikon FM2 on 2026-11-05 (id {roll_id}). "
+            "Pass loaded_roll with that id, or loaded_roll='none' if it is a different roll."
+        ) in refused["content"][0]["text"]
+        assert await tri_x_left(session) == before
+        assert await loaded_ids(session) == [roll_id]
+    finally:
+        await session.aclose()
+
+
+async def test_log_roll_none_logs_a_different_roll(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        loaded = await call_tool(session, "load_camera", WRITE_TOOLS["load_camera"])
+        before = await tri_x_left(session)
+        logged = await call_tool(
+            session, "log_roll", WRITE_TOOLS["log_roll"] | {"loaded_roll": "none"}
+        )
+        assert not logged.get("isError"), logged
+        assert logged["structuredContent"]["loaded_on"] is None
+        assert logged["structuredContent"]["source"] == "factory"
+        assert await tri_x_left(session) == before - 1
+        assert await loaded_ids(session) == [loaded["structuredContent"]["id"]]
+        wrong = await call_tool(
+            session, "log_roll", WRITE_TOOLS["log_roll"] | {"loaded_roll": "the FM2 one"}
+        )
+        assert wrong["isError"] is True
+        assert "list_loaded_rolls" in wrong["content"][0]["text"]
+    finally:
+        await session.aclose()
+
+
+async def test_logging_keeps_the_loaded_rolls_source_and_notes(
+    env: McpEnv, mcp_session: Session
+) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    extra = {"source": "bulk", "notes": "expired 2019"}
+    try:
+        for given, expected in (({}, "expired 2019"), ({"notes": "fogged"}, "fogged")):
+            loaded = await call_tool(session, "load_camera", WRITE_TOOLS["load_camera"] | extra)
+            body = {"loaded_roll": loaded["structuredContent"]["id"]} | given
+            logged = await call_tool(session, "log_roll", WRITE_TOOLS["log_roll"] | body)
+            roll = logged["structuredContent"]
+            assert (roll["source"], roll["notes"]) == ("bulk", expected)
+    finally:
+        await session.aclose()
+
+
+async def test_finish_and_put_back_with_clear(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        loaded = await call_tool(session, "load_camera", WRITE_TOOLS["load_camera"])
+        target = {"loaded_roll_id": loaded["structuredContent"]["id"]}
+        done = await call_tool(
+            session, "update_loaded_roll", target | {"finished_on": "2026-11-09"}
+        )
+        assert done["structuredContent"]["finished_on"] == "2026-11-09"
+        early = await call_tool(
+            session, "update_loaded_roll", target | {"finished_on": "2026-11-01"}
+        )
+        assert early["isError"] is True
+        assert "before it was loaded" in early["content"][0]["text"]
+        back = await call_tool(session, "update_loaded_roll", target | {"clear": ["finished_on"]})
+        assert back["structuredContent"]["finished_on"] is None
+        both = await call_tool(
+            session, "update_loaded_roll", target | {"notes": "x", "clear": ["notes"]}
+        )
+        assert both["isError"] is True
+        nothing = await call_tool(session, "update_loaded_roll", target)
+        assert nothing["isError"] is True
+    finally:
+        await session.aclose()
+
+
+async def test_keep_current_keeps_the_other_back(env: McpEnv, mcp_session: Session) -> None:
+    session = await mcp_session(await env.pat("films:write"))
+    try:
+        await call_tool(session, "load_camera", WRITE_TOOLS["load_camera"])
+        await call_tool(session, "load_camera", WRITE_TOOLS["load_camera"] | {"keep_current": True})
+        rows = (await call_tool(session, "list_loaded_rolls"))["structuredContent"]["result"]
+        assert [r["finished_on"] for r in rows] == [None, None]
+    finally:
+        await session.aclose()

@@ -16,10 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.identity import WRITE, Principal
 from app.mcp.context import EngineGetter, caller, resolve_ref, tool_session
+from app.models import LoadedRoll
 from app.models.reference import RefKind
 from app.schemas import reference as ref_schemas
 from app.schemas.bulk import BulkRollIn, BulkRollOut, BulkRollUpdate
 from app.schemas.devtimes import DevTimeRefIn, DevTimeRefOut, DevTimeRefUpdate
+from app.schemas.loaded import LoadedRollIn, LoadedRollOut, LoadedRollUpdate
 from app.schemas.rolls import RollIn, RollOut, RollUpdate
 from app.schemas.stock import (
     AdjustmentIn,
@@ -30,6 +32,7 @@ from app.schemas.stock import (
 )
 from app.services import bulk as bulk_svc
 from app.services import devtimes as devtimes_svc
+from app.services import loaded as loaded_svc
 from app.services import reference as ref_svc
 from app.services import rolls as rolls_svc
 from app.services import stock as stock_svc
@@ -42,6 +45,7 @@ REFUSALS = (
     stock_svc.InvalidMovementError,
     rolls_svc.NotFoundError,
     rolls_svc.InvalidReferenceError,
+    loaded_svc.InvalidLoadedRollError,
     bulk_svc.NotFoundError,
     bulk_svc.InvalidBulkRollError,
     bulk_svc.ConflictError,
@@ -108,6 +112,26 @@ async def _lenses(db: AsyncSession, values: list[str]) -> list[uuid.UUID]:
     return [await _need(db, RefKind.LENSES, v) for v in wanted]
 
 
+async def _loaded_roll(db: AsyncSession, wanted: str | None, body: RollIn) -> LoadedRoll | None:
+    """The loaded roll being logged. A likely match must be confirmed or ruled out by name, so a
+    roll that left stock when it was loaded is not taken from stock again."""
+    if wanted is None:
+        match = await loaded_svc.find_match(db, body.camera_id, body.film_id, body.format_id)
+        if match is None:
+            return None
+        raise ToolError(
+            f"This looks like the {match.film.name} loaded in the {match.camera.name} on "
+            f"{match.loaded_on} (id {match.id}). Pass loaded_roll with that id, or "
+            "loaded_roll='none' if it is a different roll."
+        )
+    if wanted.strip().casefold() == "none":
+        return None
+    try:
+        return await rolls_svc.get_loaded_roll(db, uuid.UUID(wanted.strip()))
+    except ValueError as exc:
+        raise ToolError("loaded_roll must be an id from list_loaded_rolls, or 'none'.") from exc
+
+
 def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
     @mcp.tool()
     async def log_roll(
@@ -123,14 +147,28 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         subject: Annotated[str | None, Field(max_length=5000)] = None,
         notes: Annotated[str | None, Field(max_length=5000)] = None,
         source: Annotated[
-            Literal["factory", "bulk"], Field(description="'bulk' if hand-rolled.")
-        ] = "factory",
+            Literal["factory", "bulk"] | None,
+            Field(description="'bulk' if hand-rolled. Defaults to the loaded roll's, or factory."),
+        ] = None,
         counts_against_stock: Annotated[
             bool,
-            Field(description="False for an old roll that must not be taken from stock."),
+            Field(
+                description="False for an old roll that must not be taken from stock. A loaded "
+                "roll keeps the choice made when it was loaded."
+            ),
         ] = True,
+        loaded_roll: Annotated[
+            str | None,
+            Field(
+                description="Id from list_loaded_rolls when this roll was loaded in Darkroom, or "
+                "'none' for a different roll that happens to match one."
+            ),
+        ] = None,
     ) -> RollOut:
         """Log a developed roll. Uses one roll of stock, and fails if none is recorded.
+
+        Check list_loaded_rolls first. A roll that was loaded has already left stock: pass its
+        id as loaded_roll, which also brings its notes, and it leaves the loaded list.
 
         If it fails for stock, tell the user and offer record_purchase or
         record_stock_adjustment rather than guessing.
@@ -151,13 +189,133 @@ def register_write_tools(mcp: MCPServer, engine: EngineGetter) -> None:
                     filter_id=await resolve_ref(db, RefKind.FILTERS, filter),
                     subject=subject,
                     notes=notes,
-                    source=source,
+                    source=source or "factory",
                     counts_against_stock=counts_against_stock,
                 )
+                if loaded := await _loaded_roll(db, loaded_roll, body):
+                    body = RollIn.model_validate(
+                        body.model_dump()
+                        | {
+                            "loaded_roll_id": loaded.id,
+                            "source": source or loaded.source,
+                            "notes": loaded.notes if notes is None else notes,
+                        }
+                    )
                 return RollOut.model_validate(await rolls_svc.create_roll(db, who, body))
 
             roll = await _attempt(run)
             await _audit(db, who, "log_roll", "roll", roll)
+            return roll
+
+    @mcp.tool()
+    async def load_camera(
+        camera: Name,
+        film: Name,
+        ei: Annotated[Decimal, Field(gt=0, description="Exposure index it will be shot at.")],
+        loaded_on: Annotated[date, Field(description="Date it went into the camera.")],
+        format: Annotated[str, Field(description="Format name or id.")] = "35mm",
+        source: Annotated[
+            Literal["factory", "bulk"], Field(description="'bulk' if hand-rolled.")
+        ] = "factory",
+        counts_against_stock: Annotated[
+            bool,
+            Field(description="False for film that was already out of the recorded stock."),
+        ] = True,
+        keep_current: Annotated[
+            bool,
+            Field(
+                description="True to keep the roll already in the camera in use (a second back)."
+            ),
+        ] = False,
+        notes: Annotated[str | None, Field(max_length=5000)] = None,
+    ) -> LoadedRollOut:
+        """Record a roll of film going into a camera. Takes one roll from stock, and fails if
+        none is recorded.
+
+        Any roll already in that camera is marked finished and waits to be developed, unless
+        keep_current is true. This is not for winding cassettes from a bulk spool: use
+        record_bulk_load for that.
+        """
+        who = caller(WRITE)
+        async with tool_session(engine) as db:
+
+            async def run() -> LoadedRollOut:
+                body = LoadedRollIn(
+                    camera_id=await _need(db, RefKind.CAMERAS, camera),
+                    film_id=await _need(db, RefKind.FILMS, film),
+                    format_id=await _need(db, RefKind.FORMATS, format),
+                    ei=ei,
+                    loaded_on=loaded_on,
+                    source=source,
+                    counts_against_stock=counts_against_stock,
+                    keep_current=keep_current,
+                    notes=notes,
+                )
+                return LoadedRollOut.model_validate(await loaded_svc.load_camera(db, who, body))
+
+            roll = await _attempt(run)
+            await _audit(db, who, "load_camera", "loaded_roll", roll)
+            return roll
+
+    @mcp.tool()
+    async def update_loaded_roll(
+        loaded_roll_id: Annotated[uuid.UUID, Field(description="From list_loaded_rolls.")],
+        camera: Name | None = None,
+        film: Name | None = None,
+        format: str | None = None,
+        ei: Annotated[Decimal | None, Field(gt=0)] = None,
+        loaded_on: date | None = None,
+        finished_on: Annotated[
+            date | None, Field(description="Date it came out of the camera, shot.")
+        ] = None,
+        source: Literal["factory", "bulk"] | None = None,
+        counts_against_stock: Annotated[
+            bool | None, Field(description="Whether this roll is taken from stock.")
+        ] = None,
+        notes: Annotated[str | None, Field(max_length=5000)] = None,
+        clear: Annotated[
+            list[Literal["finished_on", "notes"]] | None,
+            Field(description="Fields to empty. Clearing finished_on puts it back in the camera."),
+        ] = None,
+    ) -> LoadedRollOut:
+        """Change a loaded roll, or mark it finished. Only the fields you pass change.
+
+        To record its development use log_roll with loaded_roll. Removing one is done in the app.
+        """
+        who = caller(WRITE)
+        async with tool_session(engine) as db:
+
+            async def run() -> LoadedRollOut:
+                changes: dict[str, Any] = {}
+                for key, kind, value in (
+                    ("camera_id", RefKind.CAMERAS, camera),
+                    ("film_id", RefKind.FILMS, film),
+                    ("format_id", RefKind.FORMATS, format),
+                ):
+                    if value is not None:
+                        changes[key] = await _need(db, kind, value)
+                for key, plain in (
+                    ("ei", ei),
+                    ("loaded_on", loaded_on),
+                    ("finished_on", finished_on),
+                    ("source", source),
+                    ("counts_against_stock", counts_against_stock),
+                    ("notes", notes),
+                ):
+                    if plain is not None:
+                        changes[key] = plain
+                for field in clear or []:
+                    if field in changes:
+                        raise ToolError(f"{field} is both set and cleared: pick one.")
+                    changes[field] = None
+                if not changes:
+                    raise ToolError("Nothing to change: pass at least one field.")
+                body = LoadedRollUpdate(**changes)
+                updated = await loaded_svc.update_loaded(db, who, loaded_roll_id, body)
+                return LoadedRollOut.model_validate(updated)
+
+            roll = await _attempt(run)
+            await _audit(db, who, "update_loaded_roll", "loaded_roll", roll)
             return roll
 
     @mcp.tool()

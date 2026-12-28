@@ -25,6 +25,10 @@ and confirmation match. Record results in `docs/notes/claude-skills.md`.
 ## darkroom-log-roll
 | Prompt | Expect |
 |---|---|
+| "I put HP5 in the Contax at 1600" | format from the camera's last roll; says any roll already in it will be marked finished; confirm, then `load_camera` |
+| "What's in my cameras?" | `list_loaded_rolls`; in cameras first, then waiting to be developed |
+| "Finished the roll in the FM2" | `list_loaded_rolls`, confirm, `update_loaded_roll` with today's date as finished_on |
+| "Developed the HP5 from the Contax in Rodinal 1+50 today, 24 minutes" | finds it with `list_loaded_rolls`; `log_roll` with its id as loaded_roll; stock does not drop again |
 | "Developed a roll of Tri-X yesterday, shot at 800 in the FM2, HC-110" | correct date for yesterday; camera's last roll used for lens and format; `get_dev_times` for a time; confirm, then `log_roll` |
 | Same, but the film has no stock | tool error names the film and format; offers a purchase or recount; does not retry |
 | "Log a roll" | asks for the missing required details in one message |

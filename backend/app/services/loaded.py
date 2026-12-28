@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.identity import Principal
 from app.models import Camera, LoadedRoll, StockMovement
 from app.schemas.loaded import LoadedRollIn, LoadedRollUpdate
-from app.services.rolls import NotFoundError, check_refs, locked_loaded_roll
+from app.services.rolls import check_refs, get_loaded_roll
 from app.services.stock import Pair, assert_non_negative, lock_pairs
 
 Outcome = Literal["restock", "wasted"]
@@ -41,11 +41,21 @@ async def list_loaded(db: AsyncSession) -> list[LoadedRoll]:
     return list(rows.scalars())
 
 
-async def _need(db: AsyncSession, loaded_id: uuid.UUID) -> LoadedRoll:
-    roll = await locked_loaded_roll(db, loaded_id)
-    if roll is None:
-        raise NotFoundError("No such loaded roll.")
-    return roll
+async def find_match(
+    db: AsyncSession, camera_id: uuid.UUID, film_id: uuid.UUID, format_id: uuid.UUID
+) -> LoadedRoll | None:
+    """The loaded roll most likely to be the one just developed: waiting first, then oldest."""
+    row = await db.execute(
+        select(LoadedRoll)
+        .where(
+            LoadedRoll.camera_id == camera_id,
+            LoadedRoll.film_id == film_id,
+            LoadedRoll.format_id == format_id,
+        )
+        .order_by(LoadedRoll.finished_on.asc().nulls_last(), LoadedRoll.loaded_on)
+        .limit(1)
+    )
+    return row.scalar_one_or_none()
 
 
 async def load_camera(db: AsyncSession, actor: Principal, data: LoadedRollIn) -> LoadedRoll:
@@ -77,7 +87,7 @@ async def load_camera(db: AsyncSession, actor: Principal, data: LoadedRollIn) ->
 async def update_loaded(
     db: AsyncSession, actor: Principal, loaded_id: uuid.UUID, data: LoadedRollUpdate
 ) -> LoadedRoll:
-    roll = await _need(db, loaded_id)
+    roll = await get_loaded_roll(db, loaded_id)
     values: dict[str, Any] = data.model_dump(exclude_unset=True)
     await check_refs(db, values, roll)
     finished_on: date | None = values.get("finished_on", roll.finished_on)
@@ -108,7 +118,7 @@ async def remove_loaded(
     db: AsyncSession, actor: Principal, loaded_id: uuid.UUID, outcome: Outcome, today: date
 ) -> None:
     """Forget a loaded roll. Wasted film stays out of stock and shows in its history."""
-    roll = await _need(db, loaded_id)
+    roll = await get_loaded_roll(db, loaded_id)
     await lock_pairs(db, [(roll.film_id, roll.format_id)])
     if outcome == "wasted" and roll.counts_against_stock:
         db.add(

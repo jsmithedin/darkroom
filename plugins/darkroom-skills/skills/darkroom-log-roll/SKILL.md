@@ -1,20 +1,31 @@
 ---
 name: darkroom-log-roll
-description: Log a developed roll of film in Darkroom. Use when the person says they developed, processed or finished a roll, or asks to log, add or correct a roll in the film log.
+description: Record film going into a camera and log developed rolls in Darkroom. Use when the person says they put or loaded a film in a camera ("I put HP5 in the Contax at 1600"), finished a roll, asks what is in their cameras or waiting to be developed, says they developed or processed a roll, or asks to log, add or correct a roll in the film log.
 ---
 
-# Logging developed film
+# Loading cameras and logging developed film
 
-A log entry records a roll that has been developed: date, camera, lens, film, EI, developer, development time and notes. It also uses one roll of stock.
+A log entry records a roll that has been developed: date, camera, lens, film, EI, developer, development time and notes. It also uses one roll of stock, unless the roll was recorded when it was loaded: loading is what took it from stock.
 
 ## Tools
-- `log_roll`: dev_date, camera, film, ei, developer (all required); format (default 35mm), lenses (list of names in the order used, several if the lens was changed mid-roll; [] for a fixed-lens camera), dev_time_min, filter, subject, notes, source ("factory", or "bulk" for hand-rolled cassettes), counts_against_stock (default true; false for an old roll that must not be taken from stock).
+- `list_loaded_rolls`: film in the cameras now (`finished_on` is null) and rolls waiting to be developed.
+- `load_camera`: camera, film, ei, loaded_on (all required); format (default 35mm), source, notes, keep_current (true only if the roll already in the camera stays in use, in another film back), counts_against_stock (false for film that was already out of the recorded stock). Takes one roll from stock.
+- `update_loaded_roll`: loaded_roll_id plus only the fields to change. Set finished_on when a roll comes out shot; list `finished_on` in `clear` to put it back in the camera.
+- `log_roll`: dev_date, camera, film, ei, developer (all required); format (default 35mm), lenses (list of names in the order used, several if the lens was changed mid-roll; [] for a fixed-lens camera), dev_time_min, filter, subject, notes, source ("factory", or "bulk" for hand-rolled cassettes), counts_against_stock (default true; false for an old roll that must not be taken from stock), loaded_roll (the id from `list_loaded_rolls` if this roll was loaded in Darkroom, or "none").
 - `update_roll`: roll_id plus only the fields to change, including source and counts_against_stock. To empty filter, subject, notes or dev_time_min, list it in `clear`.
 - `add_dev_time_ref` (film, ei, developer, minutes, notes), `update_dev_time_ref` (ref_id, minutes, notes): save or change a reference time from a datasheet or chart, only when the person asks. Logged roll times are kept without this.
 - `list_rolls`: find a roll (and the last one for a camera). `get_dev_times`: times used before for a film, EI and developer.
 - `get_stock`, `record_purchase`, `record_stock_adjustment`: for stock problems.
 
-## Steps
+## Loading a camera
+1. Collect the camera, film, EI and date (default today). If the EI is not stated, offer the film's box speed. Take the format from the camera's last roll (`list_rolls`, limit 1).
+2. Check `list_loaded_rolls` for a roll already in that camera. If there is one, say that it will be marked finished. Only offer keep_current if the person says it is staying in use.
+3. Confirm in one line, then call `load_camera`. A roll already in the camera before Darkroom tracked it was not in the freezer, so use counts_against_stock false and say so.
+
+"Loaded cassettes from the bulk spool" is not this: that is `record_bulk_load`, in the purchases skill.
+
+## Steps for a developed roll
+0. Call `list_loaded_rolls`. If the roll is there, take its camera, film, format and EI from it, and pass its id as loaded_roll. Notes and source come with it. If `log_roll` says the roll looks like a loaded one, ask the person whether it is, rather than choosing "none" yourself.
 1. Gather the required details from what the person said. The required ones are the development date, camera, film, EI and developer. Ask for anything missing in one short question, not one at a time.
 2. Fill gaps sensibly, and say what you filled in:
    - **Camera usual settings:** call `list_rolls` with that camera and limit 1. Offer its lenses and format, and the developer if the person did not give one.
@@ -30,9 +41,11 @@ A log entry records a roll that has been developed: date, camera, lens, film, EI
 The tool names the film and format that has none. Say so, and offer: record a purchase (ask for count and cost) or a recount if the freezer actually has the film (`record_stock_adjustment`, with the counted number). Do not retry the log until stock is fixed.
 
 ## Correcting a roll
-Find it with `list_rolls` (date, film, camera, or text search), show the match, confirm the change, then `update_roll` with only the changed fields. `lenses` replaces the whole list, so send every lens that was used; [] clears it. There is no delete; point to the app.
+Find it with `list_rolls` (date, film, camera, or text search), show the match, confirm the change, then `update_roll` with only the changed fields. `lenses` replaces the whole list, so send every lens that was used; [] clears it. There is no delete; point to the app. The same goes for a loaded roll: `update_loaded_roll` corrects it, and the app removes it (back to stock, or wasted).
 
-## Example
+## Examples
+"I put HP5 in the Contax at 1600" -> get the format from its last roll, check what is in it now, confirm, then `load_camera`.
+
 "Developed a roll of Tri-X yesterday, shot at 800 in the FM2, HC-110" -> work out yesterday's date, get the FM2's last roll for lenses and format, look up a time with `get_dev_times`, confirm, then `log_roll`.
 
 <!-- shared-rules:start -->

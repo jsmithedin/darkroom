@@ -88,12 +88,17 @@ async def get_roll(db: AsyncSession, roll_id: uuid.UUID) -> Roll:
     return roll
 
 
-async def locked_loaded_roll(db: AsyncSession, loaded_id: uuid.UUID) -> LoadedRoll | None:
+async def get_loaded_roll(db: AsyncSession, loaded_id: uuid.UUID) -> LoadedRoll:
     """The loaded roll, held until this transaction ends. Take it before any stock lock."""
     row = await db.execute(
         select(LoadedRoll).where(LoadedRoll.id == loaded_id).with_for_update(of=LoadedRoll)
     )
-    return row.scalar_one_or_none()
+    loaded = row.scalar_one_or_none()
+    if loaded is None:
+        raise NotFoundError(
+            "That roll is no longer loaded or waiting. It may already have been logged."
+        )
+    return loaded
 
 
 async def create_roll(db: AsyncSession, actor: Principal, data: RollIn) -> Roll:
@@ -102,11 +107,7 @@ async def create_roll(db: AsyncSession, actor: Principal, data: RollIn) -> Roll:
     values = data.model_dump()
     lens_ids: list[uuid.UUID] = values.pop("lens_ids")
     loaded_id: uuid.UUID | None = values.pop("loaded_roll_id")
-    loaded = await locked_loaded_roll(db, loaded_id) if loaded_id else None
-    if loaded_id and loaded is None:
-        raise NotFoundError(
-            "That roll is no longer loaded or waiting. It may already have been logged."
-        )
+    loaded = await get_loaded_roll(db, loaded_id) if loaded_id else None
     if loaded:
         values["loaded_on"] = loaded.loaded_on
         values["counts_against_stock"] = loaded.counts_against_stock

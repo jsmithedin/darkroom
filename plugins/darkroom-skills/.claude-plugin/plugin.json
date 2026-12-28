@@ -1,7 +1,7 @@
 {
   "name": "darkroom-skills",
-  "version": "0.5.0",
-  "description": "Skills for the Darkroom film tracker: stock, purchases, logging developed rolls, and logs and statistics. Needs the Darkroom MCP connector.",
+  "version": "0.6.0",
+  "description": "Skills for the Darkroom film tracker: stock, purchases, loading cameras, logging developed rolls, and logs and statistics. Needs the Darkroom MCP connector.",
   "author": { "name": "jsmithedin" },
   "homepage": "https://github.com/jsmithedin/darkroom"
 }

@@ -188,7 +188,8 @@ async def test_remove_needs_an_outcome(authed: AsyncClient, gear: dict[str, str]
 async def test_unknown_loaded_roll_404(authed: AsyncClient, gear: dict[str, str]) -> None:
     url = f"{URL}/00000000-0000-0000-0000-000000000000"
     resp = await authed.patch(url, json={"ei": 400})
-    assert (resp.status_code, resp.json()["detail"]) == (404, "No such loaded roll.")
+    assert resp.status_code == 404
+    assert resp.json()["detail"].startswith("That roll is no longer loaded or waiting.")
     assert (await authed.delete(url, params={"outcome": "restock"})).status_code == 404
 
 
