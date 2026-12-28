@@ -155,6 +155,14 @@ export function useStock(includeZero: boolean) {
   });
 }
 
+/** Film id -> rolls in stock in one format, or undefined until both are known. */
+export function stockCounts(rows: StockRow[] | undefined, formatId: string): Map<string, number> | undefined {
+  if (!rows || !formatId) return undefined;
+  return new Map(
+    rows.filter((r) => r.format.id === formatId && r.rolls > 0).map((r) => [r.film.id, r.rolls]),
+  );
+}
+
 const MOVEMENT_PAGE = 20;
 
 /** Newest entries first, a page at a time, optionally of one kind or film ("" means all). */

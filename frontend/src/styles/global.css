@@ -145,6 +145,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .cards > li.boxed { grid-template-columns: 78px minmax(0, 1fr); gap: .9rem; }
 .cards > li.boxed > .film-box { margin-top: .15rem; }
 .cards > li.boxed > .film-box:not(.long) { width: 60px; justify-self: center; }
+.loaded { margin-bottom: 2.75rem; }
 /* Two or more columns of records where the page is wide enough */
 .wide .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); column-gap: 3rem; display: grid; }
 .panel .cards > li:last-child { padding-bottom: 0; }

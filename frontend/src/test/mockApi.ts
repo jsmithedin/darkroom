@@ -6,6 +6,8 @@ type Json = Record<string, unknown>;
 export interface MockApi {
   refs: Record<string, Json[]>;
   rolls: Json[];
+  /** What GET /api/loaded-rolls returns. */
+  loaded: Json[];
   /** camera id -> its most recent roll (what /last-roll returns) */
   lastRolls: Record<string, Json>;
   calls: { method: string; url: string; body?: Json }[];
@@ -23,7 +25,7 @@ export const reply = (body: unknown, status = 200) =>
 export function installMockApi(initial: Partial<MockApi> = {}): MockApi {
   setCsrfToken("csrf");
   setUnauthorizedHandler(() => {});
-  const api: MockApi = { refs: {}, rolls: [], lastRolls: {}, calls: [], ...initial };
+  const api: MockApi = { refs: {}, rolls: [], loaded: [], lastRolls: {}, calls: [], ...initial };
 
   vi.stubGlobal(
     "fetch",
@@ -44,6 +46,7 @@ export function installMockApi(initial: Partial<MockApi> = {}): MockApi {
         return roll ? reply(roll) : reply({ detail: "No rolls logged for this camera yet." }, 404);
       }
 
+      if (path === "/api/loaded-rolls" && method === "GET") return reply(api.loaded);
       if (path === "/api/rolls" && method === "GET") {
         return reply({ items: api.rolls, total: api.rolls.length, limit: 20, offset: 0 });
       }

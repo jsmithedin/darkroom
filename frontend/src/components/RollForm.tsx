@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRefItems } from "../api/reference";
-import { useStock } from "../api/stock";
+import { stockCounts, useStock } from "../api/stock";
 import { useDevTimes } from "../api/devtimes";
 import {
   type Roll,
@@ -13,6 +13,7 @@ import {
   useDeleteRoll,
   useUpdateRoll,
 } from "../api/rolls";
+import { EI_PATTERN } from "../lib/ei";
 import { hasContent, loadDraft, saveDraft } from "../lib/draft";
 import { pushPull, stopsVsBox } from "../lib/stops";
 import { applyCameraDefaults, loadSetup, saveSetup } from "../lib/setup";
@@ -20,7 +21,6 @@ import { FilmBox } from "../filmboxes/FilmBox";
 import { ErrorNote } from "./ErrorNote";
 import { RefSelect } from "./RefSelect";
 
-const EI_PATTERN = /^\d{1,5}(\.\d{1,2})?$/;
 const TIME_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
 
 export function todayLocal(): string {
@@ -197,15 +197,7 @@ export function RollForm({ roll, onDone }: Props) {
   const films = useRefItems("films", { includeArchived: true });
   const formats = useRefItems("formats", { includeArchived: true });
   const developers = useRefItems("developers", { includeArchived: true });
-  // film id -> rolls in stock, for the chosen format
-  const counts =
-    stock.data && draft.format_id
-      ? new Map(
-          stock.data
-            .filter((r) => r.format.id === draft.format_id && r.rolls > 0)
-            .map((r) => [r.film.id, r.rolls]),
-        )
-      : undefined;
+  const counts = stockCounts(stock.data, draft.format_id);
   const film = films.data?.find((f) => f.id === draft.film_id);
   const format = formats.data?.find((f) => f.id === draft.format_id);
   // Only for new rolls: an existing one has already taken its roll from stock.
