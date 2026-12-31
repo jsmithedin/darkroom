@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { CheckField } from "@/components/CheckField";
 import { apiFetch } from "../api/client";
 import {
   type CreatedToken,
@@ -52,34 +59,33 @@ function NewTokenForm({ onCreated }: { onCreated: (t: CreatedToken) => void }) {
 
   return (
     <form onSubmit={submit} className="stack form-grid">
-      <label>
+      <Label>
         Name
-        <input
+        <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. Claude Code"
           required
           maxLength={100}
         />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={write} onChange={(e) => setWrite(e.target.checked)} />
+      </Label>
+      <CheckField checked={write} onChange={setWrite}>
         Allow changes (otherwise read-only)
-      </label>
-      <label>
+      </CheckField>
+      <Label>
         Expires
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+        <NativeSelect value={days} onChange={(e) => setDays(Number(e.target.value))}>
           {EXPIRY_OPTIONS.map((o) => (
-            <option key={o.label} value={o.days}>
+            <NativeSelectOption key={o.label} value={o.days}>
               {o.label}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </label>
-      <button type="submit" className="button primary" disabled={create.isPending || !name.trim()}>
+        </NativeSelect>
+      </Label>
+      <Button type="submit" size="lg" disabled={create.isPending || !name.trim()}>
         Create token
-      </button>
-      {create.isError && <p role="alert" className="error">{create.error.message}</p>}
+      </Button>
+      {create.isError && <Alert variant="destructive">{create.error.message}</Alert>}
     </form>
   );
 }
@@ -93,19 +99,18 @@ function RevealedToken({ token, onDismiss }: { token: CreatedToken; onDismiss: (
       </p>
       <code className="secret">{token.token}</code>
       <div className="row">
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="secondary"
           onClick={async () => {
             await navigator.clipboard?.writeText(token.token);
             setCopied(true);
           }}
         >
           {copied ? "Copied" : "Copy"}
-        </button>
-        <button type="button" className="button" onClick={onDismiss}>
+        </Button>
+        <Button variant="secondary" onClick={onDismiss}>
           I have saved it
-        </button>
+        </Button>
       </div>
     </section>
   );
@@ -116,7 +121,7 @@ function TokenList() {
   const revoke = useRevokeToken();
 
   if (tokens.isPending) return <p>Loading…</p>;
-  if (tokens.isError) return <p role="alert" className="error">{tokens.error.message}</p>;
+  if (tokens.isError) return <Alert variant="destructive">{tokens.error.message}</Alert>;
   if (tokens.data.length === 0) return <p>No tokens yet.</p>;
 
   return (
@@ -125,7 +130,7 @@ function TokenList() {
         <li key={t.id} className={status(t) === "active" ? "" : "muted"}>
           <div className="row spread">
             <strong>{t.name}</strong>
-            <span className="badge">{status(t)}</span>
+            <Badge variant="secondary">{status(t)}</Badge>
           </div>
           <div>
             <code>{t.prefix}…</code>, {t.scopes.includes("films:write") ? "read and write" : "read only"}
@@ -135,9 +140,8 @@ function TokenList() {
             {formatDate(t.last_used_at)}
           </div>
           {status(t) === "active" && (
-            <button
-              type="button"
-              className="button danger"
+            <Button
+              variant="destructive"
               disabled={revoke.isPending}
               onClick={() => {
                 if (window.confirm(`Revoke "${t.name}"? Anything using it will stop working.`)) {
@@ -146,7 +150,7 @@ function TokenList() {
               }}
             >
               Revoke
-            </button>
+            </Button>
           )}
         </li>
       ))}
@@ -163,9 +167,7 @@ function ConnectedApps() {
       <p>Apps you allowed to sign in, such as the Claude connector.</p>
       {apps.isPending && <p>Loading…</p>}
       {(apps.error ?? revoke.error) && (
-        <p role="alert" className="error">
-          {(apps.error ?? revoke.error)!.message}
-        </p>
+        <Alert variant="destructive">{(apps.error ?? revoke.error)!.message}</Alert>
       )}
       {apps.data?.length === 0 && <p>No apps are connected.</p>}
       <ul className="cards">
@@ -177,9 +179,8 @@ function ConnectedApps() {
               Connected {formatDate(app.connected_at)}, Last refreshed{" "}
               {formatDate(app.last_refreshed_at)}, Expires {formatDate(app.expires_at)} unless used
             </div>
-            <button
-              type="button"
-              className="button danger"
+            <Button
+              variant="destructive"
               disabled={revoke.isPending}
               onClick={() => {
                 if (window.confirm(`Revoke "${app.name}"? It will have to sign in again.`)) {
@@ -188,7 +189,7 @@ function ConnectedApps() {
               }}
             >
               Revoke
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -210,15 +211,13 @@ function ExportSection() {
       </p>
       {tables.isPending && <p>Loading…</p>}
       {tables.isError && (
-        <p role="alert" className="error">
-          {tables.error.message}
-        </p>
+        <Alert variant="destructive">{tables.error.message}</Alert>
       )}
       {tables.data && (
         <ul className="cards">
           {tables.data.map((table) => (
             <li key={table}>
-              <a className="button" href={`/api/export/${table}.csv`} download>
+              <a className={buttonVariants({ variant: "secondary" })} href={`/api/export/${table}.csv`} download>
                 {table.replaceAll("_", " ")}.csv
               </a>
             </li>

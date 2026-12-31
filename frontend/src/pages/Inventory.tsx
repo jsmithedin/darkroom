@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   GEAR_STATUS_LABELS,
   type GearStatus,
@@ -58,25 +61,25 @@ function GearRow({
         <div>
           <strong>{item.name}</strong>{" "}
           {showStatus && status !== "owned" && (
-            <span className="badge">{GEAR_STATUS_LABELS[status].toLowerCase()}</span>
+            <Badge variant="secondary">{GEAR_STATUS_LABELS[status].toLowerCase()}</Badge>
           )}
-          {status === "owned" && item.archived_at && <span className="badge">archived</span>}
+          {status === "owned" && item.archived_at && <Badge variant="secondary">archived</Badge>}
           {detail && <p className="small">{detail}</p>}
         </div>
-        <label>
+        <Label>
           <span className="visually-hidden">Status of {item.name}</span>
-          <select
+          <NativeSelect
             value={status}
             disabled={update.isPending}
             onChange={(e) => update.mutate({ id: item.id, status: e.target.value as GearStatus })}
           >
             {(Object.keys(GEAR_STATUS_LABELS) as GearStatus[]).map((s) => (
-              <option key={s} value={s}>
+              <NativeSelectOption key={s} value={s}>
                 {GEAR_STATUS_LABELS[s]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
       </div>
       {update.isError && <ErrorNote error={update.error} />}
     </li>
@@ -135,16 +138,16 @@ export function Inventory() {
             </p>
           )}
         </div>
-        <label>
+        <Label className="flex-row items-center gap-2.5">
           Show
-          <select value={filter} onChange={(e) => setFilter(e.target.value as InventoryFilter)}>
+          <NativeSelect value={filter} onChange={(e) => setFilter(e.target.value as InventoryFilter)}>
             {FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
+              <NativeSelectOption key={f.value} value={f.value}>
                 {f.label}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
       </header>
       <p className="small measure">
         Add cameras and lenses, or change their mount and details, under{" "}

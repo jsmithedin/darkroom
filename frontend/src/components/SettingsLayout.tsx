@@ -1,16 +1,18 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
+import { TabLinks } from "./TabLinks";
 
 /** Tabs shared by the settings screens. */
 export function SettingsLayout() {
   return (
     <>
       <h1>Settings</h1>
-      <nav className="tabs" aria-label="Settings sections">
-        <NavLink to="/settings" end>
-          Access tokens
-        </NavLink>
-        <NavLink to="/settings/bulk">Bulk film</NavLink>
-      </nav>
+      <TabLinks
+        label="Settings sections"
+        links={[
+          { to: "/settings", label: "Access tokens" },
+          { to: "/settings/bulk", label: "Bulk film" },
+        ]}
+      />
       <Outlet />
     </>
   );

@@ -1,5 +1,9 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   type BulkRoll,
   useBulkRolls,
@@ -47,25 +51,25 @@ function BulkMathsForm() {
         A 36-exposure cassette uses the leader plus 36 frames. Changing these never alters loads
         already recorded; it only changes the live estimates.
       </p>
-      <label>
+      <Label>
         Leader per cassette (mm)
-        <input inputMode="numeric" value={leader} onChange={(e) => setLeader(e.target.value)} />
-      </label>
-      <label>
+        <Input inputMode="numeric" value={leader} onChange={(e) => setLeader(e.target.value)} />
+      </Label>
+      <Label>
         Frame pitch (mm per exposure)
-        <input inputMode="numeric" value={pitch} onChange={(e) => setPitch(e.target.value)} />
-      </label>
-      <label>
+        <Input inputMode="numeric" value={pitch} onChange={(e) => setPitch(e.target.value)} />
+      </Label>
+      <Label>
         Timezone
-        <input value={timezone} onChange={(e) => setTimezone(e.target.value)} />
-      </label>
-      <button
+        <Input value={timezone} onChange={(e) => setTimezone(e.target.value)} />
+      </Label>
+      <Button
         type="submit"
-        className="button primary"
+        size="lg"
         disabled={update.isPending || !isWhole(leader) || !isWhole(pitch) || !timezone.trim()}
       >
         Save
-      </button>
+      </Button>
       {saved && <p role="status">Saved.</p>}
       <ErrorNote error={update.error} />
     </form>
@@ -92,7 +96,7 @@ function SpoolCard({ spool }: { spool: BulkRoll }) {
       <div className="record">
         <div className="record-head">
           <strong>{spool.label}</strong>
-          {spool.finished && <span className="badge">finished</span>}
+          {spool.finished && <Badge variant="secondary">finished</Badge>}
         </div>
         <div className="small">
           {spool.film.name}, {spool.cassettes_loaded} cassettes loaded
@@ -107,19 +111,18 @@ function SpoolCard({ spool }: { spool: BulkRoll }) {
           accent={filmAccent(spool.film.name)}
         />
         <div className="actions">
-          <button type="button" className="button" onClick={() => setEditing(true)}>
+          <Button variant="secondary" onClick={() => setEditing(true)}>
             Edit
-          </button>
-          <button
-            type="button"
-            className="button danger"
+          </Button>
+          <Button
+            variant="destructive"
             disabled={remove.isPending}
             onClick={() => {
               if (window.confirm(`Delete "${spool.label}"?`)) remove.mutate(spool.id);
             }}
           >
             Delete
-          </button>
+          </Button>
         </div>
         <ErrorNote error={remove.error} />
       </div>
