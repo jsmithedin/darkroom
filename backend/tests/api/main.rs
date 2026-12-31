@@ -4,6 +4,7 @@
 mod access;
 mod commands;
 mod devtimes;
+mod docs;
 mod export;
 #[path = "../fake_google.rs"]
 mod fake_google;
@@ -22,3 +23,4 @@ mod stock;
 mod support;
 mod tokens;
 mod tools;
+mod web;

@@ -5,7 +5,7 @@ use axum::{
     Json, Router,
     extract::{Path, RawQuery, Request, State},
     handler::Handler,
-    http::{HeaderMap, Method, StatusCode},
+    http::{HeaderMap, Method, StatusCode, header},
     response::{IntoResponse, NoContent, Response},
     routing::{MethodFilter, on},
 };
@@ -36,12 +36,17 @@ pub struct Route {
     pub tag: &'static str,
     pub summary: &'static str,
     pub need: Need,
+    /// The part of the path in braces is an `Id`, not just any text.
+    pub id: bool,
     pub query: Option<SchemaOf>,
     pub body: Option<SchemaOf>,
     /// The body is a form, not JSON.
     pub form: bool,
-    pub status: StatusCode,
+    /// `None` for an answer that is put together by hand: a page, a redirect.
+    pub status: Option<StatusCode>,
     pub answer: Option<SchemaOf>,
+    /// What kind of file `answer` is.
+    pub media: &'static str,
 }
 
 /// The routes so far.
@@ -114,11 +119,13 @@ impl Api {
             tag: self.tag,
             summary,
             need: Need::Anyone,
+            id: false,
             query: None,
             body: None,
             form: false,
-            status: StatusCode::OK,
+            status: None,
             answer: None,
+            media: "application/json",
         };
         H::describe(&mut route);
         self.routes.push(route);
@@ -163,8 +170,13 @@ impl Part for HeaderMap {}
 impl Part for RawQuery {}
 impl Part for Request {}
 impl Part for Visitor {}
-impl Part for Id {}
 impl<T> Part for Path<T> {}
+
+impl Part for Id {
+    fn describe(route: &mut Route) {
+        route.id = true;
+    }
+}
 
 impl Part for Reader {
     fn describe(route: &mut Route) {
@@ -212,12 +224,13 @@ impl Answer for Response {}
 
 impl Answer for NoContent {
     fn describe(route: &mut Route) {
-        route.status = StatusCode::NO_CONTENT;
+        route.status = Some(StatusCode::NO_CONTENT);
     }
 }
 
 impl<T: Serialize + JsonSchema> Answer for Json<T> {
     fn describe(route: &mut Route) {
+        route.status = Some(StatusCode::OK);
         route.answer = Some(SchemaGenerator::subschema_for::<T>);
     }
 }
@@ -234,7 +247,34 @@ impl<T: Serialize> IntoResponse for Created<T> {
 
 impl<T: Serialize + JsonSchema> Answer for Created<T> {
     fn describe(route: &mut Route) {
-        route.status = StatusCode::CREATED;
+        route.status = Some(StatusCode::CREATED);
         route.answer = Some(SchemaGenerator::subschema_for::<T>);
+    }
+}
+
+/// A table to download and open in a spreadsheet.
+#[derive(Debug)]
+pub struct Csv {
+    pub name: String,
+    pub text: String,
+}
+
+impl IntoResponse for Csv {
+    fn into_response(self) -> Response {
+        let headers = [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
+            (header::CONTENT_DISPOSITION, format!(r#"attachment; filename="{}.csv""#, self.name)),
+            // Cloudflare keeps .csv files by default, and would hand them out without asking us.
+            (header::CACHE_CONTROL, "private, no-store".to_owned()),
+        ];
+        (headers, self.text).into_response()
+    }
+}
+
+impl Answer for Csv {
+    fn describe(route: &mut Route) {
+        route.status = Some(StatusCode::OK);
+        route.media = "text/csv";
+        route.answer = Some(SchemaGenerator::subschema_for::<String>);
     }
 }

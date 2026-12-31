@@ -5,6 +5,7 @@ pub mod auth;
 pub mod bulk;
 pub mod connections;
 pub mod devtimes;
+pub mod docs;
 pub mod export;
 pub mod health;
 pub mod html;
@@ -39,6 +40,7 @@ pub fn routes() -> Api {
         devtimes::routes,
         stats::routes,
         export::routes,
+        docs::routes,
     ]
     .into_iter()
     .fold(Api::default(), |api, add| add(api))

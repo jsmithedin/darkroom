@@ -11,3 +11,4 @@ pub mod mcp;
 pub mod security;
 pub mod server;
 pub mod services;
+pub mod spa;

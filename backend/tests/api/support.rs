@@ -138,6 +138,7 @@ pub(crate) fn settings() -> Settings {
         ("PUBLIC_BASE_URL", "https://film.jamielab.uk"),
         ("ALLOWED_EMAILS", r#"["me@example.com"]"#),
         ("SESSION_SECRET", "test-secret"),
+        ("FRONTEND_DIST", "no-frontend"), // whether or not one has been built here
     ];
     Settings::from_vars(&vars.map(|(k, v)| (k.to_owned(), v.to_owned())).into()).unwrap()
 }
@@ -166,12 +167,16 @@ pub(crate) const ORIGIN: &str = "https://film.jamielab.uk";
 
 impl TestApp {
     pub(crate) async fn new() -> Self {
+        Self::with(settings()).await
+    }
+
+    pub(crate) async fn with(settings: Settings) -> Self {
         let db = TestDb::migrated().await;
         let user = "INSERT INTO users (email, name, google_sub) \
                     VALUES ('me@example.com', 'Me', 'sub-1') RETURNING id";
         let user = sqlx::query_scalar(user).fetch_one(&db.pool).await.unwrap();
         let google = Arc::new(FakeGoogle::new());
-        let settings = Arc::new(settings());
+        let settings = Arc::new(settings);
         let state = AppState { pool: db.pool.clone(), settings, oidc: google.clone() };
         Self { db, router: server::app(state), google, user }
     }

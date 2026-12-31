@@ -7,36 +7,9 @@ use crate::support::{ORIGIN, TestApp, Who};
 
 /// `METHOD path need`, a line each. A new route is added here by hand, as a second opinion.
 const ROUTES: &str = include_str!("routes.txt");
-/// The parts of the API that have been moved to Rust so far.
-const MOVED: [&str; 23] = [
-    "/api/audit-events",
-    "/api/auth/",
-    "/api/bulk-rolls",
-    "/api/cameras",
-    "/api/connections",
-    "/api/developers",
-    "/api/dev-time",
-    "/api/export",
-    "/api/films",
-    "/api/filters",
-    "/api/formats",
-    "/api/health",
-    "/api/inventory",
-    "/api/lenses",
-    "/api/loaded-rolls",
-    "/api/me",
-    "/api/rolls",
-    "/api/settings",
-    "/api/stats",
-    "/api/stock",
-    "/api/tokens",
-    "/oauth/",
-    "/.well-known/",
-];
 
 fn routes() -> impl Iterator<Item = [&'static str; 3]> {
-    let lines = ROUTES.lines().map(|line| line.split(' ').collect::<Vec<_>>().try_into().unwrap());
-    lines.filter(|[_, path, _]: &[&str; 3]| MOVED.iter().any(|moved| path.starts_with(moved)))
+    ROUTES.lines().map(|line| line.split(' ').collect::<Vec<_>>().try_into().unwrap())
 }
 
 #[test]

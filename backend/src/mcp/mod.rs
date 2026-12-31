@@ -107,7 +107,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/mcp", any_service(service.clone()))
         .route("/mcp/", any_service(service))
-        .layer(middleware::from_fn_with_state(state.clone(), guard))
+        .route_layer(middleware::from_fn_with_state(state.clone(), guard))
 }
 
 /// The URL that OAuth tokens for this server are issued for.

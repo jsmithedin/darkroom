@@ -474,6 +474,7 @@ dependencies = [
  "hmac",
  "http-body-util",
  "jsonwebtoken",
+ "percent-encoding",
  "rand 0.10.5",
  "reqwest",
  "rmcp",

@@ -181,17 +181,17 @@ fn the_skills_name_every_tool_and_no_others() {
     let names = recorded.iter().map(|tool| tool["name"].as_str().unwrap().to_owned());
     let tools: BTreeSet<String> = names.filter(|name| name != "ping").collect();
     let skills = concat!(env!("CARGO_MANIFEST_DIR"), "/plugins/darkroom-skills/skills");
-    let mut named = BTreeSet::new();
+    let mut mentioned = BTreeSet::new();
     for skill in std::fs::read_dir(skills).unwrap() {
         let text = std::fs::read_to_string(skill.unwrap().path().join("SKILL.md")).unwrap();
         let section = text.split("## Tools").nth(1).unwrap().split("\n## ").next().unwrap();
         for line in section.lines().filter(|line| line.starts_with("- `")) {
             // - `list_rolls`, `log_roll`: what for
             let list = line.split(':').next().unwrap();
-            named.extend(list.split('`').skip(1).step_by(2).map(str::to_owned));
+            mentioned.extend(list.split('`').skip(1).step_by(2).map(str::to_owned));
         }
     }
-    assert_eq!(named, tools);
+    assert_eq!(mentioned, tools);
 }
 
 // Reading.

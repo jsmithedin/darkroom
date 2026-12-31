@@ -3,11 +3,9 @@
 use axum::{
     Json,
     extract::{Path, State},
-    http::header,
-    response::{IntoResponse, Response},
 };
 
-use super::route::Api;
+use super::route::{Api, Csv};
 use crate::{
     auth::caller::Reader,
     error::{AppError, Result},
@@ -31,15 +29,9 @@ async fn download(
     Reader(_): Reader,
     State(state): State<AppState>,
     Path(file): Path<String>,
-) -> Result<Response> {
+) -> Result<Csv> {
     let missing = || AppError::NotFound("No such table.".into());
     let table = file.strip_suffix(".csv").ok_or_else(missing)?;
-    let csv = export::csv(&state.pool, table).await?;
-    let headers = [
-        (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
-        (header::CONTENT_DISPOSITION, format!(r#"attachment; filename="darkroom-{table}.csv""#)),
-        // Cloudflare keeps .csv files by default, and would hand them out without asking us.
-        (header::CACHE_CONTROL, "private, no-store".to_owned()),
-    ];
-    Ok((headers, csv).into_response())
+    let text = export::csv(&state.pool, table).await?;
+    Ok(Csv { name: format!("darkroom-{table}"), text })
 }
