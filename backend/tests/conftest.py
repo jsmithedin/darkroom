@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncBaseTransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
@@ -15,15 +15,24 @@ from testcontainers.community.postgres import PostgresContainer
 from alembic import command
 from app.config import Settings
 from app.main import create_app
+from tests.conformance import target
 from tests.helpers import alembic_config
 from tests.support import authed, bearer_client, gear, oidc, scoped
 
 __all__ = ["authed", "bearer_client", "gear", "oidc", "scoped"]
 
 
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    if target.TARGET:
+        target.skip_in_process(items)
+
+
 @pytest.fixture(scope="session")
 def postgres_url() -> Iterator[str]:
     """Async SQLAlchemy URL for a throwaway Postgres 16 container."""
+    if target.TARGET:
+        yield target.TARGET_DB
+        return
     with PostgresContainer("postgres:16", driver="asyncpg") as pg:
         yield pg.get_connection_url()
 
@@ -41,11 +50,12 @@ def test_settings(postgres_url: str) -> Settings:
 @pytest.fixture(scope="session")
 def migrated_db(postgres_url: str) -> str:
     """Schema at head, once per session. Tests that downgrade must upgrade again."""
-    command.upgrade(alembic_config(postgres_url), "head")
+    if not target.TARGET:  # a running server has migrated its own
+        command.upgrade(alembic_config(postgres_url), "head")
     return postgres_url
 
 
-KEEP_TABLES = {"alembic_version", "users", "formats", "settings"}
+KEEP_TABLES = {"alembic_version", "_sqlx_migrations", "users", "formats", "settings"}
 SEED_FORMATS = ("35mm", "120", "110")
 
 
@@ -87,9 +97,12 @@ async def client(
 ) -> AsyncIterator[AsyncClient]:
     async with engine.begin() as conn:
         await reset_db(conn)
-    app = create_app(test_settings)
-    app.state.engine = engine
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="https://film.jamielab.uk"
-    ) as c:
+    transport: AsyncBaseTransport
+    if target.TARGET:
+        transport = target.RemoteTransport()
+    else:
+        app = create_app(test_settings)
+        app.state.engine = engine
+        transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="https://film.jamielab.uk") as c:
         yield c

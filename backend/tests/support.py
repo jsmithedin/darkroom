@@ -1,5 +1,5 @@
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -8,6 +8,7 @@ from httpx import AsyncClient
 
 from app.auth.google import Identity, LoginError
 from app.auth.principal import READ, WRITE, Principal, require_scope
+from tests.conformance import target
 
 
 class FakeOIDC:
@@ -35,6 +36,8 @@ class FakeOIDC:
 @pytest.fixture
 def oidc(client: AsyncClient) -> FakeOIDC:
     fake = FakeOIDC()
+    if target.TARGET:
+        return cast(FakeOIDC, target.RemoteOIDC(fake.identity))
     client._transport.app.state.oidc = fake  # type: ignore[attr-defined]
     return fake
 
@@ -78,7 +81,8 @@ def mount_routes(app: FastAPI, router: APIRouter) -> None:
 
 @pytest.fixture
 def scoped(client: AsyncClient) -> None:
-    mount_routes(client._transport.app, scoped_routes())  # type: ignore[attr-defined]
+    if not target.TARGET:  # test servers always have them
+        mount_routes(client._transport.app, scoped_routes())  # type: ignore[attr-defined]
 
 
 async def make_token(client: AsyncClient, scopes: list[str], **extra: object) -> dict[str, object]:

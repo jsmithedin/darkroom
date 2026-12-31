@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 from asgi_lifespan import LifespanManager
-from httpx import ASGITransport, AsyncClient, Response
+from httpx import ASGITransport, AsyncBaseTransport, AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
@@ -17,6 +17,7 @@ from app.config import Settings
 from app.main import create_app
 from app.models import OAuthClient, OAuthToken, User
 from app.services.tokens import create_pat
+from tests.conformance import target
 from tests.conftest import reset_db
 
 HOST = "film.jamielab.uk"
@@ -45,16 +46,14 @@ def rpc_body(resp: Response) -> dict[str, Any]:
 class McpEnv:
     """A running app plus helpers to mint credentials for the single test user."""
 
-    def __init__(self, app: Any, engine: AsyncEngine, user: User) -> None:
-        self.app = app
+    def __init__(self, transport: AsyncBaseTransport, engine: AsyncEngine, user: User) -> None:
+        self.transport = transport
         self.engine = engine
         self.user = user
 
     def client(self, token: str | None = None) -> AsyncClient:
         headers = {"Authorization": f"Bearer {token}"} if token else {}
-        return AsyncClient(
-            transport=ASGITransport(app=self.app), base_url=f"https://{HOST}", headers=headers
-        )
+        return AsyncClient(transport=self.transport, base_url=f"https://{HOST}", headers=headers)
 
     async def pat(self, *scopes: str, **extra: Any) -> str:
         async with AsyncSession(self.engine) as db:
@@ -111,10 +110,13 @@ async def mcp_env(
         db.add(user)
         await db.commit()
         await db.refresh(user)
+    if target.TARGET:
+        yield McpEnv(target.RemoteTransport(), engine, user)
+        return
     app = create_app(test_settings)
     app.state.engine = engine
     async with LifespanManager(app) as manager:
-        yield McpEnv(manager.app, engine, user)
+        yield McpEnv(ASGITransport(app=manager.app), engine, user)
 
 
 @pytest.fixture
@@ -125,7 +127,9 @@ def mcp_session(mcp_env: McpEnv) -> Callable[[str], Awaitable[AsyncClient]]:
         c = mcp_env.client(token)
         resp = await c.post("/mcp", headers=HEADERS, json=INIT)
         assert resp.status_code == 200, resp.text
-        c.headers.update(HEADERS | {"mcp-session-id": resp.headers["mcp-session-id"]})
+        c.headers.update(HEADERS)
+        if session := resp.headers.get("mcp-session-id"):  # the Rust server keeps none
+            c.headers["mcp-session-id"] = session
         await c.post("/mcp", json={"jsonrpc": "2.0", "method": "notifications/initialized"})
         return c
 
