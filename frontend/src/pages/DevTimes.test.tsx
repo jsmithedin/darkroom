@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
-import { renderApp } from "../test/render";
+import { answer, renderApp } from "../test/render";
 import { DevTimes } from "./DevTimes";
 
 const film = { id: "f1", name: "Tri-X", type: "bw" };
@@ -85,8 +85,8 @@ it("edits and deletes a reference time", async () => {
   await waitFor(() => expect(api.calls.find((c) => c.method === "PATCH")).toBeTruthy());
   expect(api.calls.find((c) => c.method === "PATCH")!.body).toEqual({ minutes: 10 });
 
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   await user.click(within(group).getByRole("button", { name: "Delete" }));
+  await answer(user, "Delete");
   await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE")).toBe(true));
 });
 
@@ -96,10 +96,10 @@ it("shows why a delete failed", async () => {
     if (method === "DELETE") return reply({ detail: "Cannot delete right now." }, 409);
     return undefined;
   };
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   const { user } = renderApp(<DevTimes />);
   const group = await screen.findByRole("region", { name: "Tri-X at EI 400 in HC-110" });
   await user.click(within(group).getByRole("button", { name: "Delete" }));
+  await answer(user, "Delete");
   expect(await within(group).findByRole("alert")).toHaveTextContent("Cannot delete right now.");
 });
 

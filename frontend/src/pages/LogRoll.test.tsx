@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { todayLocal } from "../components/RollForm";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
-import { renderApp } from "../test/render";
+import { answer, renderApp } from "../test/render";
 import { LogRoll } from "./LogRoll";
 
 const ref = (id: string, name: string, extra: object = {}) => ({ id, name, archived_at: null, ...extra });
@@ -102,24 +102,26 @@ it("saving sends the loaded roll and clears the link", async () => {
 });
 
 it("asks before replacing a half-typed entry", async () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   const { user } = await show();
   await user.type(form().getByLabelText("Subject"), "harbour");
   await user.click(screen.getByRole("button", { name: "Develop" }));
-  expect(confirm).toHaveBeenCalledWith("Replace the entry you have started?");
+  expect(screen.getByRole("alertdialog", { name: "Replace the entry you have started?" })).toBeInTheDocument();
+  await answer(user, "Cancel");
   expect(form().getByLabelText("Subject")).toHaveValue("harbour");
   expect(form().getByLabelText("Film")).toHaveValue("");
 
-  confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Develop" }));
+  await answer(user, "Replace");
+  // On to the form, not back to the button that was pressed.
+  await new Promise((r) => setTimeout(r, 50)); // a closing dialog gives the focus back a little later
+  expect(screen.getByRole("heading", { name: "Log a roll" })).toHaveFocus();
   expect(form().getByLabelText("Subject")).toHaveValue("");
   expect(form().getByLabelText("Film")).toHaveValue("film1");
 });
 
 it("does not ask when nothing has been typed", async () => {
-  const confirm = vi.spyOn(window, "confirm");
   const { user } = await show();
   await user.click(screen.getByRole("button", { name: "Develop" }));
   expect(form().getByLabelText("Film")).toHaveValue("film1");
-  expect(confirm).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });

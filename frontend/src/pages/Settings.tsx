@@ -18,6 +18,7 @@ import {
   useRevokeToken,
   useTokens,
 } from "../api/hooks";
+import { ConfirmButton } from "../components/Confirm";
 
 const EXPIRY_OPTIONS = [
   { label: "30 days", days: 30 },
@@ -140,17 +141,15 @@ function TokenList() {
             {formatDate(t.last_used_at)}
           </div>
           {status(t) === "active" && (
-            <Button
+            <ConfirmButton
               variant="destructive"
               disabled={revoke.isPending}
-              onClick={() => {
-                if (window.confirm(`Revoke "${t.name}"? Anything using it will stop working.`)) {
-                  revoke.mutate(t.id);
-                }
-              }}
+              title={`Revoke "${t.name}"?`}
+              detail="Anything using it will stop working."
+              onConfirm={() => revoke.mutate(t.id)}
             >
               Revoke
-            </Button>
+            </ConfirmButton>
           )}
         </li>
       ))}
@@ -179,17 +178,15 @@ function ConnectedApps() {
               Connected {formatDate(app.connected_at)}, Last refreshed{" "}
               {formatDate(app.last_refreshed_at)}, Expires {formatDate(app.expires_at)} unless used
             </div>
-            <Button
+            <ConfirmButton
               variant="destructive"
               disabled={revoke.isPending}
-              onClick={() => {
-                if (window.confirm(`Revoke "${app.name}"? It will have to sign in again.`)) {
-                  revoke.mutate(app.client_id);
-                }
-              }}
+              title={`Revoke "${app.name}"?`}
+              detail="It will have to sign in again."
+              onConfirm={() => revoke.mutate(app.client_id)}
             >
               Revoke
-            </Button>
+            </ConfirmButton>
           </li>
         ))}
       </ul>

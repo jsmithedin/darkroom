@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
-import { renderApp } from "../test/render";
+import { answer, renderApp } from "../test/render";
 import { RecentRolls } from "./RecentRolls";
 
 const roll = {
@@ -51,16 +51,15 @@ it("deleting asks for confirmation first", async () => {
   await screen.findByText("Tri-X");
   await user.click(screen.getByRole("button", { name: "Edit" }));
 
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   await user.click(screen.getByRole("button", { name: "Delete" }));
-  expect(confirm).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alertdialog", { name: "Delete this roll?" })).toBeInTheDocument();
+  await answer(user, "Cancel");
   expect(api.calls.some((c) => c.method === "DELETE")).toBe(false);
 
-  confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Delete" }));
+  await answer(user, "Delete");
   await waitFor(() => expect(api.calls.some((c) => c.method === "DELETE")).toBe(true));
   await waitFor(() => expect(screen.queryByText("Tri-X")).not.toBeInTheDocument());
-  confirm.mockRestore();
 });
 
 it("pages past 200 rolls with offset, keeping the earlier cards", async () => {

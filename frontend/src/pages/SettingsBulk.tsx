@@ -12,6 +12,7 @@ import {
   useUpdateSettings,
 } from "../api/stock";
 import { BulkMeter } from "../components/BulkMeter";
+import { ConfirmButton } from "../components/Confirm";
 import { ErrorNote } from "../components/ErrorNote";
 import { SpoolForm } from "../components/SpoolForm";
 import { FilmBox, filmAccent } from "../filmboxes/FilmBox";
@@ -114,15 +115,14 @@ function SpoolCard({ spool }: { spool: BulkRoll }) {
           <Button variant="secondary" onClick={() => setEditing(true)}>
             Edit
           </Button>
-          <Button
+          <ConfirmButton
             variant="destructive"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm(`Delete "${spool.label}"?`)) remove.mutate(spool.id);
-            }}
+            title={`Delete "${spool.label}"?`}
+            onConfirm={() => remove.mutate(spool.id)}
           >
             Delete
-          </Button>
+          </ConfirmButton>
         </div>
         <ErrorNote error={remove.error} />
       </div>

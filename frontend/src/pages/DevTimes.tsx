@@ -11,6 +11,7 @@ import {
   useDevTimes,
   useUpdateDevTimeRef,
 } from "../api/devtimes";
+import { ConfirmButton } from "../components/Confirm";
 import { ErrorNote } from "../components/ErrorNote";
 import { RefSelect } from "../components/RefSelect";
 import { FilmBox } from "../filmboxes/FilmBox";
@@ -137,15 +138,14 @@ function Reference({ group }: { group: DevTimeGroup }) {
         >
           Edit
         </Button>
-        <Button
+        <ConfirmButton
           className="-ml-2.5"
           variant="ghost"
-          onClick={() => {
-            if (window.confirm("Delete this reference time?")) remove.mutate(ref.id);
-          }}
+          title="Delete this reference time?"
+          onConfirm={() => remove.mutate(ref.id)}
         >
           Delete
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorNote error={remove.error} />
     </div>

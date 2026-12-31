@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setCsrfToken, setUnauthorizedHandler } from "../api/client";
+import { answer } from "../test/render";
 import { Settings } from "./Settings";
 
 const SECRET = "drk_abcdSECRETSECRETSECRET";
@@ -109,14 +110,13 @@ it("offers a CSV download link for each exportable table", async () => {
 
 it("lists connected apps and revokes one after confirming", async () => {
   const user = userEvent.setup();
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   renderSettings();
   expect(await screen.findByText("Claude")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Revoke" }));
+  await answer(user, "Cancel");
   expect(screen.getByText("Claude")).toBeInTheDocument();
 
-  confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Revoke" }));
+  await answer(user, "Revoke");
   expect(await screen.findByText("No apps are connected.")).toBeInTheDocument();
-  confirm.mockRestore();
 });
