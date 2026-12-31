@@ -30,6 +30,16 @@ fn post(uri: &str, headers: &[(&str, &str)], message: &Value) -> Request<Body> {
     request.body(Body::from(message.to_string())).unwrap()
 }
 
+/// One request of the protocol, and the answer to it.
+pub(crate) async fn rpc(app: &TestApp, token: &str, method: &str, params: Value) -> Value {
+    let message = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+    let bearer = format!("Bearer {token}");
+    let headers = [("Authorization", bearer.as_str()), ("MCP-Protocol-Version", "2025-06-18")];
+    let reply = app.send(post("/mcp", &headers, &message)).await;
+    assert_eq!(reply.status, 200, "{}", reply.text);
+    reply.json()
+}
+
 pub(crate) async fn connect(app: &TestApp, token: &str) -> Reply {
     let bearer = format!("Bearer {token}");
     app.send(post("/mcp", &[("Authorization", &bearer)], &initialize())).await

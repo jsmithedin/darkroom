@@ -1978,7 +1978,6 @@ dependencies = [
  "chrono",
  "dyn-clone",
  "ref-cast",
- "rust_decimal",
  "schemars_derive",
  "serde",
  "serde_json",

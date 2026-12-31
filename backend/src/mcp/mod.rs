@@ -3,53 +3,91 @@
 //! It keeps no sessions, for old and new protocol versions alike. Nothing here sends messages to a
 //! client on its own, and this way a deploy does not disconnect anyone.
 
-use std::sync::Arc;
+mod arguments;
+mod read;
+mod tools;
+mod write;
+
+use std::{future::ready, sync::Arc};
 
 use axum::{
     Json, Router,
     extract::{Request, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::any_service,
 };
 use rmcp::{
-    ServerHandler,
-    model::{Implementation, ServerCapabilities, ServerConfig},
-    tool, tool_handler, tool_router,
+    ErrorData, RoleServer, ServerHandler,
+    handler::server::common::reject_cursor,
+    model::{
+        CacheScope, CallToolRequestParams, CallToolResponse, Implementation, ListToolsResult,
+        PaginatedRequestParams, ProtocolVersion, ServerCapabilities, ServerConfig, Tool,
+    },
+    service::RequestContext,
     transport::streamable_http_server::{
         StreamableHttpServerConfig, StreamableHttpService, session::never::NeverSessionManager,
     },
 };
 use serde_json::json;
+use sqlx::PgPool;
+
+use tools::{Call, TOOLS};
 
 use crate::{
-    auth::{bearer, principal::Scope},
+    auth::{
+        bearer,
+        principal::{Principal, Scope},
+    },
     config::Settings,
     error::AppError,
     server::AppState,
 };
 
 #[derive(Debug, Clone)]
-pub struct Darkroom {
-    pub state: AppState,
+struct Darkroom {
+    pool: PgPool,
 }
 
-#[tool_router]
-impl Darkroom {
-    /// Check that the Darkroom MCP server is reachable.
-    #[tool]
-    fn ping() -> String {
-        "pong".into()
-    }
-}
-
-#[allow(clippy::unused_async_trait_impl, reason = "written by the macro")]
-#[tool_handler]
 impl ServerHandler for Darkroom {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("darkroom", env!("CARGO_PKG_VERSION")))
+    }
+
+    fn list_tools(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> impl Future<Output = Result<ListToolsResult, ErrorData>> {
+        let mut list = ListToolsResult::with_all_items(TOOLS.list());
+        if context.protocol_version() >= Some(ProtocolVersion::V_2026_07_28) {
+            list.ttl_ms = Some(0);
+            list.cache_scope = Some(CacheScope::Public);
+        }
+        ready(reject_cursor(request.as_ref()).map(|()| list))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let parts = context.extensions.get::<Parts>();
+        let Some(who) = parts.and_then(|parts| parts.extensions.get::<Principal>()) else {
+            return Err(ErrorData::internal_error("Not authenticated.", None)); // `guard` was skipped
+        };
+        let call = Call { pool: self.pool.clone(), who: who.clone() };
+        let arguments = request.arguments.unwrap_or_default();
+        match TOOLS.call(&request.name, call, arguments).await {
+            Some(result) => Ok(result.into()),
+            None => Err(ErrorData::invalid_params(format!("Unknown tool: {}", request.name), None)),
+        }
+    }
+
+    fn get_tool(&self, name: &str) -> Option<Tool> {
+        TOOLS.get(name).cloned()
     }
 }
 
@@ -60,7 +98,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .with_json_response(true)
         .disable_allowed_hosts() // `guard` checks both, and answers 421 for a wrong Host
         .disable_allowed_origins();
-    let handler = Darkroom { state: state.clone() };
+    let handler = Darkroom { pool: state.pool.clone() };
     let service = StreamableHttpService::new(
         move || Ok(handler.clone()),
         Arc::new(NeverSessionManager::default()),

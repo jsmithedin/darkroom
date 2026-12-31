@@ -9,6 +9,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use uuid::Uuid;
 
 use crate::error::{AppError, FieldError};
@@ -44,7 +45,7 @@ impl<S: Send + Sync, T: DeserializeOwned + Check> FromRequest<S> for Body<T> {
             Bytes::from_request(request, state).await.map_err(IntoResponse::into_response)?;
         let mut json = serde_json::Deserializer::from_slice(&bytes);
         let value: T = serde_path_to_error::deserialize(&mut json)
-            .map_err(|e| refusal("body", &e).into_response())?;
+            .map_err(|e| refusal(&["body"], &e).into_response())?;
         json.end().map_err(|e| invalid(&["body"], &e.to_string()).into_response())?;
         value.check().map_err(|msg| invalid(&["body"], &msg).into_response())?;
         Ok(Self(value))
@@ -59,7 +60,7 @@ impl<S: Send + Sync, T: DeserializeOwned> FromRequest<S> for Form<T> {
             Bytes::from_request(request, state).await.map_err(IntoResponse::into_response)?;
         let pairs = serde_urlencoded::Deserializer::new(url::form_urlencoded::parse(&bytes));
         let read = serde_path_to_error::deserialize(pairs).map(Self);
-        read.map_err(|e| refusal("body", &e).into_response())
+        read.map_err(|e| refusal(&["body"], &e).into_response())
     }
 }
 
@@ -85,14 +86,19 @@ impl<S: Send + Sync, T: DeserializeOwned + Send> FromRequestParts<S> for Query<T
         let query = parts.uri.query().unwrap_or_default().as_bytes();
         let pairs = serde_urlencoded::Deserializer::new(url::form_urlencoded::parse(query));
         let read = serde_path_to_error::deserialize(pairs).map(Self);
-        ready(read.map_err(|e| refusal("query", &e)))
+        ready(read.map_err(|e| refusal(&["query"], &e)))
     }
 }
 
-fn refusal<E: std::error::Error>(part: &str, error: &serde_path_to_error::Error<E>) -> AppError {
+/// The arguments of an MCP tool.
+pub fn arguments<T: DeserializeOwned>(sent: serde_json::Map<String, Value>) -> Result<T, AppError> {
+    serde_path_to_error::deserialize(Value::Object(sent)).map_err(|e| refusal(&[], &e))
+}
+
+fn refusal<E: std::error::Error>(part: &[&str], error: &serde_path_to_error::Error<E>) -> AppError {
     let path: Vec<String> = error.path().iter().map(ToString::to_string).collect();
     let steps = path.iter().map(|step| step.trim_matches(['[', ']'])).filter(|step| *step != "?");
-    let mut loc: Vec<&str> = std::iter::once(part).chain(steps).collect();
+    let mut loc: Vec<&str> = part.iter().copied().chain(steps).collect();
     let message = error.inner().to_string();
     // serde_json adds " at line 1 column 9", which means nothing to someone filling in a form.
     let message = message.split(" at line ").next().unwrap_or_default();
@@ -117,7 +123,7 @@ mod tests {
     use axum::{Router, body::Body as HttpBody, http, routing};
     use http_body_util::BodyExt;
     use serde::Deserialize;
-    use serde_json::{Value, json};
+    use serde_json::json;
     use tower::ServiceExt;
 
     use super::*;

@@ -14,15 +14,16 @@ use crate::{
     error::{AppError, Result},
 };
 
-/// Records a write. Call it only after the write itself has committed.
+/// Records a write and what it answered. Call it only after the write itself has committed.
 pub async fn record(
     pool: &PgPool,
     who: &Principal,
     tool: &str,
     entity_type: &str,
-    entity_id: Option<Uuid>,
     summary: &Value,
 ) -> Result<()> {
+    let id = summary.get("id").and_then(Value::as_str);
+    let entity_id: Option<Uuid> = id.and_then(|id| id.parse().ok());
     sqlx::query!(
         "INSERT INTO audit_events
              (user_id, via, token_id, client_id, tool, entity_type, entity_id, summary)
@@ -51,8 +52,7 @@ pub async fn rest_write<T: Serialize + Sync>(
 ) -> Result<T> {
     if who.via != Via::Session {
         let summary = serde_json::to_value(&result).map_err(AppError::internal)?;
-        let id = summary.get("id").and_then(Value::as_str).and_then(|id| id.parse().ok());
-        record(pool, who, action, entity_type, id, &summary).await?;
+        record(pool, who, action, entity_type, &summary).await?;
     }
     Ok(result)
 }

@@ -1,0 +1,1003 @@
+[
+  {
+    "arguments": {
+      "developer": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "ei": {
+        "above": 0,
+        "description": "Exposure index it applies to.",
+        "type": "number"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "minutes": {
+        "above": 0,
+        "description": "Development time in minutes.",
+        "type": "number"
+      },
+      "notes": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Save a reference development time (from a datasheet or a chart) for a film, EI and developer. One per combination: use update_dev_time_ref to change it. Times from logged rolls are kept automatically; do not add those here.",
+    "name": "add_dev_time_ref"
+  },
+  {
+    "arguments": {
+      "box_iso": {
+        "description": "Films only.",
+        "maximum": 102400,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "film_type": {
+        "choices": [
+          "bw",
+          "colour",
+          "slide"
+        ],
+        "description": "Films only.",
+        "optional": true,
+        "type": "string"
+      },
+      "fixed_lens": {
+        "default": false,
+        "description": "Cameras only.",
+        "optional": true,
+        "type": "boolean"
+      },
+      "focal_max_mm": {
+        "description": "Lenses only: the long end of a zoom, in mm.",
+        "maximum": 10000,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "focal_min_mm": {
+        "description": "Lenses only, in mm.",
+        "maximum": 10000,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "kind": {
+        "choices": [
+          "cameras",
+          "lenses",
+          "developers",
+          "filters",
+          "films",
+          "formats"
+        ],
+        "description": "What to add.",
+        "type": "string"
+      },
+      "max_aperture": {
+        "above": 0,
+        "description": "Lenses only: f-number, e.g. 1.4.",
+        "optional": true,
+        "type": "number"
+      },
+      "mount": {
+        "description": "Cameras and lenses: the lens mount.",
+        "maxLength": 100,
+        "minLength": 1,
+        "optional": true,
+        "type": "string"
+      },
+      "name": {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+      },
+      "notes": {
+        "description": "Cameras and lenses only.",
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Add a camera, lens, developer, filter, film or format to the lists. Films need film_type and box_iso. Cameras and lenses are added as owned; a lens can have its focal length (a zoom gives both ends) and maximum aperture. Items can be archived in the app but never deleted.",
+    "name": "add_reference_item"
+  },
+  {
+    "arguments": {
+      "whole_years": {
+        "default": false,
+        "description": "Count finished years in full, not to today's date.",
+        "optional": true,
+        "type": "boolean"
+      }
+    },
+    "description": "Compare this year with up to four before it, newest first. Rolls, films and cameras used, months, and counts per film, camera, developer, format, type and source. `counts` follows the order of `years`; `change` is this year less last. By default every year is counted to today's date; whole_years counts finished years in full.",
+    "name": "compare_years"
+  },
+  {
+    "arguments": {
+      "bought_on": {
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "cost_pence": {
+        "maximum": 100000000,
+        "minimum": 0,
+        "optional": true,
+        "type": "integer"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "label": {
+        "maxLength": 100,
+        "minLength": 1,
+        "type": "string"
+      },
+      "length_mm": {
+        "description": "Millimetres.",
+        "maximum": 1000000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "notes": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "supplier": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "used_before_mm": {
+        "default": 0,
+        "description": "Used before tracking.",
+        "maximum": 1000000,
+        "minimum": 0,
+        "optional": true,
+        "type": "integer"
+      }
+    },
+    "description": "Add a bulk film spool. Lengths are millimetres (30.5 m is 30500), money is pence.",
+    "name": "create_bulk_roll"
+  },
+  {
+    "arguments": {},
+    "description": "Bulk film spools with length used and left, cassettes loaded, exposures left and cost. Lengths are millimetres and money is pence, as exact integers.",
+    "name": "get_bulk_rolls"
+  },
+  {
+    "arguments": {},
+    "description": "Each camera with the date it was last used (null if never), to spot idle cameras.",
+    "name": "get_camera_idle"
+  },
+  {
+    "arguments": {
+      "developer": {
+        "description": "Developer name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "ei": {
+        "above": 0,
+        "description": "Exposure index the film was shot at.",
+        "optional": true,
+        "type": "number"
+      },
+      "film": {
+        "description": "Film name or id.",
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Development times used before, grouped by film, EI and developer, newest first. Use it to choose a time for a roll. A hand-entered reference time may be attached.",
+    "name": "get_dev_times"
+  },
+  {
+    "arguments": {
+      "status": {
+        "choices": [
+          "owned",
+          "sold",
+          "given_away",
+          "broken",
+          "all"
+        ],
+        "default": "owned",
+        "description": "owned (default), sold, given_away, broken, or all.",
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "The cameras and lenses owned (or sold, given away, broken), sorted by mount then name. Each item has its mount and notes; lenses also have focal_min_mm, focal_max_mm (null for a prime) and max_aperture (the f-number). Owned gear that is archived (not used for logging) is still listed as owned.",
+    "name": "get_inventory"
+  },
+  {
+    "arguments": {},
+    "description": "Film that is developed regularly and close to running out, with the figures behind it. A film appears when at least 3 rolls were developed in the last 365 days and the rolls left would last 90 days or less at that pace. Shows rolls left, rolls developed and days of stock. `on_bulk_spool` means a 35mm bulk spool of that film exists, so loading cassettes (record_bulk_load) may be the fix rather than buying more.",
+    "name": "get_low_stock"
+  },
+  {
+    "arguments": {
+      "period": {
+        "choices": [
+          "year",
+          "last12"
+        ],
+        "default": "year",
+        "description": "'year' for this year so far, 'last12' for 12 months.",
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Rolls developed this year or in the last 12 months, by month, with breakdowns. `previous_total` is the period before: the same dates last year, or the 12 months before.",
+    "name": "get_period_stats"
+  },
+  {
+    "arguments": {},
+    "description": "Film spend per year: purchases and bulk film in pence, rolls developed and cost per roll. Cost per roll is that year's spend divided by that year's rolls developed.",
+    "name": "get_spend"
+  },
+  {
+    "arguments": {
+      "year": {
+        "description": "Defaults to the current year.",
+        "maximum": 2200,
+        "minimum": 1900,
+        "optional": true,
+        "type": "integer"
+      }
+    },
+    "description": "Roll counts by month, year-to-date comparison and breakdowns for one year.",
+    "name": "get_stats"
+  },
+  {
+    "arguments": {},
+    "description": "Unexposed film in the freezer: rolls on hand per film and format. Only counts cassettes and boxes, not bulk film still on a spool (see get_bulk_rolls) or rolls already in a camera (see list_loaded_rolls). Rows with zero rolls are left out.",
+    "name": "get_stock"
+  },
+  {
+    "arguments": {},
+    "description": "Film in the cameras now, and rolls shot and waiting to be developed. `finished_on` is null while the roll is still in the camera. These rolls have already left stock and are not in list_rolls until they are developed.",
+    "name": "list_loaded_rolls"
+  },
+  {
+    "arguments": {
+      "include_archived": {
+        "default": false,
+        "description": "Include retired items.",
+        "optional": true,
+        "type": "boolean"
+      },
+      "kind": {
+        "choices": [
+          "cameras",
+          "lenses",
+          "developers",
+          "filters",
+          "films",
+          "formats"
+        ],
+        "description": "cameras, lenses, developers, filters, films or formats.",
+        "type": "string"
+      }
+    },
+    "description": "List the names and ids of cameras, lenses, developers, filters, films or formats.",
+    "name": "list_reference_data"
+  },
+  {
+    "arguments": {
+      "camera": {
+        "description": "Camera name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "date_from": {
+        "description": "Earliest development date.",
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "date_to": {
+        "description": "Latest development date.",
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "developer": {
+        "description": "Developer name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "film": {
+        "description": "Film name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "limit": {
+        "default": 50,
+        "description": "Page size.",
+        "maximum": 200,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "description": "Matches to skip, for later pages.",
+        "minimum": 0,
+        "optional": true,
+        "type": "integer"
+      },
+      "q": {
+        "description": "Text to find in subject or notes.",
+        "maxLength": 200,
+        "optional": true,
+        "type": "string"
+      },
+      "source": {
+        "choices": [
+          "factory",
+          "bulk"
+        ],
+        "description": "'bulk' for hand-rolled cassettes, 'factory' for boxed film.",
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "List developed rolls, newest development date first, with optional filters. Each roll includes camera, lens, film, developer, EI, development time and the stops over or under the film's box ISO. `total` counts all matches, not just this page.",
+    "name": "list_rolls"
+  },
+  {
+    "arguments": {
+      "date_from": {
+        "description": "Earliest date.",
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "date_to": {
+        "description": "Latest date.",
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "film": {
+        "description": "Film name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "format": {
+        "description": "Format name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "kind": {
+        "choices": [
+          "purchase",
+          "bulk_load",
+          "given_away",
+          "adjustment",
+          "opening"
+        ],
+        "description": "One kind of entry; 'purchase' for what was bought.",
+        "optional": true,
+        "type": "string"
+      },
+      "limit": {
+        "default": 50,
+        "description": "Page size.",
+        "maximum": 200,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "description": "Matches to skip, for later pages.",
+        "minimum": 0,
+        "optional": true,
+        "type": "integer"
+      }
+    },
+    "description": "Stock history, newest first: purchases (with cost in pence and supplier), cassettes loaded from bulk, film given away, recounts and opening stock. Rolls used by development are not here; see list_rolls. `rolls` is negative when stock went down. `total` counts all matches, not just this page.",
+    "name": "list_stock_movements"
+  },
+  {
+    "arguments": {
+      "camera": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "counts_against_stock": {
+        "default": true,
+        "description": "False for film that was already out of the recorded stock.",
+        "optional": true,
+        "type": "boolean"
+      },
+      "ei": {
+        "above": 0,
+        "description": "Exposure index it will be shot at.",
+        "type": "number"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "format": {
+        "default": "35mm",
+        "description": "Format name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "keep_current": {
+        "default": false,
+        "description": "True to keep the roll already in the camera in use (a second back).",
+        "optional": true,
+        "type": "boolean"
+      },
+      "loaded_on": {
+        "description": "Date it went into the camera.",
+        "format": "date",
+        "type": "string"
+      },
+      "notes": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      },
+      "source": {
+        "choices": [
+          "factory",
+          "bulk"
+        ],
+        "default": "factory",
+        "description": "'bulk' if hand-rolled.",
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Record a roll of film going into a camera. Takes one roll from stock, and fails if none is recorded. Any roll already in that camera is marked finished and waits to be developed, unless keep_current is true. This is not for winding cassettes from a bulk spool: use record_bulk_load for that.",
+    "name": "load_camera"
+  },
+  {
+    "arguments": {
+      "camera": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "counts_against_stock": {
+        "default": true,
+        "description": "False for an old roll that must not be taken from stock. A loaded roll keeps the choice made when it was loaded.",
+        "optional": true,
+        "type": "boolean"
+      },
+      "dev_date": {
+        "description": "Date the roll was developed.",
+        "format": "date",
+        "type": "string"
+      },
+      "dev_time_min": {
+        "above": 0,
+        "description": "Minutes.",
+        "optional": true,
+        "type": "number"
+      },
+      "developer": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "ei": {
+        "above": 0,
+        "description": "Exposure index it was shot at.",
+        "type": "number"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "filter": {
+        "description": "Filter name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "format": {
+        "default": "35mm",
+        "description": "Format name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "lenses": {
+        "description": "Lens names or ids in the order used (main lens first; several if the lens was changed mid-roll). [] or ['none'] for a fixed-lens camera.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 10,
+        "optional": true,
+        "type": "array"
+      },
+      "loaded_roll": {
+        "description": "Id from list_loaded_rolls when this roll was loaded in Darkroom, or 'none' for a different roll that happens to match one.",
+        "optional": true,
+        "type": "string"
+      },
+      "notes": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      },
+      "source": {
+        "choices": [
+          "factory",
+          "bulk"
+        ],
+        "description": "'bulk' if hand-rolled. Defaults to the loaded roll's, or factory.",
+        "optional": true,
+        "type": "string"
+      },
+      "subject": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Log a developed roll. Uses one roll of stock, and fails if none is recorded. Check list_loaded_rolls first. A roll that was loaded has already left stock: pass its id as loaded_roll, which also brings its notes, and it leaves the loaded list. If it fails for stock, tell the user and offer record_purchase or record_stock_adjustment rather than guessing.",
+    "name": "log_roll"
+  },
+  {
+    "arguments": {},
+    "description": "Check that the Darkroom MCP server is reachable.",
+    "name": "ping"
+  },
+  {
+    "arguments": {
+      "bulk_roll": {
+        "description": "Spool label or id; see get_bulk_rolls.",
+        "type": "string"
+      },
+      "exposures_per_cassette": {
+        "default": 36,
+        "maximum": 100,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "notes": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "occurred_on": {
+        "format": "date",
+        "type": "string"
+      },
+      "rolls": {
+        "description": "Cassettes loaded.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "description": "Record cassettes loaded from a bulk spool: uses spool length and adds 35mm stock.",
+    "name": "record_bulk_load"
+  },
+  {
+    "arguments": {
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "format": {
+        "default": "35mm",
+        "description": "Format name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "notes": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "occurred_on": {
+        "format": "date",
+        "type": "string"
+      },
+      "rolls": {
+        "description": "How many rolls, positive.",
+        "maximum": 10000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "description": "Record rolls given away or lost: removes them from stock. Fails if there are too few.",
+    "name": "record_given_away"
+  },
+  {
+    "arguments": {
+      "cost_pence": {
+        "description": "Receipt total in pence.",
+        "maximum": 100000000,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "format": {
+        "default": "35mm",
+        "description": "Format name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "notes": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "occurred_on": {
+        "format": "date",
+        "type": "string"
+      },
+      "rolls": {
+        "maximum": 10000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "supplier": {
+        "maxLength": 200,
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Record film bought: adds rolls to stock. Money is whole pence (£12.50 is 1250).",
+    "name": "record_purchase"
+  },
+  {
+    "arguments": {
+      "counted": {
+        "description": "Rolls actually counted.",
+        "maximum": 100000,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "type": "string"
+      },
+      "format": {
+        "default": "35mm",
+        "description": "Format name or id.",
+        "optional": true,
+        "type": "string"
+      },
+      "notes": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "occurred_on": {
+        "format": "date",
+        "type": "string"
+      }
+    },
+    "description": "Set stock for one film and format to a counted figure (a recount). The server works out the difference. Refused if the count equals the recorded stock.",
+    "name": "record_stock_adjustment"
+  },
+  {
+    "arguments": {
+      "bought_on": {
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "bulk_roll": {
+        "description": "Spool label or id.",
+        "type": "string"
+      },
+      "cost_pence": {
+        "maximum": 100000000,
+        "minimum": 0,
+        "optional": true,
+        "type": "integer"
+      },
+      "finished": {
+        "description": "Mark the spool used up.",
+        "optional": true,
+        "type": "boolean"
+      },
+      "label": {
+        "maxLength": 100,
+        "minLength": 1,
+        "optional": true,
+        "type": "string"
+      },
+      "length_mm": {
+        "maximum": 1000000,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "notes": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "supplier": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "used_before_mm": {
+        "maximum": 1000000,
+        "minimum": 0,
+        "optional": true,
+        "type": "integer"
+      }
+    },
+    "description": "Change a bulk spool. Only the fields you pass change.",
+    "name": "update_bulk_roll"
+  },
+  {
+    "arguments": {
+      "minutes": {
+        "above": 0,
+        "optional": true,
+        "type": "number"
+      },
+      "notes": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      },
+      "ref_id": {
+        "description": "reference.id from get_dev_times.",
+        "format": "uuid",
+        "type": "string"
+      }
+    },
+    "description": "Change the minutes or notes of a saved reference time.",
+    "name": "update_dev_time_ref"
+  },
+  {
+    "arguments": {
+      "focal_max_mm": {
+        "description": "Lenses only: the long end of a zoom, in mm.",
+        "maximum": 10000,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "focal_min_mm": {
+        "description": "Lenses only, in mm.",
+        "maximum": 10000,
+        "minimum": 1,
+        "optional": true,
+        "type": "integer"
+      },
+      "item": {
+        "description": "Name (any case) or id; see get_inventory.",
+        "type": "string"
+      },
+      "kind": {
+        "choices": [
+          "cameras",
+          "lenses"
+        ],
+        "description": "cameras or lenses.",
+        "type": "string"
+      },
+      "max_aperture": {
+        "above": 0,
+        "description": "Lenses only: f-number, e.g. 1.4.",
+        "optional": true,
+        "type": "number"
+      },
+      "mount": {
+        "maxLength": 100,
+        "minLength": 1,
+        "optional": true,
+        "type": "string"
+      },
+      "name": {
+        "maxLength": 100,
+        "minLength": 1,
+        "optional": true,
+        "type": "string"
+      },
+      "notes": {
+        "maxLength": 2000,
+        "optional": true,
+        "type": "string"
+      },
+      "status": {
+        "choices": [
+          "owned",
+          "sold",
+          "given_away",
+          "broken"
+        ],
+        "description": "Ownership. Anything but owned also archives the item.",
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Change a camera or lens in the inventory: mark it sold, given away, broken or owned again, or set its mount, notes or (lenses) focal length and maximum aperture. Pass only what changes; a field left out (or null) is unchanged, so clearing a field is done in the app. Marking an item anything but owned archives it, so it no longer appears when logging rolls; old rolls keep it. Marking it owned again unarchives it.",
+    "name": "update_gear"
+  },
+  {
+    "arguments": {
+      "camera": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "optional": true,
+        "type": "string"
+      },
+      "clear": {
+        "description": "Fields to empty. Clearing finished_on puts it back in the camera.",
+        "items": {
+          "choices": [
+            "finished_on",
+            "notes"
+          ],
+          "type": "string"
+        },
+        "optional": true,
+        "type": "array"
+      },
+      "counts_against_stock": {
+        "description": "Whether this roll is taken from stock.",
+        "optional": true,
+        "type": "boolean"
+      },
+      "ei": {
+        "above": 0,
+        "optional": true,
+        "type": "number"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "optional": true,
+        "type": "string"
+      },
+      "finished_on": {
+        "description": "Date it came out of the camera, shot.",
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "format": {
+        "optional": true,
+        "type": "string"
+      },
+      "loaded_on": {
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "loaded_roll_id": {
+        "description": "From list_loaded_rolls.",
+        "format": "uuid",
+        "type": "string"
+      },
+      "notes": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      },
+      "source": {
+        "choices": [
+          "factory",
+          "bulk"
+        ],
+        "description": "Where the cassette came from.",
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Change a loaded roll, or mark it finished. Only the fields you pass change. To record its development use log_roll with loaded_roll. Removing one is done in the app.",
+    "name": "update_loaded_roll"
+  },
+  {
+    "arguments": {
+      "camera": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "optional": true,
+        "type": "string"
+      },
+      "clear": {
+        "description": "Fields to empty. Lenses are cleared with lenses: [].",
+        "items": {
+          "choices": [
+            "filter",
+            "subject",
+            "notes",
+            "dev_time_min"
+          ],
+          "type": "string"
+        },
+        "optional": true,
+        "type": "array"
+      },
+      "counts_against_stock": {
+        "description": "Whether this roll is taken from stock.",
+        "optional": true,
+        "type": "boolean"
+      },
+      "dev_date": {
+        "format": "date",
+        "optional": true,
+        "type": "string"
+      },
+      "dev_time_min": {
+        "above": 0,
+        "optional": true,
+        "type": "number"
+      },
+      "developer": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "optional": true,
+        "type": "string"
+      },
+      "ei": {
+        "above": 0,
+        "optional": true,
+        "type": "number"
+      },
+      "film": {
+        "description": "Name (any case) or id; see list_reference_data.",
+        "optional": true,
+        "type": "string"
+      },
+      "filter": {
+        "optional": true,
+        "type": "string"
+      },
+      "format": {
+        "optional": true,
+        "type": "string"
+      },
+      "lenses": {
+        "description": "Lens names or ids in the order used (main lens first; several if the lens was changed mid-roll). [] or ['none'] for a fixed-lens camera.",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 10,
+        "optional": true,
+        "type": "array"
+      },
+      "notes": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      },
+      "roll_id": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "source": {
+        "choices": [
+          "factory",
+          "bulk"
+        ],
+        "description": "Where the cassette came from.",
+        "optional": true,
+        "type": "string"
+      },
+      "subject": {
+        "maxLength": 5000,
+        "optional": true,
+        "type": "string"
+      }
+    },
+    "description": "Change fields of a logged roll. Only the fields you pass change. A field left out (or null) is unchanged; to empty one, name it in `clear`.",
+    "name": "update_roll"
+  }
+]

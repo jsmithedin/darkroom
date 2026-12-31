@@ -51,6 +51,9 @@ class Transport(httpx.BaseTransport):
         onward = httpx.Request(request.method, url, headers=request.headers, stream=request.stream)
         return self._inner.handle_request(onward)
 
+# A refusal worded by the library that read the arguments, not by us.
+MALFORMED = re.compile("validation error|unknown variant|Field required|Input should be")
+
 
 class Story:
     def __init__(self, address: str) -> None:
@@ -157,7 +160,7 @@ class Story:
         for block in kept.get("content", []):
             with suppress(ValueError):
                 block["text"] = json.loads(block["text"])  # layout does not matter
-            if kept.get("isError") and "validation error" in str(block["text"]):
+            if kept.get("isError") and MALFORMED.search(str(block["text"])):
                 block["text"] = "malformed"
         self.answers[label] = kept
         return result.get("structuredContent")
@@ -752,7 +755,7 @@ def dev_times(s: Story, g: dict[str, str]) -> None:
 def tools(s: Story, g: dict[str, str], spools: dict[str, str]) -> None:
     listed = s.rpc(s.reader, "tools/list", {})["result"]["tools"]
     for tool in listed:
-        s.answers[f"tool list: {tool['name']}"] = tool.get("description")
+        s.answers[f"tool list: {tool['name']}"] = " ".join(tool["description"].split())
     t = s.tool
     t("ping")
     # reading

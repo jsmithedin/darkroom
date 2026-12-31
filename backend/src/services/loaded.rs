@@ -32,6 +32,7 @@ pub struct LoadedRoll {
     pub camera: ItemRef,
     pub film: RollFilm,
     pub format: ItemRef,
+    #[schemars(with = "f64")]
     pub ei: Decimal,
     pub loaded_on: NaiveDate,
     /// Empty while it is in the camera.
@@ -89,8 +90,25 @@ fn missing() -> AppError {
     AppError::NotFound(message.into())
 }
 
-async fn get(db: impl PgExecutor<'_>, id: Uuid) -> Result<LoadedRoll> {
+pub async fn get(db: impl PgExecutor<'_>, id: Uuid) -> Result<LoadedRoll> {
     loaded!("WHERE r.id = $1", id).fetch_optional(db).await?.ok_or_else(missing)
+}
+
+/// The loaded roll most likely to be one just developed: the longest wait, then the first loaded.
+pub async fn find_match(
+    pool: &PgPool,
+    camera_id: Uuid,
+    film_id: Uuid,
+    format_id: Uuid,
+) -> Result<Option<LoadedRoll>> {
+    let likeliest = loaded!(
+        "WHERE r.camera_id = $1 AND r.film_id = $2 AND r.format_id = $3
+         ORDER BY r.finished_on NULLS LAST, r.loaded_on, r.created_at, r.id LIMIT 1",
+        camera_id,
+        film_id,
+        format_id,
+    );
+    Ok(likeliest.fetch_optional(pool).await?)
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -114,27 +132,27 @@ pub struct NewLoad {
 }
 
 /// Only the fields sent change. A `finished_on` of `null` puts the roll back in the camera.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LoadedChange {
     #[serde(default, deserialize_with = "not_null")]
-    camera_id: Option<Uuid>,
+    pub camera_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    film_id: Option<Uuid>,
+    pub film_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    format_id: Option<Uuid>,
+    pub format_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    ei: Option<Ei>,
+    pub ei: Option<Ei>,
     #[serde(default, deserialize_with = "not_null")]
-    loaded_on: Option<NaiveDate>,
+    pub loaded_on: Option<NaiveDate>,
     #[serde(default)]
-    finished_on: Patch<NaiveDate>,
+    pub finished_on: Patch<NaiveDate>,
     #[serde(default, deserialize_with = "not_null")]
-    source: Option<Source>,
+    pub source: Option<Source>,
     #[serde(default, deserialize_with = "not_null")]
-    counts_against_stock: Option<Flag>,
+    pub counts_against_stock: Option<Flag>,
     #[serde(default)]
-    notes: Patch<Notes>,
+    pub notes: Patch<Notes>,
 }
 
 impl Check for NewLoad {}

@@ -17,3 +17,11 @@ Checked 2026-12-31 with Claude Code 2.1.358 and the finished OAuth server, with 
 **It works.** `claude mcp login`, with no header set, found the server from the 401 on `/mcp`, registered itself, and opened the consent page for `films:read films:write`. After sign-in and "Allow access" it traded the code for tokens and showed the server as connected. Its redirect address is `http://localhost:<port>/callback`, with a new port each time.
 
 The sign-in cookies are always `Secure`, as before. Chrome accepts those from `http://localhost`; some other clients do not, so test a local server with Chrome.
+
+## The finished tools
+
+Checked 2026-12-31 with Claude Code 2.1.358 and a throwaway database. Claude recorded a purchase, read the stock back, and passed on the reason when giving away 50 rolls was refused. The purchase showed up in Activity.
+
+- **One list for everything.** `backend/tests/api/tools.json` holds each tool's name, description and arguments. A test compares it with the server, so a change to a tool shows up in review.
+- **A misspelt argument is refused by name.** The Python app ignored it, which could hide a filter that did nothing.
+- **Every tool publishes the shape of its answer**, and the answers were checked against it.

@@ -25,8 +25,10 @@ use crate::{
 pub struct Reference {
     pub id: Uuid,
     pub film: FilmRef,
+    #[schemars(with = "f64")]
     pub ei: Decimal,
     pub developer: ItemRef,
+    #[schemars(with = "f64")]
     pub minutes: Decimal,
     pub notes: Option<String>,
 }
@@ -35,6 +37,7 @@ pub struct Reference {
 pub struct Entry {
     pub roll_id: Uuid,
     pub dev_date: NaiveDate,
+    #[schemars(with = "f64")]
     pub minutes: Decimal,
 }
 
@@ -42,6 +45,7 @@ pub struct Entry {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Group {
     pub film: FilmRef,
+    #[schemars(with = "f64")]
     pub ei: Decimal,
     pub developer: ItemRef,
     /// What was logged, newest first.
@@ -160,19 +164,19 @@ pub struct NewReference {
 }
 
 /// Only the fields sent change; `null` clears the notes.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ReferenceChange {
     #[serde(default, deserialize_with = "not_null")]
-    film_id: Option<Uuid>,
+    pub film_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    ei: Option<Ei>,
+    pub ei: Option<Ei>,
     #[serde(default, deserialize_with = "not_null")]
-    developer_id: Option<Uuid>,
+    pub developer_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    minutes: Option<DevTime>,
+    pub minutes: Option<DevTime>,
     #[serde(default)]
-    notes: Patch<Notes>,
+    pub notes: Patch<Notes>,
 }
 
 impl Check for NewReference {}

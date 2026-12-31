@@ -202,7 +202,7 @@ async fn activity_lists_what_tokens_and_apps_changed_and_not_the_browser() {
     assert_eq!(rest_write(pool, &browser, "log_roll", "roll", roll.clone()).await.unwrap(), roll);
     assert_eq!(rest_write(pool, &pat, "log_roll", "roll", roll.clone()).await.unwrap(), roll);
     rest_write(pool, &pat, "update_settings", "settings", json!({ "leader_mm": 1 })).await.unwrap();
-    record(pool, &claude, "load_camera", "loaded_roll", Some(id), &json!({})).await.unwrap();
+    record(pool, &claude, "load_camera", "loaded_roll", &json!({ "id": id })).await.unwrap();
 
     let reader = app.token("films:read").await;
     let page = app.get(&reader, "/api/audit-events").await.json();

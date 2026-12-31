@@ -98,6 +98,12 @@ pub async fn list(pool: &PgPool, include_finished: bool) -> Result<Vec<BulkRoll>
     Ok(spools.fetch_all(pool).await?)
 }
 
+/// The id of a spool by its label in any case.
+pub async fn id_of(pool: &PgPool, label: &str) -> Result<Option<Uuid>> {
+    let id = sqlx::query_scalar!("SELECT id FROM bulk_rolls WHERE label = $1::citext", label as _);
+    Ok(id.fetch_optional(pool).await?)
+}
+
 pub async fn get(pool: &PgPool, id: Uuid) -> Result<BulkRoll> {
     spools!("WHERE b.id = $1", id).fetch_optional(pool).await?.ok_or_else(missing)
 }
@@ -128,27 +134,27 @@ pub struct NewBulkRoll {
 }
 
 /// Only the fields sent change; `null` clears those that can be empty.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BulkRollChange {
     #[serde(default, deserialize_with = "not_null")]
-    label: Option<Label>,
+    pub label: Option<Label>,
     #[serde(default, deserialize_with = "not_null")]
-    film_id: Option<Uuid>,
+    pub film_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    length_mm: Option<Length>,
+    pub length_mm: Option<Length>,
     #[serde(default)]
-    cost_pence: Patch<Pence>,
+    pub cost_pence: Patch<Pence>,
     #[serde(default)]
-    supplier: Patch<Text<2000>>,
+    pub supplier: Patch<Text<2000>>,
     #[serde(default)]
-    bought_on: Patch<NaiveDate>,
+    pub bought_on: Patch<NaiveDate>,
     #[serde(default, deserialize_with = "not_null")]
-    used_before_mm: Option<Used>,
+    pub used_before_mm: Option<Used>,
     #[serde(default, deserialize_with = "not_null")]
-    finished: Option<Flag>,
+    pub finished: Option<Flag>,
     #[serde(default)]
-    notes: Patch<Text<2000>>,
+    pub notes: Patch<Text<2000>>,
 }
 
 impl Check for NewBulkRoll {}

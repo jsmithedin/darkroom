@@ -60,8 +60,10 @@ pub struct Roll {
     pub lenses: Vec<ItemRef>,
     pub format: ItemRef,
     pub film: RollFilm,
+    #[schemars(with = "f64")]
     pub ei: Decimal,
     pub developer: ItemRef,
+    #[schemars(with = "Option<f64>")]
     pub dev_time_min: Option<Decimal>,
     pub filter: Option<ItemRef>,
     pub subject: Option<String>,
@@ -215,7 +217,7 @@ pub async fn last_of(pool: &PgPool, camera_id: Uuid) -> Result<Roll> {
 }
 
 /// Lenses in order, the main one first; none if there is nothing to say.
-#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(try_from = "Vec<Uuid>")]
 #[schemars(extend("maxItems" = 10, "uniqueItems" = true))]
 pub struct Lenses(Vec<Uuid>);
@@ -264,35 +266,35 @@ pub struct NewRoll {
 
 /// Only the fields sent change; `null` clears those that can be empty. `lens_ids` replaces the
 /// whole list.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RollChange {
     #[serde(default, deserialize_with = "not_null")]
-    dev_date: Option<NaiveDate>,
+    pub dev_date: Option<NaiveDate>,
     #[serde(default, deserialize_with = "not_null")]
-    camera_id: Option<Uuid>,
+    pub camera_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    lens_ids: Option<Lenses>,
+    pub lens_ids: Option<Lenses>,
     #[serde(default, deserialize_with = "not_null")]
-    format_id: Option<Uuid>,
+    pub format_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    film_id: Option<Uuid>,
+    pub film_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
-    ei: Option<Ei>,
+    pub ei: Option<Ei>,
     #[serde(default, deserialize_with = "not_null")]
-    developer_id: Option<Uuid>,
+    pub developer_id: Option<Uuid>,
     #[serde(default)]
-    dev_time_min: Patch<DevTime>,
+    pub dev_time_min: Patch<DevTime>,
     #[serde(default)]
-    filter_id: Patch<Uuid>,
+    pub filter_id: Patch<Uuid>,
     #[serde(default)]
-    subject: Patch<Notes>,
+    pub subject: Patch<Notes>,
     #[serde(default)]
-    notes: Patch<Notes>,
+    pub notes: Patch<Notes>,
     #[serde(default, deserialize_with = "not_null")]
-    source: Option<Source>,
+    pub source: Option<Source>,
     #[serde(default, deserialize_with = "not_null")]
-    counts_against_stock: Option<Flag>,
+    pub counts_against_stock: Option<Flag>,
 }
 
 impl Check for NewRoll {}

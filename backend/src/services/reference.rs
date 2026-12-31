@@ -74,6 +74,23 @@ pub(super) async fn find(
     Ok(item.fetch_optional(db).await?.map(|item| (item.name, item.archived_at)))
 }
 
+/// The id of an item, archived or not, by its name in any case.
+pub async fn id_of(pool: &PgPool, kind: RefKind, name: &str) -> Result<Option<Uuid>> {
+    let id = sqlx::query_scalar!(
+        r#"SELECT id AS "id!" FROM (
+               SELECT 'cameras' AS kind, id, name FROM cameras
+               UNION ALL SELECT 'lenses', id, name FROM lenses
+               UNION ALL SELECT 'developers', id, name FROM developers
+               UNION ALL SELECT 'filters', id, name FROM filters
+               UNION ALL SELECT 'films', id, name FROM films
+               UNION ALL SELECT 'formats', id, name FROM formats
+           ) items WHERE kind = $1 AND name = $2::citext"#,
+        kind.as_str(),
+        name as _,
+    );
+    Ok(id.fetch_optional(pool).await?)
+}
+
 /// The item must exist; it may be archived.
 pub(super) async fn require(db: &mut PgConnection, kind: RefKind, id: Uuid) -> Result<()> {
     let found = find(db, kind, id).await?;
@@ -297,7 +314,7 @@ macro_rules! table {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewNamed {
-    name: Label,
+    pub name: Label,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -393,9 +410,9 @@ pub struct Film {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewFilm {
-    name: Label,
-    r#type: FilmType,
-    box_iso: BoxIso,
+    pub name: Label,
+    pub r#type: FilmType,
+    pub box_iso: BoxIso,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -481,30 +498,30 @@ pub struct Camera {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewCamera {
-    name: Label,
+    pub name: Label,
     #[serde(default)]
-    status: Status,
+    pub status: Status,
     #[serde(default)]
-    mount: Option<Label>,
+    pub mount: Option<Label>,
     #[serde(default)]
-    notes: Option<Text<2000>>,
+    pub notes: Option<Text<2000>>,
     #[serde(default)]
-    fixed_lens: Flag,
+    pub fixed_lens: Flag,
 }
 
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CameraChange {
     #[serde(default)]
-    name: Option<Label>,
+    pub name: Option<Label>,
     #[serde(default)]
-    status: Option<Status>,
+    pub status: Option<Status>,
     #[serde(default)]
-    mount: Patch<Label>,
+    pub mount: Patch<Label>,
     #[serde(default)]
-    notes: Patch<Text<2000>>,
+    pub notes: Patch<Text<2000>>,
     #[serde(default)]
-    fixed_lens: Option<Flag>,
+    pub fixed_lens: Option<Flag>,
 }
 
 impl Check for NewCamera {}
@@ -586,6 +603,7 @@ pub struct Lens {
     pub notes: Option<String>,
     pub focal_min_mm: Option<i32>,
     pub focal_max_mm: Option<i32>,
+    #[schemars(with = "Option<f64>")]
     pub max_aperture: Option<Decimal>,
 }
 
@@ -593,38 +611,38 @@ pub struct Lens {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewLens {
-    name: Label,
+    pub name: Label,
     #[serde(default)]
-    status: Status,
+    pub status: Status,
     #[serde(default)]
-    mount: Option<Label>,
+    pub mount: Option<Label>,
     #[serde(default)]
-    notes: Option<Text<2000>>,
+    pub notes: Option<Text<2000>>,
     #[serde(default)]
-    focal_min_mm: Option<Focal>,
+    pub focal_min_mm: Option<Focal>,
     #[serde(default)]
-    focal_max_mm: Option<Focal>,
+    pub focal_max_mm: Option<Focal>,
     #[serde(default)]
-    max_aperture: Option<Aperture>,
+    pub max_aperture: Option<Aperture>,
 }
 
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LensChange {
     #[serde(default)]
-    name: Option<Label>,
+    pub name: Option<Label>,
     #[serde(default)]
-    status: Option<Status>,
+    pub status: Option<Status>,
     #[serde(default)]
-    mount: Patch<Label>,
+    pub mount: Patch<Label>,
     #[serde(default)]
-    notes: Patch<Text<2000>>,
+    pub notes: Patch<Text<2000>>,
     #[serde(default)]
-    focal_min_mm: Patch<Focal>,
+    pub focal_min_mm: Patch<Focal>,
     #[serde(default)]
-    focal_max_mm: Patch<Focal>,
+    pub focal_max_mm: Patch<Focal>,
     #[serde(default)]
-    max_aperture: Patch<Aperture>,
+    pub max_aperture: Patch<Aperture>,
 }
 
 impl Check for NewLens {}
@@ -716,7 +734,7 @@ impl Item for Lens {
 
 // The inventory.
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum InventoryStatus {
     #[default]

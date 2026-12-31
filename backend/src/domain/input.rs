@@ -6,10 +6,10 @@ use std::{borrow::Cow, fmt, marker::PhantomData, str::FromStr};
 
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
-use serde::{Deserialize, Deserializer, de};
+use serde::{Deserialize, Deserializer, Serialize, de};
 
 /// A whole number from `MIN` to `MAX`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct Int<const MIN: i32, const MAX: i32>(i32);
 
 impl<const MIN: i32, const MAX: i32> Int<MIN, MAX> {
@@ -23,6 +23,13 @@ impl<const MIN: i32, const MAX: i32> Int<MIN, MAX> {
     #[must_use]
     pub fn get(self) -> i32 {
         self.0
+    }
+
+    /// The same number below zero, in the range that mirrors this one.
+    #[must_use]
+    pub fn negated<const LEAST: i32, const MOST: i32>(self) -> Int<LEAST, MOST> {
+        const { assert!(LEAST == -MAX && MOST == -MIN) }
+        Int(-self.0)
     }
 }
 
@@ -118,7 +125,7 @@ fn number<'de, D: Deserializer<'de>>(
 }
 
 /// Yes or no, which may arrive as text or as 1 and 0, as in a query string.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct Flag(pub bool);
 
 impl Flag {
@@ -203,6 +210,14 @@ impl<'de, const MAX: usize> Deserialize<'de> for Name<MAX> {
             return Err(de::Error::custom("String should have at least 1 character"));
         }
         Ok(Self(name))
+    }
+}
+
+impl<const MAX: usize> TryFrom<String> for Text<MAX> {
+    type Error = de::value::Error;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        text(value, MAX).map(Self)
     }
 }
 
