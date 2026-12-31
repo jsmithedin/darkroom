@@ -15,17 +15,21 @@ pub struct Page<T> {
     pub offset: i32,
 }
 
+pub type Limit = Int<1, 200>;
+pub type Offset = Int<0, { i32::MAX }>;
+
+impl Default for Limit {
+    fn default() -> Self {
+        Self::fixed::<50>()
+    }
+}
+
 /// Which part.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(default)]
 pub struct Slice {
-    #[serde(default = "fifty")]
-    pub limit: Int<1, 200>,
-    #[serde(default)]
-    pub offset: Int<0, { i32::MAX }>,
+    pub limit: Limit,
+    pub offset: Offset,
 }
 
 impl Check for Slice {}
-
-fn fifty() -> Int<1, 200> {
-    Int::fixed::<50>()
-}

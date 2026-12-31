@@ -217,6 +217,19 @@ impl TestApp {
         self.call(who, "DELETE", path, "").await
     }
 
+    /// Adds a film and returns its id.
+    pub(crate) async fn film(&self, name: &str, kind: &str) -> String {
+        let film =
+            "INSERT INTO films (name, type, box_iso) VALUES ($1, $2, 400) RETURNING id::text";
+        sqlx::query_scalar(film).bind(name).bind(kind).fetch_one(&self.db.pool).await.unwrap()
+    }
+
+    /// The id of one of the formats that every database starts with.
+    pub(crate) async fn format(&self, name: &str) -> String {
+        let format = "SELECT id::text FROM formats WHERE name = $1::citext";
+        sqlx::query_scalar(format).bind(name).fetch_one(&self.db.pool).await.unwrap()
+    }
+
     /// A new personal access token.
     pub(crate) async fn pat(&self, scope: &str) -> String {
         let raw = format!("drk_{}", Uuid::new_v4().simple());

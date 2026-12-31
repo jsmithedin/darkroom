@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT film_id FROM bulk_rolls WHERE id = $1 FOR SHARE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "film_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "14c5ab42a36818111a5ae7f0c5fc326d725f80731177c3965a740bb6adff50f3"
+}

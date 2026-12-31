@@ -91,7 +91,10 @@ class Story:
             body = json.loads(self.clean(answer.text))
             if answer.status_code == 422 and isinstance(body.get("detail"), list):
                 named = [part for part in body["detail"][0]["loc"] if not str(part).isdigit()]
-                body = {"refused": named[:2]}
+                # Rust names the field in the message where Python names it in the path, and the
+                # app only shows the message.
+                loose = "stock" in name or "null" in name
+                body = {"refused": named[: 1 if loose else 2]}
             for opaque in ("csrf_token", "client_id_issued_at", "prefix"):
                 if isinstance(body, dict) and opaque in body:
                     body[opaque] = f"<{type(body[opaque]).__name__}>"

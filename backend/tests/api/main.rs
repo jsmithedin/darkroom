@@ -12,5 +12,6 @@ mod migrations;
 mod oauth;
 mod purge;
 mod reference;
+mod stock;
 mod support;
 mod tokens;

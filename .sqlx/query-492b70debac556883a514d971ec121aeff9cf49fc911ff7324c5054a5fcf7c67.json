@@ -1,0 +1,236 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.id, m.kind AS \"kind: Kind\", m.film_id, f.name AS film_name,\n                      f.type AS \"film_type: FilmType\", m.format_id, t.name AS format_name,\n                      m.occurred_on, m.rolls, m.notes, m.cost_pence, m.supplier, m.bulk_roll_id,\n                      m.exposures_per_cassette, m.metres_mm, m.counted_to, m.created_at\n               FROM stock_movements m\n               JOIN films f ON f.id = m.film_id\n               JOIN formats t ON t.id = m.format_id WHERE ($1::uuid IS NULL OR m.film_id = $1) AND ($2::uuid IS NULL OR m.format_id = $2)\n           AND ($3::varchar IS NULL OR m.kind = $3)\n           AND ($4::date IS NULL OR m.occurred_on >= $4)\n           AND ($5::date IS NULL OR m.occurred_on <= $5)\n         ORDER BY m.occurred_on DESC, m.created_at DESC, m.id\n         LIMIT $6 OFFSET $7",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind: Kind",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "film_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "film_type: FilmType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "format_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "format_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "format_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "formats",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "occurred_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "occurred_on"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "rolls",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "rolls"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "cost_pence",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "cost_pence"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "supplier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "supplier"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "bulk_roll_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "bulk_roll_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "exposures_per_cassette",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "exposures_per_cassette"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "metres_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "metres_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "counted_to",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "counted_to"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "stock_movements",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Date",
+        "Date",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "492b70debac556883a514d971ec121aeff9cf49fc911ff7324c5054a5fcf7c67"
+}

@@ -76,6 +76,20 @@ pub enum FilmType {
     Slide,
 }
 
+/// A film as other things mention it.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct FilmRef {
+    pub id: Uuid,
+    pub name: String,
+    pub r#type: FilmType,
+}
+
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct FormatRef {
+    pub id: Uuid,
+    pub name: String,
+}
+
 type Label = Name<100>;
 type BoxIso = Int<1, 102_400>;
 type Focal = Int<1, 10_000>;

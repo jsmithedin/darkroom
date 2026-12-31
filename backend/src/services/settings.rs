@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use chrono_tz::Tz;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
 use crate::{
     auth::principal::Principal,
@@ -35,12 +35,12 @@ pub struct SettingsChange {
 
 impl Check for SettingsChange {}
 
-pub async fn get(pool: &PgPool) -> Result<AppSettings> {
+pub async fn get(db: impl PgExecutor<'_>) -> Result<AppSettings> {
     let settings = sqlx::query_as!(
         AppSettings,
         "SELECT leader_mm, frame_pitch_mm, timezone, updated_at FROM settings"
     );
-    Ok(settings.fetch_one(pool).await?)
+    Ok(settings.fetch_one(db).await?)
 }
 
 pub async fn update(pool: &PgPool, who: &Principal, change: SettingsChange) -> Result<AppSettings> {

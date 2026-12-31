@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO bulk_rolls (id, label, film_id, length_mm, cost_pence, supplier, bought_on,\n                                 used_before_mm, finished, notes, created_by, updated_by)\n         VALUES ($1, $2::citext, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)\n         ON CONFLICT (id) DO UPDATE SET\n             label = excluded.label, film_id = excluded.film_id, length_mm = excluded.length_mm,\n             cost_pence = excluded.cost_pence, supplier = excluded.supplier,\n             bought_on = excluded.bought_on, used_before_mm = excluded.used_before_mm,\n             finished = excluded.finished, notes = excluded.notes,\n             updated_by = excluded.updated_by, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "Uuid",
+        "Int4",
+        "Int4",
+        "Text",
+        "Date",
+        "Int4",
+        "Bool",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1dffb5de071fcef5eeb4e844856f2a8bd139a5c47a6f6b4431e48cdeb30eb08a"
+}

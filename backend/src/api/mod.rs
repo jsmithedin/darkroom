@@ -2,6 +2,7 @@
 
 pub mod audit;
 pub mod auth;
+pub mod bulk;
 pub mod connections;
 pub mod health;
 pub mod html;
@@ -9,6 +10,7 @@ pub mod oauth;
 pub mod reference;
 pub mod route;
 pub mod settings;
+pub mod stock;
 pub mod tokens;
 
 use route::Api;
@@ -25,6 +27,8 @@ pub fn routes() -> Api {
         oauth::routes,
         reference::routes,
         settings::routes,
+        stock::routes,
+        bulk::routes,
     ]
     .into_iter()
     .fold(Api::default(), |api, add| add(api))

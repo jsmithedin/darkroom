@@ -1,0 +1,220 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT b.id, b.label, b.film_id, f.name AS film_name,\n                      f.type AS \"film_type: FilmType\", b.length_mm, b.cost_pence, b.supplier,\n                      b.bought_on, b.used_before_mm, b.finished, b.notes, b.created_at,\n                      s.leader_mm, s.frame_pitch_mm,\n                      loads.rolls AS \"cassettes_loaded!\", loads.metres_mm AS \"loaded_mm!\"\n               FROM bulk_rolls b\n               JOIN films f ON f.id = b.film_id\n               CROSS JOIN settings s\n               CROSS JOIN LATERAL (\n                   SELECT coalesce(sum(m.rolls), 0) AS rolls,\n                          coalesce(sum(m.metres_mm), 0) AS metres_mm\n                   FROM stock_movements m WHERE m.kind = 'bulk_load' AND m.bulk_roll_id = b.id\n               ) loads WHERE $1 OR NOT b.finished ORDER BY b.finished, b.label",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "film_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "film_type: FilmType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "length_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "length_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "cost_pence",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "cost_pence"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "supplier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "supplier"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "bought_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "bought_on"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "used_before_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "used_before_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "finished",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "finished"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "leader_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "leader_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "frame_pitch_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "frame_pitch_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "cassettes_loaded!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "loaded_mm!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "0a8fd3b66a33d65d7231541277144c59c0a62eb6162e6d9b534d32817e765352"
+}

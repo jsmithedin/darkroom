@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM films WHERE id = $1) AS \"film!\",\n                  EXISTS (SELECT 1 FROM formats WHERE id = $2) AS \"format!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "film!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "format!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "375ab6759f274e023efe602a0ff9558be7eedc9ddc54f97022547250765cc519"
+}

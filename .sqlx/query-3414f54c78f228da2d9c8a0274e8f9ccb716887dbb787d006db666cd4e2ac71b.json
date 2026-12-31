@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT rolls FROM stock_levels WHERE film_id = $1 AND format_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rolls",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stock_levels",
+            "name": "rolls"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "3414f54c78f228da2d9c8a0274e8f9ccb716887dbb787d006db666cd4e2ac71b"
+}
