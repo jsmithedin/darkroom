@@ -157,7 +157,7 @@ it("rejects an EI that is not a number, without calling the API", async () => {
 
 it("stock toggle is below the fold and defaults on", async () => {
   renderForm();
-  const toggle = screen.getByLabelText("Counts against stock");
+  const toggle = screen.getByRole("checkbox", { name: "Counts against stock" });
   expect(toggle).toBeChecked();
   // it comes after the fields people fill in, so it is below the fold on a phone
   for (const label of ["Camera", "Film", "EI", "Subject", "Notes"]) {
@@ -308,9 +308,9 @@ it("warns before saving a counted roll of a film with no stock", async () => {
   await choose(user, "Format", "35mm");
   await choose(user, "Film", "Tri-X");
   expect(await screen.findByText(/No Tri-X 35mm in stock/)).toBeInTheDocument();
-  await user.click(screen.getByLabelText("Counts against stock"));
+  await user.click(screen.getByRole("checkbox", { name: "Counts against stock" }));
   expect(screen.queryByText(/in stock/)).not.toBeInTheDocument();
-  await user.click(screen.getByLabelText("Counts against stock"));
+  await user.click(screen.getByRole("checkbox", { name: "Counts against stock" }));
   await choose(user, "Format", "120");
   expect(screen.queryByText(/No Tri-X/)).not.toBeInTheDocument();
 });
@@ -372,7 +372,7 @@ const loadedRoll: LoadedRoll = {
   stops_vs_box: "+2",
 };
 const posted = () => api.calls.filter((c) => c.method === "POST").at(-1)?.body;
-const stockBox = () => screen.queryByLabelText("Counts against stock");
+const stockBox = () => screen.queryByRole("checkbox", { name: "Counts against stock" });
 
 it("developing a loaded roll hides the stock box", async () => {
   serveStock(); // no Tri-X 35mm left: this roll was the last one

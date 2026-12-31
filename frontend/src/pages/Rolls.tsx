@@ -1,5 +1,10 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { type Roll, useRollPages } from "../api/rolls";
 import { FilterButton } from "../components/FilterButton";
 import { RefSelect } from "../components/RefSelect";
@@ -71,47 +76,45 @@ export function Rolls() {
         hidden={!filtering}
         onSubmit={(e) => e.preventDefault()}
       >
-        <label>
+        <Label>
           Search subject and notes
-          <input type="search" value={value("q")} maxLength={200} onChange={(e) => set("q", e.target.value)} />
-        </label>
+          <Input type="search" value={value("q")} maxLength={200} onChange={(e) => set("q", e.target.value)} />
+        </Label>
         <div className="row">
-          <label>
+          <Label>
             From
-            <input type="date" value={value("from")} onChange={(e) => set("from", e.target.value)} />
-          </label>
-          <label>
+            <Input type="date" value={value("from")} onChange={(e) => set("from", e.target.value)} />
+          </Label>
+          <Label>
             To
-            <input type="date" value={value("to")} onChange={(e) => set("to", e.target.value)} />
-          </label>
+            <Input type="date" value={value("to")} onChange={(e) => set("to", e.target.value)} />
+          </Label>
         </div>
         <div className="row">
           <RefSelect kind="films" label="Film" value={value("film")} onChange={(v) => set("film", v)} emptyLabel="Any" showArchived />
           <RefSelect kind="cameras" label="Camera" value={value("camera")} onChange={(v) => set("camera", v)} emptyLabel="Any" showArchived />
           <RefSelect kind="developers" label="Developer" value={value("developer")} onChange={(v) => set("developer", v)} emptyLabel="Any" showArchived />
-          <label>
+          <Label>
             Source
-            <select value={value("source")} onChange={(e) => set("source", e.target.value)}>
-              <option value="">Any</option>
-              <option value="factory">Factory roll</option>
-              <option value="bulk">Loaded from bulk</option>
-            </select>
-          </label>
+            <NativeSelect value={value("source")} onChange={(e) => set("source", e.target.value)}>
+              <NativeSelectOption value="">Any</NativeSelectOption>
+              <NativeSelectOption value="factory">Factory roll</NativeSelectOption>
+              <NativeSelectOption value="bulk">Loaded from bulk</NativeSelectOption>
+            </NativeSelect>
+          </Label>
         </div>
         {count > 0 && (
           <div className="actions">
-            <button type="button" className="button" onClick={() => setParams({}, { replace: true })}>
+            <Button variant="secondary" onClick={() => setParams({}, { replace: true })}>
               Clear filters
-            </button>
+            </Button>
           </div>
         )}
       </form>
 
       {rolls.isPending && <p>Loading…</p>}
       {rolls.isError && (
-        <p role="alert" className="error">
-          {rolls.error.message}
-        </p>
+        <Alert variant="destructive">{rolls.error.message}</Alert>
       )}
       {byMonth(items).map(([title, group]) => (
         <section key={title} aria-label={title}>
@@ -124,14 +127,13 @@ export function Rolls() {
         </section>
       ))}
       {rolls.hasNextPage && (
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="secondary"
           disabled={rolls.isFetchingNextPage}
           onClick={() => rolls.fetchNextPage()}
         >
           Show more ({total - items.length} older)
-        </button>
+        </Button>
       )}
     </div>
   );

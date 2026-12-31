@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { type Roll, useRollPages } from "../api/rolls";
 import { FilmBox } from "../filmboxes/FilmBox";
 import { formatDay } from "../lib/format";
@@ -21,9 +23,9 @@ export function RollCard({ roll }: { roll: Roll }) {
       <div className="record">
         <div className="record-head">
           <strong>{roll.subject ?? roll.film.name}</strong>
-          <button type="button" className="button quiet" onClick={() => setEditing(true)}>
+          <Button variant="ghost" onClick={() => setEditing(true)}>
             Edit
-          </button>
+          </Button>
         </div>
         <p className="small">
           {roll.subject && <><span>{roll.film.name}</span>, </>}
@@ -54,29 +56,26 @@ export function RecentRolls() {
     <section aria-label="Recent rolls">
       <div className="section-head">
         <h2>Recent rolls</h2>
-        <Link className="button" to="/rolls">
+        <Link className={buttonVariants({ variant: "secondary" })} to="/rolls">
           Search all rolls
         </Link>
       </div>
       {rolls.isPending && <p>Loading…</p>}
       {rolls.isError && (
-        <p role="alert" className="error">
-          {rolls.error.message}
-        </p>
+        <Alert variant="destructive">{rolls.error.message}</Alert>
       )}
       {rolls.data && items.length === 0 && <p>No rolls logged yet.</p>}
       <ul className="cards">
         {items.map((r) => <RollCard key={r.id} roll={r} />)}
       </ul>
       {rolls.hasNextPage && (
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="secondary"
           disabled={rolls.isFetchingNextPage}
           onClick={() => rolls.fetchNextPage()}
         >
           Show more ({total - items.length} older)
-        </button>
+        </Button>
       )}
     </section>
   );

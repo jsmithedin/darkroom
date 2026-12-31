@@ -190,11 +190,10 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .roll-label .ei { display: block; margin-bottom: .3rem; font-size: 1.8rem; font-weight: 750; font-stretch: 88%; line-height: 1; }
 .blank-box { aspect-ratio: 104 / 70; width: 130px; border: 2px dashed var(--edge); border-radius: 4px; }
 .lenses { gap: .5rem; }
-.lenses .button { justify-self: start; }
+.lenses > [data-slot="button"] { justify-self: start; }
 .save-row { position: sticky; bottom: var(--bar); z-index: 5; display: flex; flex-wrap: wrap; gap: .6rem; margin-inline: -1.25rem; padding: .75rem 1.25rem; background: var(--bg); border-top: 1px solid var(--line); }
-.save-row .primary { flex: 1 1 9rem; }
-.save-row > p, .save-row > .error { flex: 1 0 100%; }
-.save-row .button:not(.primary) { min-height: 52px; border-radius: 12px; }
+.save-row > [type="submit"] { flex: 1 1 9rem; }
+.save-row > p, .save-row > [role="alert"] { flex: 1 0 100%; }
 /* An edit form opens inside a list, where there is no bar to stick to */
 .cards .save-row { position: static; margin-inline: 0; padding-inline: 0; border: 0; }
 
@@ -288,7 +287,7 @@ th { color: var(--mute); font-size: .85rem; font-weight: 550; }
   .nav-more, .nav-scrim { display: none !important; }
   main { padding: 2.1rem 2.5rem 3rem; }
   .save-row { position: static; margin-inline: 0; padding-inline: 0; border: 0; }
-  .save-row .primary { flex: 0 1 14rem; }
+  .save-row > [type="submit"] { flex: 0 1 14rem; }
   .activity { grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); gap: 3rem; align-items: start; }
   .headline { font-size: 1.9rem; }
   .breakdown-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
