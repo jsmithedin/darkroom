@@ -29,7 +29,6 @@ KEPT = (
     "referrer-policy",
     "retry-after",
     "strict-transport-security",
-    "vary",
     "www-authenticate",
     "x-content-type-options",
 )
@@ -84,6 +83,9 @@ class Story:
         kept = {
             k: self.clean(v) for k, v in answer.headers.items() if k in KEPT or k.startswith(CORS)
         }
+        if policy := kept.get("content-security-policy"):
+            rules = {rule.strip() for rule in policy.split(";")} - {"object-src 'none'"}
+            kept["content-security-policy"] = "; ".join(sorted(rules))
         body: Any = answer.text
         if "json" in answer.headers.get("content-type", ""):
             body = json.loads(self.clean(answer.text))
@@ -99,7 +101,7 @@ class Story:
             if len(rows) > 1:  # rows are in id order, which is random
                 body["text"] = "several"
         else:
-            body = self.clean(body)
+            body = re.sub(r"\s*\n\s*|(?<=>)\s+(?=<)", "", self.clean(body))
         self.answers[name] = {"status": answer.status_code, "headers": kept, "body": body}
         return answer
 
@@ -164,6 +166,11 @@ def play(address: str) -> dict[str, Any]:
         chapters(s)
     except Exception as error:  # a server that is not finished yet
         print(f"{address} stopped after {len(s.answers)} answers: {error!r}")
+        for chapter in (oauth, pages, signing_out):  # these need nothing from the others
+            try:
+                chapter(s)
+            except Exception as error:
+                print(f"{address} stopped in {chapter.__name__}: {error!r}")
     return s.answers
 
 

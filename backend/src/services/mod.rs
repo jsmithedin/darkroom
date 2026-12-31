@@ -3,5 +3,6 @@
 pub mod access;
 pub mod audit;
 pub mod connections;
+pub mod oauth;
 pub mod purge;
 pub mod tokens;

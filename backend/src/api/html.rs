@@ -9,7 +9,7 @@ use axum::{
 
 use crate::security;
 
-/// Wraps `main` (already HTML) in a page that is never cached and runs no script.
+/// A plain page around `main`, which is already HTML.
 #[must_use]
 pub fn page(status: StatusCode, main: &str) -> Response {
     let html = format!(
@@ -18,6 +18,12 @@ pub fn page(status: StatusCode, main: &str) -> Response {
          <main style='font-family:system-ui;max-width:30rem;margin:3rem auto;padding:0 1rem'>\
          {main}</main>"
     );
+    send(status, html)
+}
+
+/// A page that is never cached and runs no script.
+#[must_use]
+pub fn send(status: StatusCode, html: String) -> Response {
     let headers = [
         (header::CACHE_CONTROL, "no-store"),
         (header::CONTENT_SECURITY_POLICY, security::INLINE_STYLE_CSP),

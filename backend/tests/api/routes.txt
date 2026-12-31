@@ -85,3 +85,5 @@ POST /oauth/authorize/consent anyone
 POST /oauth/register anyone
 POST /oauth/revoke anyone
 POST /oauth/token anyone
+GET /.well-known/oauth-authorization-server anyone
+GET /.well-known/oauth-protected-resource/mcp anyone

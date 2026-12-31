@@ -24,6 +24,10 @@ pub trait Check {
 #[derive(Debug)]
 pub struct Body<T>(pub T);
 
+/// The fields of an HTML form.
+#[derive(Debug)]
+pub struct Form<T>(pub T);
+
 /// The id in the path.
 #[derive(Debug)]
 pub struct Id(pub Uuid);
@@ -44,6 +48,18 @@ impl<S: Send + Sync, T: DeserializeOwned + Check> FromRequest<S> for Body<T> {
         json.end().map_err(|e| invalid(&["body"], &e.to_string()).into_response())?;
         value.check().map_err(|msg| invalid(&["body"], &msg).into_response())?;
         Ok(Self(value))
+    }
+}
+
+impl<S: Send + Sync, T: DeserializeOwned> FromRequest<S> for Form<T> {
+    type Rejection = Response;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let bytes =
+            Bytes::from_request(request, state).await.map_err(IntoResponse::into_response)?;
+        let pairs = serde_urlencoded::Deserializer::new(url::form_urlencoded::parse(&bytes));
+        let read = serde_path_to_error::deserialize(pairs).map(Self);
+        read.map_err(|e| refusal("body", &e).into_response())
     }
 }
 
@@ -76,10 +92,15 @@ impl<S: Send + Sync, T: DeserializeOwned + Send> FromRequestParts<S> for Query<T
 fn refusal<E: std::error::Error>(part: &str, error: &serde_path_to_error::Error<E>) -> AppError {
     let path: Vec<String> = error.path().iter().map(ToString::to_string).collect();
     let steps = path.iter().map(|step| step.trim_matches(['[', ']'])).filter(|step| *step != "?");
-    let loc: Vec<&str> = std::iter::once(part).chain(steps).collect();
+    let mut loc: Vec<&str> = std::iter::once(part).chain(steps).collect();
     let message = error.inner().to_string();
     // serde_json adds " at line 1 column 9", which means nothing to someone filling in a form.
     let message = message.split(" at line ").next().unwrap_or_default();
+    // The path ends where the field should have been, so its name is only in serde's message.
+    if let Some(name) = message.strip_prefix("missing field `").and_then(|m| m.strip_suffix('`')) {
+        loc.push(name);
+        return invalid(&loc, "Field required");
+    }
     invalid(&loc, message)
 }
 
@@ -120,7 +141,8 @@ mod tests {
     async fn send(uri: &str, body: &str) -> (u16, Value) {
         let app = Router::new()
             .route("/", routing::post(async |Body(load): Body<Load>| load.rolls.get().to_string()))
-            .route("/q", routing::post(async |Query(q): Query<Load>| q.rolls.get().to_string()));
+            .route("/q", routing::post(async |Query(q): Query<Load>| q.rolls.get().to_string()))
+            .route("/f", routing::post(async |Form(f): Form<Load>| f.rolls.get().to_string()));
         let request = http::Request::post(uri).body(HttpBody::from(body.to_owned())).unwrap();
         let response = app.oneshot(request).await.unwrap();
         let status = response.status().as_u16();
@@ -148,6 +170,15 @@ mod tests {
         for bad in ["", "{", "[]", r#"{"rolls": 1} x"#, r#"{"rolls": 1, "extra": 2}"#, "{}"] {
             assert_eq!(send("/", bad).await.0, 422, "{bad}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_missing_field_is_named_too() {
+        let missing = |part| json!({ "loc": [part, "rolls"], "msg": "Field required", "type": "value_error" });
+        for (uri, body, part) in [("/", "{}", "body"), ("/f", "", "body"), ("/q", "", "query")] {
+            assert_eq!(send(uri, body).await, (422, json!({ "detail": [missing(part)] })));
+        }
+        assert_eq!(send("/f", "rolls=5").await, (200, json!(5)));
     }
 
     #[tokio::test]

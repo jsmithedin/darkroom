@@ -9,6 +9,7 @@ mod health;
 mod login;
 mod mcp;
 mod migrations;
+mod oauth;
 mod purge;
 mod support;
 mod tokens;

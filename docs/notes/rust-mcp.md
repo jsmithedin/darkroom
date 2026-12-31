@@ -9,3 +9,11 @@ Checked 2026-12-31 with `rmcp` 3.17.1 and Claude Code 2.1.358, before the rest o
 - **The caller travels in the request.** `guard` puts the `Principal` in the HTTP request's extensions, and `rmcp` hands those to each tool.
 - **A request that is dropped cancels its tool.** `rmcp` drops the tool's future, and an open transaction rolls back with it.
 - `rmcp` logs several lines for every request at `info`, so the default log level for it is `warn`.
+
+## Signing in without a token
+
+Checked 2026-12-31 with Claude Code 2.1.358 and the finished OAuth server, with a fake Google in place of the real one.
+
+**It works.** `claude mcp login`, with no header set, found the server from the 401 on `/mcp`, registered itself, and opened the consent page for `films:read films:write`. After sign-in and "Allow access" it traded the code for tokens and showed the server as connected. Its redirect address is `http://localhost:<port>/callback`, with a new port each time.
+
+The sign-in cookies are always `Secure`, as before. Chrome accepts those from `http://localhost`; some other clients do not, so test a local server with Chrome.

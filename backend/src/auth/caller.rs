@@ -32,6 +32,25 @@ pub struct Writer(pub Principal);
 #[derive(Debug)]
 pub struct BrowserSession(pub Session);
 
+/// Whoever opened the page, signed in or not. A handler that writes must call `check_csrf` itself.
+#[derive(Debug)]
+pub struct Visitor(pub Option<Session>);
+
+impl FromRequestParts<AppState> for Visitor {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self> {
+        signed_in(&parts.headers, state).await.map(Self)
+    }
+}
+
+async fn signed_in(headers: &HeaderMap, state: &AppState) -> Result<Option<Session>> {
+    match cookies::get(headers, sessions::COOKIE) {
+        Some(raw) => sessions::find(&state.pool, raw).await,
+        None => Ok(None),
+    }
+}
+
 impl FromRequestParts<AppState> for Reader {
     type Rejection = AppError;
 
@@ -83,9 +102,7 @@ impl Caller {
             let principal = bearer::verify(&state.pool, token, None).await?;
             return principal.map(Self::Token).ok_or(AppError::Unauthenticated);
         }
-        let raw =
-            cookies::get(&parts.headers, sessions::COOKIE).ok_or(AppError::Unauthenticated)?;
-        let session = sessions::find(&state.pool, raw).await?.ok_or(AppError::Unauthenticated)?;
+        let session = signed_in(&parts.headers, state).await?.ok_or(AppError::Unauthenticated)?;
         if !parts.method.is_safe() {
             let sent = parts.headers.get(CSRF_HEADER).and_then(|value| value.to_str().ok());
             check_csrf(&parts.headers, &state.settings, &session, sent.unwrap_or_default())?;

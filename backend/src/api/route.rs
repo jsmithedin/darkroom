@@ -3,7 +3,7 @@
 
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, RawQuery, Request, State},
     handler::Handler,
     http::{HeaderMap, Method, StatusCode},
     response::{IntoResponse, NoContent, Response},
@@ -13,9 +13,8 @@ use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Serialize;
 
 use crate::{
-    auth::caller::{BrowserSession, Reader, Writer},
-    error::Result,
-    extract::{Body, Id, Query},
+    auth::caller::{BrowserSession, Reader, Visitor, Writer},
+    extract::{Body, Form, Id, Query},
     server::AppState,
 };
 
@@ -39,6 +38,8 @@ pub struct Route {
     pub need: Need,
     pub query: Option<SchemaOf>,
     pub body: Option<SchemaOf>,
+    /// The body is a form, not JSON.
+    pub form: bool,
     pub status: StatusCode,
     pub answer: Option<SchemaOf>,
 }
@@ -115,6 +116,7 @@ impl Api {
             need: Need::Anyone,
             query: None,
             body: None,
+            form: false,
             status: StatusCode::OK,
             answer: None,
         };
@@ -132,10 +134,10 @@ pub trait Endpoint<Arguments> {
 
 macro_rules! endpoint {
     ($($part:ident)*) => {
-        impl<F, Fut, R, $($part),*> Endpoint<($($part,)*)> for F
+        impl<F, Fut, R, E, $($part),*> Endpoint<($($part,)*)> for F
         where
             F: Fn($($part),*) -> Fut,
-            Fut: Future<Output = Result<R>>,
+            Fut: Future<Output = Result<R, E>>,
             R: Answer,
             $($part: Part),*
         {
@@ -158,6 +160,9 @@ pub trait Part {
 
 impl Part for State<AppState> {}
 impl Part for HeaderMap {}
+impl Part for RawQuery {}
+impl Part for Request {}
+impl Part for Visitor {}
 impl Part for Id {}
 impl<T> Part for Path<T> {}
 
@@ -188,6 +193,13 @@ impl<T: JsonSchema> Part for Query<T> {
 impl<T: JsonSchema> Part for Body<T> {
     fn describe(route: &mut Route) {
         route.body = Some(SchemaGenerator::subschema_for::<T>);
+    }
+}
+
+impl<T: JsonSchema> Part for Form<T> {
+    fn describe(route: &mut Route) {
+        route.body = Some(SchemaGenerator::subschema_for::<T>);
+        route.form = true;
     }
 }
 
