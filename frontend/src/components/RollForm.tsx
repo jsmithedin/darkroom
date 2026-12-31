@@ -1,6 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
+import { CheckField } from "./CheckField";
 import { useRefItems } from "../api/reference";
 import { stockCounts, useStock } from "../api/stock";
 import { useDevTimes } from "../api/devtimes";
@@ -83,21 +90,20 @@ function LensPicker({ value, onChange }: { value: string[]; onChange: (ids: stri
             emptyLabel={i === 0 ? "N/A" : "Choose…"}
           />
           {i > 0 && (
-            <button
-              type="button"
-              className="button"
+            <Button
+              variant="secondary"
               aria-label={`Remove lens ${i + 1}`}
               onClick={() => onChange(rows.filter((_, j) => j !== i))}
             >
               Remove
-            </button>
+            </Button>
           )}
         </div>
       ))}
       {rows[0] && rows.length < MAX_LENSES && (
-        <button type="button" className="button" onClick={() => onChange([...rows, ""])}>
+        <Button variant="secondary" onClick={() => onChange([...rows, ""])}>
           Add another lens
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -130,9 +136,9 @@ function TimeSuggestions({
   return (
     <div className="row">
       {options.map((o) => (
-        <button key={o.label} type="button" className="button" onClick={() => onPick(String(o.minutes))}>
+        <Button key={o.label} variant="secondary" onClick={() => onPick(String(o.minutes))}>
           {o.label}: {o.minutes} min
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -336,22 +342,22 @@ export function RollForm({ roll, start, onDone }: Props) {
             {formatDay(match.loaded_on)}.
           </p>
           <div className="actions">
-            <button type="button" className="button" onClick={() => linkLoaded(match)}>
+            <Button variant="secondary" onClick={() => linkLoaded(match)}>
               Use that roll
-            </button>
+            </Button>
           </div>
         </div>
       )}
-      <label className="half">
+      <Label className="half">
         EI
-        <input
+        <Input
           inputMode="decimal"
           value={draft.ei}
           onChange={(e) => set("ei", e.target.value)}
           placeholder="400 or 12.5"
           required
         />
-      </label>
+      </Label>
       <div className="half">
         <RefSelect
           kind="formats"
@@ -373,15 +379,15 @@ export function RollForm({ roll, start, onDone }: Props) {
           required
         />
       </div>
-      <label className="half">
+      <Label className="half">
         Development time (min)
-        <input
+        <Input
           inputMode="decimal"
           value={draft.dev_time_min}
           onChange={(e) => set("dev_time_min", e.target.value)}
           placeholder="optional"
         />
-      </label>
+      </Label>
       <TimeSuggestions
         film={draft.film_id}
         ei={draft.ei}
@@ -389,15 +395,15 @@ export function RollForm({ roll, start, onDone }: Props) {
         rollId={roll?.id}
         onPick={(minutes) => set("dev_time_min", minutes)}
       />
-      <label className="half">
+      <Label className="half">
         Developed on
-        <input
+        <Input
           type="date"
           value={draft.dev_date}
           onChange={(e) => set("dev_date", e.target.value)}
           required
         />
-      </label>
+      </Label>
       <div className="half">
         <RefSelect
           kind="filters"
@@ -407,21 +413,21 @@ export function RollForm({ roll, start, onDone }: Props) {
           emptyLabel="None"
         />
       </div>
-      <label>
+      <Label>
         Subject
-        <input value={draft.subject} onChange={(e) => set("subject", e.target.value)} />
-      </label>
-      <label>
+        <Input value={draft.subject} onChange={(e) => set("subject", e.target.value)} />
+      </Label>
+      <Label>
         Notes
-        <textarea value={draft.notes} onChange={(e) => set("notes", e.target.value)} rows={3} />
-      </label>
-      <label>
+        <Textarea value={draft.notes} onChange={(e) => set("notes", e.target.value)} rows={3} />
+      </Label>
+      <Label>
         Source
-        <select value={draft.source} onChange={(e) => set("source", e.target.value as RollDraft["source"])}>
-          <option value="factory">Factory roll</option>
-          <option value="bulk">Loaded from bulk</option>
-        </select>
-      </label>
+        <NativeSelect value={draft.source} onChange={(e) => set("source", e.target.value as RollDraft["source"])}>
+          <NativeSelectOption value="factory">Factory roll</NativeSelectOption>
+          <NativeSelectOption value="bulk">Loaded from bulk</NativeSelectOption>
+        </NativeSelect>
+      </Label>
       {linked ? (
         <div className="stack">
           <p className="small">
@@ -430,51 +436,42 @@ export function RollForm({ roll, start, onDone }: Props) {
               : "Not taken from stock."}
           </p>
           <div className="actions">
-            <button type="button" className="button" onClick={unlinkLoaded}>
+            <Button variant="secondary" onClick={unlinkLoaded}>
               Log as a different roll
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={draft.counts_against_stock}
-            onChange={(e) => set("counts_against_stock", e.target.checked)}
-          />
+        <CheckField checked={draft.counts_against_stock} onChange={(on) => set("counts_against_stock", on)}>
           Counts against stock
-        </label>
+        </CheckField>
       )}
 
       <div className="save-row">
         {saved && <p role="status">Roll logged.</p>}
         {localError && (
-          <p role="alert" className="error">
-            {localError}
-          </p>
+          <Alert variant="destructive">{localError}</Alert>
         )}
         <ErrorNote error={mutation.error} />
         {remove.isError && (
-          <p role="alert" className="error">
-            {remove.error.message}
-          </p>
+          <Alert variant="destructive">{remove.error.message}</Alert>
         )}
-        <button type="submit" className="button primary" disabled={mutation.isPending}>
+        <Button type="submit" size="lg" disabled={mutation.isPending}>
           {editing ? "Save changes" : "Log roll"}
-        </button>
+        </Button>
         {!editing && hasContent(draft) && (
-          <button type="button" className="button" onClick={clearForm}>
+          <Button variant="secondary" size="lg" onClick={clearForm}>
             Clear
-          </button>
+          </Button>
         )}
         {editing && (
           <>
-            <button type="button" className="button" onClick={onDone}>
+            <Button variant="secondary" size="lg" onClick={onDone}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="button danger"
+            </Button>
+            <Button
+              variant="destructive"
+              size="lg"
               disabled={remove.isPending}
               onClick={() => {
                 if (window.confirm("Delete this roll? This cannot be undone.")) {
@@ -483,7 +480,7 @@ export function RollForm({ roll, start, onDone }: Props) {
               }}
             >
               Delete
-            </button>
+            </Button>
           </>
         )}
       </div>
