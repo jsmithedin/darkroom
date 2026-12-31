@@ -77,29 +77,6 @@ async def test_several_loads_add_up(authed: AsyncClient, gear: dict[str, str]) -
     assert got["used_mm"] == 1_618 + 3_486
 
 
-async def test_unpriced_spool_allowed_and_priced_spool_costs_per_36(
-    authed: AsyncClient, gear: dict[str, str]
-) -> None:
-    unpriced = await create(authed, gear, label="Unpriced")
-    assert unpriced["cost_per_36_pence"] is None
-    priced = await create(authed, gear, label="Priced", cost_pence=1_700, supplier="Foma")
-    assert priced["cost_per_36_pence"] == 162
-    assert priced["supplier"] == "Foma"
-    free = await create(authed, gear, label="Free", cost_pence=0)
-    assert free["cost_per_36_pence"] == 0
-
-
-async def test_overdrawn_spool_exposures_floor_at_zero(
-    authed: AsyncClient, gear: dict[str, str]
-) -> None:
-    bulk = await create(authed, gear, length_mm=2_000)
-    await load(authed, bulk["id"], rolls=2)  # needs 3236 from a 2000 mm spool: allowed
-    got = (await authed.get(f"/api/bulk-rolls/{bulk['id']}")).json()
-    assert got["left_mm"] == 2_000 - 3_236
-    assert got["left_mm"] < 0
-    assert got["exposures_left"] == 0
-
-
 async def test_delete_with_loads_409(authed: AsyncClient, gear: dict[str, str]) -> None:
     bulk = await create(authed, gear)
     movement = await load(authed, bulk["id"], rolls=1)

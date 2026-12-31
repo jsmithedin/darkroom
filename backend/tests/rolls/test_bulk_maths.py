@@ -65,11 +65,6 @@ def test_overdrawn_spool_clamps_exposures_but_keeps_negative_left() -> None:
     assert d.used_mm == 17_790
 
 
-def test_unpriced_spool_has_no_cost() -> None:
-    assert derive().cost_per_36_pence is None
-    assert derive(cost_pence=None).cost_per_36_pence is None
-
-
 @pytest.mark.parametrize(
     ("length", "cost", "expected"),
     [

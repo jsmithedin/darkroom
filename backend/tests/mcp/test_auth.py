@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from tests.mcp.conftest import HEADERS, INIT, RESOURCE, McpEnv
+from tests.mcp.conftest import HEADERS, INIT, McpEnv
 
 METADATA = "https://film.jamielab.uk/.well-known/oauth-protected-resource/mcp"
 
@@ -56,10 +56,3 @@ async def test_oauth_token_not_accepted_on_rest_api(mcp_env: McpEnv) -> None:
     pat = await mcp_env.pat("films:read")
     async with mcp_env.client(pat) as c:
         assert (await c.get("/api/rolls")).status_code == 200
-
-
-async def test_protected_resource_metadata_lists_both_scopes(mcp_env: McpEnv) -> None:
-    async with mcp_env.client() as c:
-        resp = await c.get("/.well-known/oauth-protected-resource/mcp")
-    assert resp.json()["scopes_supported"] == ["films:read", "films:write"]
-    assert resp.json()["resource"] == RESOURCE

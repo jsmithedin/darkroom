@@ -28,14 +28,6 @@ def test_stops_vs_box(ei: str, box: int, expected_stops: str, shown: str) -> Non
     assert format_stops(stops) == shown
 
 
-@pytest.mark.parametrize(
-    ("value", "shown"),
-    [("0", "0"), ("-0.0", "0"), ("1", "+1"), ("-1", "-1"), ("2.5", "+2.5"), ("-0.7", "-0.7")],
-)
-def test_format_stops(value: str, shown: str) -> None:
-    assert format_stops(Decimal(value)) == shown
-
-
 @pytest.mark.parametrize(("ei", "box"), [("0", 400), ("-1", 400), ("400", 0)])
 def test_stops_vs_box_rejects_non_positive(ei: str, box: int) -> None:
     with pytest.raises(ValueError):

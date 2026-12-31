@@ -159,8 +159,16 @@ async def test_rolls_of_other_film_or_format_do_not_affect_stock(
     authed: AsyncClient, gear: dict[str, str]
 ) -> None:
     await post(authed, purchase(gear, rolls=10))
-    await authed.post("/api/rolls", json=roll_body(gear, format_id=gear["format120"]))
-    assert (await stock(authed))[("Tri-X", "35mm")] == 10
+    await post(authed, purchase(gear, rolls=2, format_id=gear["format120"]))
+    await post(authed, purchase(gear, rolls=2, film_id=gear["film2"]))
+    for other in ({"format_id": gear["format120"]}, {"film_id": gear["film2"]}):
+        resp = await authed.post("/api/rolls", json=roll_body(gear, **other))
+        assert resp.status_code == 201, resp.text
+    assert await stock(authed) == {
+        ("Tri-X", "35mm"): 10,
+        ("Tri-X", "120"): 1,
+        ("Portra", "35mm"): 1,
+    }
 
 
 async def test_stock_grouped_by_type_and_zero_rows_hidden_by_default(

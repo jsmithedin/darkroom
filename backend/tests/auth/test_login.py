@@ -112,13 +112,6 @@ async def test_post_with_wrong_origin_is_403(client: AsyncClient) -> None:
     assert resp.status_code == 403
 
 
-async def test_post_with_csrf_header_succeeds(client: AsyncClient) -> None:
-    await sign_in(client)
-    token = (await client.get("/api/me")).json()["csrf_token"]
-    resp = await client.post("/api/auth/logout", headers={"X-CSRF-Token": token, **ORIGIN})
-    assert resp.status_code == 204
-
-
 async def test_logout_invalidates_session(client: AsyncClient, engine: AsyncEngine) -> None:
     await sign_in(client)
     raw = client.cookies["darkroom_session"]

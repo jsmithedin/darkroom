@@ -7,10 +7,9 @@ from app.models.base import AuditMixin, Base
 
 
 class ImportLedger(AuditMixin, Base):
-    """One row per sheet row already imported, so a second run inserts nothing.
+    """What the one-off Google Sheet import brought in on 2026-11-23, one row per sheet row.
 
-    The key is (tab, fingerprint, occurrence): identical rows in a tab share a fingerprint and
-    are told apart by occurrence (1, 2, ...), so several rolls on the same day are all kept.
+    The importer is gone (#139) and nothing writes here now; the table stays as a record.
     """
 
     __tablename__ = "import_ledger"
