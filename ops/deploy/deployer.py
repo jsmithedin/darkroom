@@ -35,6 +35,8 @@ if sys.version_info < (3, 10):  # noqa: UP036 - the NUC's Python may be older th
 
 API = "https://api.github.com"
 DEFAULT_CHECKS = ("backend", "frontend", "image", "skills")
+IMAGE = "ghcr.io/jsmithedin/darkroom"  # published by CI, one tag per commit on main
+KEEP_RELEASES = 3
 VERSION_QUERIES = {
     "alembic_version": "select version_num from alembic_version",
     "_sqlx_migrations": "select max(version) from _sqlx_migrations where success",
@@ -233,6 +235,7 @@ class Deployer:
         self.clock = clock
         self.sleep = sleep
         self.log = log
+        self.tag = ""  # the commit checked out by this run
 
     # state ---------------------------------------------------------------
     @property
@@ -293,7 +296,11 @@ class Deployer:
 
     # docker / git --------------------------------------------------------
     def compose(self, *args: str) -> tuple[int, str]:
-        """Run docker compose from the checkout, with the pinned project name and env file."""
+        """Run docker compose from the checkout, with the pinned project name and env file.
+
+        APP_TAG names the image for the checked-out commit. Compose downloads it only if it is
+        not on the host, so rolling back to a kept release needs no registry.
+        """
         cmd = [
             "docker",
             "compose",
@@ -303,7 +310,10 @@ class Deployer:
             str(self.c.env_file),
             *args,
         ]
-        return self.run(cmd, {"COMPOSE_PROJECT_NAME": self.c.project})
+        env = {"COMPOSE_PROJECT_NAME": self.c.project}
+        if self.tag:
+            env["APP_TAG"] = self.tag
+        return self.run(cmd, env)
 
     def git(self, *args: str) -> tuple[int, str]:
         return self.run(["git", "-C", str(self.c.checkout), *args], {})
@@ -320,6 +330,7 @@ class Deployer:
         )
         if code:
             return False, "git checkout failed: " + out[-300:]
+        self.tag = sha
         return True, ""
 
     def psql(self, sql: str) -> list[str] | None:
@@ -406,6 +417,23 @@ class Deployer:
             return False, "docker compose up failed: " + out[-500:]
         return self.wait_healthy()
 
+    def prune(self, keep: list[str]) -> None:
+        """Remove our images that are not in `keep`. A failure costs disk space, not the deploy.
+
+        Other projects share this host: touch only our own image name and compose project, and
+        leave the shared build cache alone.
+        """
+        code, out = self.run(["docker", "image", "ls", IMAGE, "--format", "{{.Tag}}"], {})
+        old = [t for t in out.split() if re.fullmatch(r"[0-9a-f]{40}", t) and t not in keep]
+        for tag in [] if code else old:
+            code, out = self.run(["docker", "image", "rm", f"{IMAGE}:{tag}"], {})
+            if code:
+                self.log(f"prune: could not remove {tag[:7]}: {out[-200:]}")
+        label = f"label=com.docker.compose.project={self.c.project}"
+        code, out = self.run(["docker", "image", "prune", "--force", "--filter", label], {})
+        if code:
+            self.log(f"prune: {out[-200:]}")
+
     def deploy(self, dry_run: bool = False) -> int:
         state = self.load_state()
         latest = self.latest()
@@ -466,10 +494,13 @@ class Deployer:
         self.notify(f"Darkroom: deploying {short} ({latest.subject})")
         ok, why = self.build_and_start()
         if ok:
-            state.update(deployed_sha=latest.sha, last_notified=None)
+            older = [s for s in [previous, *state.get("releases", [])] if s and s != latest.sha]
+            releases = [latest.sha, *dict.fromkeys(older)][:KEEP_RELEASES]
+            state.update(deployed_sha=latest.sha, last_notified=None, releases=releases)
             state.pop("failed_sha", None)
             self.save_state(state)
             self.notify(f"Darkroom: deployed {short} and it is healthy.")
+            self.prune(keep=releases)
             return 0
 
         state["failed_sha"] = latest.sha

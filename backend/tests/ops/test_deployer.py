@@ -139,6 +139,8 @@ class Fake:
     def __init__(self, tmp_path: Path) -> None:
         self.sent: list[str] = []
         self.commands: list[list[str]] = []
+        self.up_tags: list[str | None] = []  # APP_TAG at each `compose up`
+        self.image_tags: list[str] = []  # release images on the host
         self.sha = SHA
         self.verified = True
         self.check_runs = runs()
@@ -193,8 +195,15 @@ class Fake:
         self.commands.append(cmd)
         if any(word in cmd for word in self.fail):
             return 1, "boom"
+        if cmd[:3] == ["docker", "image", "ls"]:
+            return 0, "\n".join(self.image_tags)
+        if cmd[:3] == ["docker", "image", "rm"]:
+            self.image_tags.remove(cmd[-1].rpartition(":")[2])
+            return 0, ""
         if "checkout" in cmd:
             self.current = cmd[-1]
+        if "up" in cmd:
+            self.up_tags.append(env.get("APP_TAG"))
         if "psql" in cmd:
             return 0, 'time="x" level=warning msg="noise"\n' + self.query(cmd[-1]) + "\n"
         rust = self.current in self.rust_shas
@@ -452,6 +461,48 @@ def test_public_url_failure_counts_as_unhealthy(world: Fake) -> None:
     world.public_ok = False
     world.d.deploy()
     assert "public URL" in world.sent[-1]
+
+
+def test_compose_is_told_the_commit(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.bad_shas = {SHA}
+    world.d.deploy()
+    assert world.up_tags == [SHA, OLD]  # the new release, then the rollback
+
+
+C, D, E = "c" * 40, "d" * 40, "e" * 40
+
+
+def test_old_images_go_but_the_last_three_releases_stay(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD, "releases": [OLD, C, D]})
+    world.image_tags = [SHA, OLD, C, D, E, "latest"]
+    assert world.d.deploy() == 0
+    assert world.image_tags == [SHA, OLD, C, "latest"]
+    assert world.state()["releases"] == [SHA, OLD, C]
+    # Everything else on the host belongs to other projects, so only our own leftovers go.
+    [prune] = [c for c in world.commands if "prune" in c]
+    assert "label=com.docker.compose.project=darkroom" in prune
+
+
+def test_first_deploy_with_this_script_keeps_the_release_it_replaced(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})  # state written before releases were recorded
+    world.d.deploy()
+    assert world.state()["releases"] == [SHA, OLD]
+
+
+def test_a_failed_clean_up_does_not_fail_the_deploy(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.fail = {"image"}
+    assert world.d.deploy() == 0
+    assert world.sent[-1] == "Darkroom: deployed aaaaaaa and it is healthy."
+
+
+def test_nothing_is_pruned_when_the_deploy_fails(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD, "releases": [OLD]})
+    world.bad_shas, world.image_tags = {SHA}, [SHA, OLD, E]
+    world.d.deploy()
+    assert world.image_tags == [SHA, OLD, E]
+    assert world.state()["releases"] == [OLD]
 
 
 def test_telegram_token_never_reaches_the_log(tmp_path: Path) -> None:
