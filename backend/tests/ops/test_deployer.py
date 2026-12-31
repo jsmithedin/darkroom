@@ -149,8 +149,9 @@ class Fake:
         self.rust_shas: set[str] = set()  # commits whose image has the `darkroom` command
         self.current = ""
         # schema revision each commit ships, and what the database is at
-        self.heads = {SHA: "0012", OLD: "0012"}
-        self.db_rev = "0012"
+        self.heads = {SHA: 12, OLD: 12}
+        self.alembic: int | None = 12  # what each migration tool's version table says, if it exists
+        self.sqlx: int | None = None
         self.public_ok = True
         self.ps_rows = [
             {"Service": "app", "State": "running"},
@@ -195,16 +196,23 @@ class Fake:
         if "checkout" in cmd:
             self.current = cmd[-1]
         if "psql" in cmd:
-            return 0, 'time="x" level=warning msg="noise"\n' + self.db_rev + "\n"
+            return 0, 'time="x" level=warning msg="noise"\n' + self.query(cmd[-1]) + "\n"
+        rust = self.current in self.rust_shas
+        if ("exec" in cmd or "run" in cmd) and "app" in cmd and ("darkroom" in cmd) != rust:
+            return 127, "executable file not found in $PATH"
         if "downgrade" in cmd:
-            self.db_rev = cmd[-1]
-        if "up" in cmd:  # start-up runs `alembic upgrade head`
-            self.db_rev = max(self.db_rev, self.heads.get(self.current, self.db_rev))
+            self.alembic = int(cmd[-1])
+        if "migrate" in cmd:
+            self.sqlx = int(cmd[-1])
+        head = self.heads[self.current] if self.current else self.revision()
+        if "up" in cmd:  # start-up brings the database to the version the code knows
+            if rust:
+                self.sqlx = max(self.sqlx or 0, head)
+            else:
+                self.alembic = max(self.alembic or 0, head)
         if "exec" in cmd:
-            if ("darkroom" in cmd) != (self.current in self.rust_shas):
-                return 127, "executable file not found in $PATH"
             # code cannot start on a schema newer than it knows
-            unknown = self.db_rev > self.heads.get(self.current, self.db_rev)
+            unknown = self.revision() > head
             broken = self.current in self.bad_shas or unknown
             return (0 if self.healthy and not broken else 1), ""
         if "ps" in cmd:
@@ -212,6 +220,19 @@ class Fake:
         if "rev-parse" in cmd:
             return 0, self.sha + "\n"
         return 0, ""
+
+    def revision(self) -> int:
+        return max(self.alembic or 0, self.sqlx or 0)
+
+    def query(self, sql: str) -> str:
+        if "pg_tables" in sql:
+            tables = {"alembic_version": self.alembic, "_sqlx_migrations": self.sqlx}
+            return "\n".join(name for name, version in tables.items() if version is not None)
+        if "alembic_version" in sql:
+            assert self.alembic is not None, "relation does not exist"
+            return f"{self.alembic:04d}"
+        assert self.sqlx is not None, "relation does not exist"
+        return str(self.sqlx)
 
     def dump(self, age: float, name: str = "darkroom-20261223.dump") -> Path:
         """A backup file written `age` seconds before now."""
@@ -238,6 +259,8 @@ class Fake:
                 names.append("stop")
             elif "downgrade" in cmd:
                 names.append("downgrade " + cmd[-1])
+            elif "migrate" in cmd:
+                names.append("migrate " + cmd[-1])
             elif "up" in cmd:
                 names.append("up")
         return names
@@ -341,7 +364,7 @@ def test_failure_with_nothing_to_roll_back_to(world: Fake) -> None:
 def migrating(world: Fake) -> None:
     """A release that adds migration 0013 and then fails its health check."""
     world.d.save_state({"deployed_sha": OLD})
-    world.heads[SHA] = "0013"
+    world.heads[SHA] = 13
     world.bad_shas = {SHA}
 
 
@@ -349,11 +372,41 @@ def test_rollback_downgrades_the_database_with_the_new_image_first(world: Fake) 
     migrating(world)
     world.d.deploy()
     assert world.steps() == [
-        "checkout a", "backup", "up", "stop", "downgrade 0012", "checkout b", "up",
+        "checkout a", "backup", "up", "stop", "migrate 12", "downgrade 0012", "checkout b", "up",
     ]  # fmt: skip
-    assert world.db_rev == "0012"
+    assert world.alembic == 12
     assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
     assert "from 0013 to 0012" in world.sent[-1]
+
+
+def test_switching_to_rust_and_back_never_downgrades(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.alembic, world.heads = 14, {OLD: 14, SHA: 14}
+    world.rust_shas, world.bad_shas = {SHA}, {SHA}
+    world.d.deploy()
+    assert (world.alembic, world.sqlx) == (14, 14)  # each tool recorded the same schema
+    assert "stop" not in world.steps()
+    assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
+
+
+def test_a_failed_rust_migration_is_undone_by_the_rust_image(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.alembic, world.sqlx, world.heads = 14, 14, {OLD: 14, SHA: 15}
+    world.rust_shas, world.bad_shas = {OLD, SHA}, {SHA}
+    world.d.deploy()
+    assert world.sqlx == 14
+    assert "migrate 14" in world.steps() and "downgrade 0014" not in world.steps()
+    assert "from 0015 to 0014" in world.sent[-1]
+
+
+def test_a_database_that_never_had_alembic_is_read(world: Fake) -> None:
+    world.alembic, world.sqlx = None, 15
+    assert world.d.db_revision() == 15
+
+
+def test_a_database_with_no_version_table_has_no_revision(world: Fake) -> None:
+    world.alembic = None
+    assert world.d.db_revision() is None
 
 
 def test_failed_downgrade_is_reported(world: Fake) -> None:

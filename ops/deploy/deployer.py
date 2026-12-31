@@ -35,6 +35,10 @@ if sys.version_info < (3, 10):  # noqa: UP036 - the NUC's Python may be older th
 
 API = "https://api.github.com"
 DEFAULT_CHECKS = ("backend", "frontend", "image", "skills")
+VERSION_QUERIES = {
+    "alembic_version": "select version_num from alembic_version",
+    "_sqlx_migrations": "select max(version) from _sqlx_migrations where success",
+}
 NO_SUCH_COMMAND = (126, 127)  # how Docker reports a command the image does not have
 
 Http = Callable[[str, bytes | None], tuple[int, Any]]
@@ -318,27 +322,46 @@ class Deployer:
             return False, "git checkout failed: " + out[-300:]
         return True, ""
 
-    def db_revision(self) -> str | None:
-        """The migration the database is at, read from Postgres so a broken app cannot hide it."""
+    def psql(self, sql: str) -> list[str] | None:
+        """One-word rows from the live database, or None if it cannot be read."""
         code, out = self.compose(
-            "exec", "-T", "db", "psql", "-U", "darkroom", "-d", "darkroom", "-Atc",
-            "select version_num from alembic_version",
-        )  # fmt: skip
+            "exec", "-T", "db", "psql", "-U", "darkroom", "-d", "darkroom", "-Atc", sql
+        )
         if code:
             return None
-        # compose may print warnings around the answer; a revision is one bare word
-        words = [w for w in map(str.strip, out.splitlines()) if re.fullmatch(r"\w+", w)]
-        return words[-1] if words else None
+        # compose may print warnings around the answer; every answer we ask for is one bare word
+        return [w for w in map(str.strip, out.splitlines()) if re.fullmatch(r"\w+", w)]
 
-    def downgrade(self, revision: str) -> tuple[bool, str]:
+    def db_revision(self) -> int | None:
+        """The migration the database is at, read from Postgres so a broken app cannot hide it.
+
+        Alembic (Python releases) and SQLx (Rust releases) each keep their own table and number
+        the same migrations, so after a switch either way the higher number is the schema.
+        """
+        tables = self.psql(
+            "select tablename from pg_tables where schemaname = 'public' "
+            "and tablename in ('alembic_version', '_sqlx_migrations')"
+        )
+        versions = []
+        for table, sql in VERSION_QUERIES.items():
+            if tables and table in tables:
+                rows = self.psql(sql)
+                if not rows or not rows[-1].isdecimal():
+                    return None
+                versions.append(int(rows[-1]))
+        return max(versions, default=None)
+
+    def downgrade(self, revision: int) -> tuple[bool, str]:
         """Downgrade with the image just built: only it knows the migrations to undo."""
         # Stop the app first, or its restart policy would upgrade the database again.
         code, out = self.compose("stop", "app")
         if not code:
-            code, out = self.compose(
-                "run", "--rm", "--no-deps", "-T", "app",
-                "alembic", "-c", "backend/alembic.ini", "downgrade", revision,
-            )  # fmt: skip
+            once = ("run", "--rm", "--no-deps", "-T", "app")
+            code, out = self.compose(*once, "darkroom", "migrate", "--to", str(revision))
+            if code in NO_SUCH_COMMAND:
+                code, out = self.compose(
+                    *once, "alembic", "-c", "backend/alembic.ini", "downgrade", f"{revision:04d}"
+                )
         return not code, out[-400:]
 
     def in_app(self, command: list[str], python: list[str]) -> tuple[int, str]:
@@ -455,14 +478,14 @@ class Deployer:
             note = ""
             migrated = self.db_revision()
             if migrated != revision:
-                came_from = migrated or "an unknown revision"
+                came_from = f"{migrated:04d}" if migrated else "an unknown revision"
                 down, output = self.downgrade(revision)
                 note = (
-                    f" The database was downgraded from {came_from} to {revision}; "
+                    f" The database was downgraded from {came_from} to {revision:04d}; "
                     "the pre-deploy backup is in ./backups."
                     if down
-                    else f" But downgrading the database from {came_from} to {revision} FAILED: "
-                    f"restore the pre-deploy backup.\n{output}"
+                    else f" But downgrading the database from {came_from} to {revision:04d} "
+                    f"FAILED: restore the pre-deploy backup.\n{output}"
                 )
             ok_prev, _ = self.checkout_sha(previous)
             rolled = ok_prev and self.build_and_start()[0]
