@@ -1,6 +1,6 @@
 # Rust backend: design
 
-Date: 2026-12-31. Status: approach approved in conversation; this document awaits approval.
+Date: 2026-12-31. Status: approved 2026-12-31.
 
 ## Why
 
@@ -180,7 +180,7 @@ The Python tests drive the app in-process. A small adapter lets the same tests d
 
 **Migration tests (5)** are replaced by: baseline equals the Python schema, an existing `0014` database is adopted untouched, any other revision is refused, and every later migration goes down and up again.
 
-The result is about 480 cases instead of 813, of which the 40 deploy script tests stay in Python. The clean-up step makes the 30 cuts and the fix in the Python suite; the merging happens only in Rust, since the Python versions are about to go. The frontend's 266 tests are not part of this.
+The result is about 480 cases instead of 813, of which the 40 deploy script tests stay in Python. The clean-up step makes 29 of the cuts and the fix in the Python suite (`test_python_version` still guards the image until Python goes, so it leaves with it); the merging happens only in Rust, since the Python versions are about to go. The frontend's 266 tests are not part of this.
 
 ## Risks
 
