@@ -1,57 +1,13 @@
-[project]
-name = "darkroom"
-version = "0.1.0"
-requires-python = ">=3.12"
-dependencies = [
-    "alembic>=1.20.1",
-    "asyncpg>=0.32.0",
-    "authlib>=1.9.10",
-    "fastapi>=0.165.0",
-    "httpx>=0.28.1",
-    "itsdangerous>=2.2.0",
-    "mcp>=2.3,<3",
-    "pydantic-settings>=2.16.3",
-    "sqlalchemy[asyncio]>=2.1.9",
-    "uvicorn[standard]>=0.54.0",
-]
-
-[dependency-groups]
-dev = [
-    "asgi-lifespan>=2.1.0",
-    "mypy>=2.4.1",
-    "psycopg2-binary>=2.9.13",
-    "pytest>=9.2.0",
-    "pytest-asyncio>=1.5.0",
-    "pytest-cov>=7.1.0",
-    "ruff>=0.17.6",
-    "testcontainers[postgresql]>=4.15.0",
-    "types-authlib>=1.9.6.20261122",
-]
+# The deploy script and the skill scripts are plain Python 3.10+ with no packages. This is only for
+# checking them: `uvx ruff check . && uvx ruff format --check . && uvx pytest`.
 
 [tool.pytest.ini_options]
-asyncio_mode = "auto"
-asyncio_default_fixture_loop_scope = "session"
-asyncio_default_test_loop_scope = "session"
-testpaths = ["backend/tests"]
-pythonpath = ["backend"]
+testpaths = ["ops/deploy/tests"]
 
 [tool.ruff]
 line-length = 100
-src = ["backend"]
+target-version = "py310"
 extend-exclude = ["frontend"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM"]
-
-[tool.ruff.lint.per-file-ignores]
-"backend/alembic/versions/*" = ["E501"]  # generated SQL strings
-
-[tool.mypy]
-python_version = "3.12"
-strict = true
-mypy_path = "backend"
-plugins = ["pydantic.mypy"]
-
-[tool.coverage.run]
-# async SQLAlchemy runs on greenlets; without this, lines after an await are not counted on 3.12
-concurrency = ["greenlet", "thread"]

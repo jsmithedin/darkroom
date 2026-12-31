@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sessions\n         WHERE expires_at <= now() OR created_at <= now() - interval '90 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "4fd72c185309e8070ca961e47f526d811ee34da18d6eb3411416d1a2fbe1088b"
+}

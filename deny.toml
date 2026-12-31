@@ -1,0 +1,35 @@
+# What `cargo deny check` allows into the build.
+
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[advisories]
+# A crate that is no longer looked after is a reason to think, not to stop.
+unmaintained = "workspace"
+ignore = [
+    # No known fault, only nobody to fix one. SQLx checks our queries' dates with chrono or `time`,
+    # and `time` knows no time zones. Move to jiff once SQLx supports it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono: waiting for jiff in SQLx" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz: goes with chrono" },
+]
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[licenses.private]
+ignore = true # Darkroom itself
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

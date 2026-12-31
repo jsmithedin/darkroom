@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rolls (id, dev_date, camera_id, format_id, film_id, ei, developer_id,\n                            dev_time_min, filter_id, subject, notes, source, counts_against_stock,\n                            loaded_on, created_by, updated_by)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)\n         ON CONFLICT (id) DO UPDATE SET\n             dev_date = excluded.dev_date, camera_id = excluded.camera_id,\n             format_id = excluded.format_id, film_id = excluded.film_id, ei = excluded.ei,\n             developer_id = excluded.developer_id, dev_time_min = excluded.dev_time_min,\n             filter_id = excluded.filter_id, subject = excluded.subject, notes = excluded.notes,\n             source = excluded.source, counts_against_stock = excluded.counts_against_stock,\n             updated_by = excluded.updated_by, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Uuid",
+        "Numeric",
+        "Uuid",
+        "Text",
+        "Text",
+        "Varchar",
+        "Bool",
+        "Date",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "186fe2b4f36667e97942078a15ed907b86796a8de98d630e5b3a8e30ade9e403"
+}

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO dev_time_refs (id, film_id, ei, developer_id, minutes, notes, created_by,\n                                    updated_by)\n         VALUES ($1, $2, $3, $4, $5, $6, $7, $7)\n         ON CONFLICT (id) DO UPDATE SET\n             film_id = excluded.film_id, ei = excluded.ei, developer_id = excluded.developer_id,\n             minutes = excluded.minutes, notes = excluded.notes, updated_by = excluded.updated_by,\n             updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Numeric",
+        "Uuid",
+        "Numeric",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f2ac6d45a17f1a8740d4076ee38c0903e3b83aafad5e6e1cd5ca66c65703f170"
+}

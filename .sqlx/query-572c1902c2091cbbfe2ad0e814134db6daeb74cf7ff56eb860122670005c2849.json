@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE settings SET leader_mm = coalesce($1, leader_mm),\n                             frame_pitch_mm = coalesce($2, frame_pitch_mm),\n                             timezone = coalesce($3, timezone),\n                             updated_by = $4, updated_at = now()\n         RETURNING leader_mm, frame_pitch_mm, timezone, updated_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "leader_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "leader_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "frame_pitch_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "frame_pitch_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "timezone",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "timezone"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int4",
+        "Varchar",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "572c1902c2091cbbfe2ad0e814134db6daeb74cf7ff56eb860122670005c2849"
+}

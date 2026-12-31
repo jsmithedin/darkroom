@@ -1,6 +1,6 @@
 # Branch protection, Actions hardening and test review (issue #87)
 
-Done 2026-11-24, after the repo became public.
+Done 2026-11-24, after the repo became public. The backend has moved to Rust since: see the last section.
 
 ## Settings applied
 - **`main` protection:** pull request required (0 approvals, single maintainer), status checks
@@ -47,3 +47,14 @@ GitHub plans cannot restrict a runner to specific workflows.
 - A browser end-to-end test (Playwright) of logging a roll, and a PWA install check.
 - The OAuth flow is tested against fakes; it has now also been used for real from Claude
   Desktop (see `claude-skills.md`).
+
+## Since the move to Rust (2026-12-31)
+- The four required checks kept their names; the deploy script and branch protection rely on them.
+- Backend: 217 tests in about a minute, 99% of lines. Every Python test was matched with a Rust
+  one before the Python code went; what was merged or cut is in
+  `docs/superpowers/specs/2026-12-31-rust-backend-design.md`.
+- Dependency licences and sources are checked on every PR (`deny.toml`). Known problems in crates
+  are checked weekly and on PRs that change `Cargo.lock` (`advisories.yml`), which is not a
+  required check, so a new advisory never holds up an unrelated fix.
+- `chrono` has had no maintainer since September 2026. It has no known fault, and SQLx's checked
+  queries need it, so `deny.toml` lets it through with the reason beside it.

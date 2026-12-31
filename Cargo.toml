@@ -1,0 +1,85 @@
+[package]
+name = "darkroom"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.94"
+description = "Self-hosted film photography tracker: REST API, MCP server and web app in one binary"
+repository = "https://github.com/jsmithedin/darkroom"
+publish = false
+autobins = false
+autotests = false
+
+[lib]
+path = "backend/src/lib.rs"
+
+[[bin]]
+name = "darkroom"
+path = "backend/src/main.rs"
+
+# One integration binary: linking is the slow part, so it happens once.
+[[test]]
+name = "api"
+path = "backend/tests/api/main.rs"
+
+[dependencies]
+axum = "0.8.9"
+base64 = "0.23"
+chrono = { version = "0.4.46", features = ["serde"] }
+clap = { version = "4.6", features = ["derive", "env"] }
+dotenvy = "0.15"
+hmac = "0.13"
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["form", "json", "rustls"] }
+percent-encoding = "2.3"
+rand = "0.10"
+rmcp = { version = "3.17.1", default-features = false, features = ["base64", "macros", "server", "transport-streamable-http-server"] }
+rust_decimal = { version = "1.43", features = ["serde-float"] }
+schemars = { version = "1", features = ["chrono04", "uuid1"] }
+secrecy = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+serde_urlencoded = "0.7"
+sha2 = "0.11"
+sqlx = { version = "0.9.1", default-features = false, features = ["chrono", "json", "macros", "migrate", "postgres", "runtime-tokio", "rust_decimal", "tls-none", "uuid"] }
+thiserror = "2"
+tokio = { version = "1.55", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+unicode-normalization = "0.1"
+url = { version = "2", features = ["serde"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+chrono-tz = "0.10.4"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+# The type and the module name often match on purpose (`stock::StockRow`).
+module_name_repetitions = "allow"
+# Every service returns the one `AppError`; its docs live on the type.
+missing_errors_doc = "allow"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+strip = "symbols"
+
+[dev-dependencies]
+aws-lc-rs = { version = "1", default-features = false }
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }

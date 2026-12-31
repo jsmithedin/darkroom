@@ -1,26 +1,27 @@
 # Frontend serving and native-client readiness (issue #55)
 
-Reviewed 2026-11-24. This is a decision record; only the cache headers changed code.
+Reviewed 2026-11-24, and brought up to date on 2026-12-31 for the Rust backend. The decisions stand.
 
-## Decision 1: keep FastAPI serving the frontend
+## Decision 1: keep the app serving the frontend
 
 Keep one container and one origin. A separate nginx or Caddy container would
 buy long-lived caching and independent frontend deploys, and costs an extra
-container, a second config to keep in step with `spa.py`, and a change to the
+container, a second config to keep in step with `spa.rs`, and a change to the
 tunnel route. The one real gain, caching, is now covered in the app (below).
 The frontend is a few hundred kB for one user, so independent deploys are not
 worth a service. A separate frontend hostname would need CORS and a cookie
 domain and is rejected. Revisit if the frontend and API ever need different
 release cycles.
 
-## Decision 2: cache headers in `spa.py`
+## Decision 2: cache headers in `spa.rs`
 
 - `/assets/*` (Vite adds a content hash to every name): `public, max-age=31536000, immutable`.
 - `index.html` (also the SPA fallback), the manifest and icons: `no-cache`, so a
   deploy is picked up on the next visit.
-- `FileResponse` sends `ETag` and `Last-Modified` but does not answer
-  `If-None-Match` with 304, so a revalidation re-downloads the small
-  `index.html`. Fine at this size.
+- Each file carries an `ETag` made from its content, and `If-None-Match` is
+  answered with a 304. There is no `Last-Modified`: after a rollback the older
+  file has the older date, and a browser would keep the page of the release that
+  was taken back.
 - Cloudflare caches by extension on its own; these headers make that safe
   because the hashed files never change and the HTML is always revalidated.
 

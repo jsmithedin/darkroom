@@ -1,0 +1,141 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, label, film_id, length_mm, cost_pence, supplier, bought_on, used_before_mm,\n                finished, notes\n         FROM bulk_rolls WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "label",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "label"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "length_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "length_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "cost_pence",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "cost_pence"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "supplier",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "supplier"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "bought_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "bought_on"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "used_before_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "used_before_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "finished",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "finished"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bulk_rolls",
+            "name": "notes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "a8a6948fba33839cc2e373e26878b43e838fc6cc51ccfa788467835e699061cf"
+}

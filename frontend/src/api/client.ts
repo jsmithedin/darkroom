@@ -36,7 +36,7 @@ async function readError(res: Response): Promise<{ message: string; body: unknow
   let message = res.statusText || `HTTP ${res.status}`;
   if (typeof detail === "string") message = detail;
   else if (Array.isArray(detail)) {
-    // FastAPI validation errors: [{loc, msg}, ...]
+    // What is wrong with each field: [{loc, msg}, ...]
     message = detail.map((d) => (typeof d?.msg === "string" ? d.msg : "invalid value")).join("; ");
   }
   return { message, body };

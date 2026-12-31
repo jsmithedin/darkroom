@@ -1,0 +1,115 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO films (id, name, archived_at, type, box_iso, created_by, updated_by)\n               VALUES ($1, $2, $3, $4, $5, $6, $6)\n               ON CONFLICT (id) DO UPDATE SET\n                   name = excluded.name, archived_at = excluded.archived_at,\n                   type = excluded.type, box_iso = excluded.box_iso,\n                   updated_by = excluded.updated_by, updated_at = now()\n               RETURNING id, name, archived_at, created_at, updated_at,\n                         type AS \"type: _\", box_iso",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "archived_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "archived_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "type: _",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "box_iso",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "box_iso"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "Timestamptz",
+        "Varchar",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9a28a8cb382b97963cc6b2a823edc6bfdff7c752053ba2b3df093861392a8b44"
+}

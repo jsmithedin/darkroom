@@ -94,12 +94,12 @@ Needs Docker with compose, git and Python 3.10 or newer (`python3 --version`).
 - `systemctl list-timers 'darkroom-*'` shows both timers; `journalctl -u darkroom-deploy -u darkroom-health -f` follows them.
 - **Deploy:** merge a trivial change. Within about 5 minutes after CI is green you should get "deploying" then "deployed and healthy", and `/api/health` still returns `"db":true`.
 - **Down alert:** `docker compose -p darkroom stop app`. Within about 10 minutes you get "DOWN: container not running: app". Start it again and you get "back up". (Run it as the deploy user, or with `sudo`.)
-- Rollback and refusal paths are covered by tests (`backend/tests/ops/`) but not worth breaking production to try.
+- Rollback and refusal paths are covered by tests (`ops/deploy/tests/`) but not worth breaking production to try.
 
 ## Operating it
 - **Pause deploys:** `sudo systemctl stop darkroom-deploy.timer` (start it to resume).
 - **Retry a commit that failed:** fix forward by merging a new commit, or edit `failed_sha` out of `/var/lib/darkroom-deploy/state.json`.
-- **Roll back by hand:** `sudo -u darkroom-deploy git -C /opt/darkroom/repo checkout --detach <good commit>`, then `docker compose -p darkroom --project-directory /opt/darkroom/repo --env-file /opt/darkroom/.env up -d --build`, and stop the deploy timer or revert on `main` so it does not move forward again. If the bad version added a migration, downgrade **before** checking out the older commit, while the image still has it: `docker compose … stop app`, then `docker compose … run --rm --no-deps app alembic -c backend/alembic.ini downgrade <revision>` (or restore a backup, see the main README).
+- **Roll back by hand:** `sudo -u darkroom-deploy git -C /opt/darkroom/repo checkout --detach <good commit>`, then `docker compose -p darkroom --project-directory /opt/darkroom/repo --env-file /opt/darkroom/.env up -d --build`, and stop the deploy timer or revert on `main` so it does not move forward again. If the bad version added a migration, downgrade **before** checking out the older commit, while the image still has it: `docker compose … stop app`, then `docker compose … run --rm --no-deps app darkroom migrate --to <N>` (N is the last migration the older commit has) (or restore a backup, see the main README).
 - **Restore a backup:** the pre-deploy backup is in `./backups` of the checkout's compose project; see "Backups and restore" in the main README.
 
 ## Security notes

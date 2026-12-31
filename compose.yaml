@@ -16,13 +16,14 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+asyncpg://darkroom:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/darkroom
+      # The password is apart from the URL, where a / or # in it would mean something else.
+      DATABASE_URL: postgresql://darkroom@db:5432/darkroom
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL}
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-[]}
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     networks: [default, cloudflared]
 
   db:

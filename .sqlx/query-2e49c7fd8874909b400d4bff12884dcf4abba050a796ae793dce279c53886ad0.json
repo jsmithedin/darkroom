@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM rolls\n           WHERE ($1::date IS NULL OR dev_date >= $1) AND ($2::date IS NULL OR dev_date <= $2)\n             AND ($3::uuid IS NULL OR film_id = $3) AND ($4::uuid IS NULL OR camera_id = $4)\n             AND ($5::uuid IS NULL OR developer_id = $5) AND ($6::varchar IS NULL OR source = $6)\n             AND ($7::text IS NULL OR subject ILIKE $7 OR notes ILIKE $7)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Date",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2e49c7fd8874909b400d4bff12884dcf4abba050a796ae793dce279c53886ad0"
+}

@@ -14,10 +14,9 @@ Add an ingress rule to the cloudflared config and a DNS route:
 
 Use the container name (`darkroom-app-1`) if `app` is ambiguous on the shared
 network. Compose publishes no ports; `app` only joins the network named by
-`CLOUDFLARED_NETWORK`. Set `FORWARDED_ALLOW_IPS` to that network's subnet so
-uvicorn trusts `X-Forwarded-*` only from cloudflared. All external URLs (OAuth
-issuer, redirects, metadata) come from `PUBLIC_BASE_URL`, never from request
-headers.
+`CLOUDFLARED_NETWORK`. All external URLs (OAuth issuer, redirects, metadata)
+come from `PUBLIC_BASE_URL`, never from request headers, and `X-Forwarded-*` is
+ignored.
 
 ## WAF skip rule
 

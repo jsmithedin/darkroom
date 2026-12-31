@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE oauth_tokens SET revoked_at = now()\n           WHERE user_id = $1 AND client_id = $2 AND revoked_at IS NULL\n           RETURNING rotated_at IS NULL AND refresh_expires_at > now() AS \"usable!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "usable!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "03a8edf7d64cce03393e54a21d587f2535c2e9652eaf399406a92edf4d94f6fc"
+}

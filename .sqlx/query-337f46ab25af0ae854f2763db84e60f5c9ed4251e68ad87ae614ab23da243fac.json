@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT extract(year FROM day)::int AS \"year!\", sum(purchases)::bigint AS \"purchases!\",\n                  sum(bulk)::bigint AS \"bulk!\", sum(rolls)::bigint AS \"rolls!\"\n           FROM (SELECT occurred_on AS day, cost_pence AS purchases, 0 AS bulk, 0 AS rolls\n                 FROM stock_movements WHERE kind = 'purchase'\n                 UNION ALL SELECT bought_on, 0, cost_pence, 0\n                 FROM bulk_rolls WHERE bought_on IS NOT NULL AND cost_pence IS NOT NULL\n                 UNION ALL SELECT dev_date, 0, 0, 1 FROM rolls WHERE dev_date <= $1) activity\n           GROUP BY 1 ORDER BY 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "year!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "purchases!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "bulk!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "rolls!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "337f46ab25af0ae854f2763db84e60f5c9ed4251e68ad87ae614ab23da243fac"
+}

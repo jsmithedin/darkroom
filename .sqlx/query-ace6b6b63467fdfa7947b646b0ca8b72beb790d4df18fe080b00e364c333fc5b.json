@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE stock_movements\n         SET occurred_on = $2, film_id = $3, format_id = $4, rolls = $5, notes = $6,\n             cost_pence = $7, supplier = $8, exposures_per_cassette = $9, metres_mm = $10,\n             updated_by = $11, updated_at = now()\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Text",
+        "Int4",
+        "Text",
+        "Int4",
+        "Int4",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ace6b6b63467fdfa7947b646b0ca8b72beb790d4df18fe080b00e364c333fc5b"
+}

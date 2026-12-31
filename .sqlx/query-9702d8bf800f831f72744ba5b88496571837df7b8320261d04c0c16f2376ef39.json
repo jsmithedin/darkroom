@@ -1,0 +1,213 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.ei, r.loaded_on, r.finished_on, r.source AS \"source: Source\",\n                      r.counts_against_stock, r.notes, r.camera_id, c.name AS camera_name,\n                      r.format_id, t.name AS format_name, r.film_id, f.name AS film_name,\n                      f.type AS \"film_type: FilmType\", f.box_iso\n               FROM loaded_rolls r\n               JOIN cameras c ON c.id = r.camera_id\n               JOIN formats t ON t.id = r.format_id\n               JOIN films f ON f.id = r.film_id WHERE r.camera_id = $1 AND r.film_id = $2 AND r.format_id = $3\n         ORDER BY r.finished_on NULLS LAST, r.loaded_on, r.created_at, r.id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "ei",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "ei"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "loaded_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "loaded_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "finished_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "finished_on"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "source: Source",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "counts_against_stock",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "counts_against_stock"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "camera_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "camera_id"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "camera_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "cameras",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "format_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "format_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "format_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "formats",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "film_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "film_type: FilmType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "box_iso",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "box_iso"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9702d8bf800f831f72744ba5b88496571837df7b8320261d04c0c16f2376ef39"
+}

@@ -1,0 +1,167 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO lenses (id, name, archived_at, status, mount, notes, focal_min_mm,\n                                   focal_max_mm, max_aperture, created_by, updated_by)\n               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)\n               ON CONFLICT (id) DO UPDATE SET\n                   name = excluded.name, archived_at = excluded.archived_at,\n                   status = excluded.status, mount = excluded.mount, notes = excluded.notes,\n                   focal_min_mm = excluded.focal_min_mm, focal_max_mm = excluded.focal_max_mm,\n                   max_aperture = excluded.max_aperture,\n                   updated_by = excluded.updated_by, updated_at = now()\n               RETURNING id, name, archived_at, created_at, updated_at, status AS \"status: _\",\n                         mount, notes, focal_min_mm, focal_max_mm, max_aperture",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "archived_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "archived_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "status: _",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "mount",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "mount"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "focal_min_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "focal_min_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "focal_max_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "focal_max_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "max_aperture",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "max_aperture"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "Timestamptz",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Int4",
+        "Int4",
+        "Numeric",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "85ca84b13d4a78bea7bde157dde7ce3139e2804018b6020b72adfb1a9bb9f78e"
+}

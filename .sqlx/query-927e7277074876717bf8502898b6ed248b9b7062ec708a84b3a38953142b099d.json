@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO roll_lenses (roll_id, lens_id, position)\n         SELECT $1, lens.id, lens.n - 1 FROM unnest($2::uuid[]) WITH ORDINALITY AS lens (id, n)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "927e7277074876717bf8502898b6ed248b9b7062ec708a84b3a38953142b099d"
+}

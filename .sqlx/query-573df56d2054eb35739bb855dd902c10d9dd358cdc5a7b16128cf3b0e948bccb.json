@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM oauth_tokens WHERE family_id IN (\n             SELECT family_id FROM oauth_tokens\n             GROUP BY family_id HAVING max(refresh_expires_at) <= now())",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "573df56d2054eb35739bb855dd902c10d9dd358cdc5a7b16128cf3b0e948bccb"
+}

@@ -7,6 +7,7 @@ plugins/darkroom-skills/shared-rules.md are copied between marker comments in ea
     python scripts/sync_skill_rules.py --check  # fail if anything is out of date or invalid
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -41,10 +42,21 @@ def problems(skill: Path, text: str) -> list[str]:
     return found
 
 
+def manifest_problems() -> list[str]:
+    plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())
+    [entry] = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())["plugins"]
+    found: list[str] = []
+    if entry["name"] != plugin["name"] or (ROOT / entry["source"]).resolve() != PLUGIN:
+        found.append("marketplace.json must name the plugin and where it is")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", plugin["version"]):
+        found.append("plugin.json: version must look like 1.2.3")
+    return found
+
+
 def main() -> int:
     check = "--check" in sys.argv
     wanted = block()
-    bad: list[str] = []
+    bad = manifest_problems()
     skills = sorted(p.parent for p in (PLUGIN / "skills").glob("*/SKILL.md"))
     if not skills:
         bad.append("no skills found")

@@ -1,0 +1,169 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.dev_date, r.camera_id, c.name AS camera, r.film_id, f.name AS film,\n                f.type AS film_type, r.developer_id, d.name AS developer, r.format_id,\n                t.name AS format, r.source\n         FROM rolls r\n         JOIN cameras c ON c.id = r.camera_id\n         JOIN films f ON f.id = r.film_id\n         JOIN developers d ON d.id = r.developer_id\n         JOIN formats t ON t.id = r.format_id\n         WHERE r.dev_date BETWEEN $1 AND $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "dev_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "dev_date"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "camera_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "camera_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "camera",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "cameras",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "film",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "film_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "developer_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "developer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "developer",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "developers",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "format_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "format_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "format",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "formats",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "source",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "source"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "8fa41ed31178f3ddcf13c45b7c9bb3aebba3350e00ce3b4111fdacfa30054852"
+}
