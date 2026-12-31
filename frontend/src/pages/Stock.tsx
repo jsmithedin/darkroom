@@ -162,7 +162,7 @@ function ShelfItem({
         aria-label={`Recount ${row.film.name} ${row.format.name}, ${plural(row.rolls, "roll")}${low ? ", low" : ""}`}
         onClick={onRecount}
       >
-        <span className={`pile${pile}`} style={{ "--accent": filmAccent(row.film.name) } as CSSProperties}>
+        <span className={`pile${pile}`} style={{ "--film": filmAccent(row.film.name) } as CSSProperties}>
           <FilmBox film={row.film} format={row.format.name} />
         </span>
         <span className="caption">

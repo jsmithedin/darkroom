@@ -1,0 +1,72 @@
+/*
+ * The app's one stylesheet. Later layers win: "legacy" is the old hand-written stylesheet, which
+ * beats Tailwind's reset and gives way to Tailwind's classes. It shrinks as screens move to the
+ * components in src/components/ui (#190).
+ */
+@layer theme, base, legacy, components, utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./global.css" layer(legacy);
+
+@custom-variant dark (&:is(.dark *));
+
+/* The app is always dark: grey and white, so that the film boxes carry all the colour. */
+:root {
+  --background: #2b2b2b;
+  --foreground: #f4f4f2;
+  --card: #333333;
+  --card-foreground: var(--foreground);
+  --popover: #353535;
+  --popover-foreground: var(--foreground);
+  --primary: var(--foreground);
+  --primary-foreground: #1b1b1b;
+  --secondary: #3a3a3a;
+  --secondary-foreground: var(--foreground);
+  --muted: #3a3a3a;
+  --muted-foreground: #b9b9b6;
+  --accent: #505050; /* shadcn's name for the grey under a pointer, not an accent colour */
+  --accent-foreground: var(--foreground);
+  --destructive: #ff9b95;
+  --border: #444444;
+  --input: #666666;
+  --field: #1f1f1f; /* inside a field */
+  --ring: var(--foreground);
+  --radius: 9px;
+}
+
+@theme inline {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  /* The smallest thing a finger should have to hit: min-h-touch, size-touch */
+  --spacing-touch: 44px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+}

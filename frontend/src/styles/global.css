@@ -4,14 +4,14 @@
  */
 :root {
   color-scheme: dark;
-  --bg: #2b2b2b;
-  --up: #3a3a3a;
-  --deep: #1f1f1f;
-  --line: #444;
-  --field: #666;
-  --fg: #f4f4f2;
-  --mute: #b9b9b6;
-  --danger: #ff9b95;
+  --bg: var(--background);
+  --up: var(--secondary);
+  --deep: var(--field);
+  --line: var(--border);
+  --edge: var(--input);
+  --fg: var(--foreground);
+  --mute: var(--muted-foreground);
+  --danger: var(--destructive);
   --past: #7d7d7b; /* last year, on the chart */
   /* The strips iOS keeps for the clock and the home indicator when the app is pinned. */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -35,8 +35,8 @@ h1, h2, h3, p { margin: 0; }
 h1 { font-size: 2.125rem; font-weight: 750; font-stretch: 88%; letter-spacing: -.01em; line-height: 1.05; }
 h2 { font-size: 1.2rem; font-weight: 650; line-height: 1.25; }
 h3 { font-size: 1.0625rem; font-weight: 650; line-height: 1.25; }
-a { color: inherit; text-underline-offset: .18em; }
-code { font-size: .9em; }
+a { color: inherit; text-decoration: underline; text-underline-offset: .18em; }
+code { font-family: monospace; font-size: .9em; }
 :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
 [hidden] { display: none !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -96,7 +96,7 @@ section > .stack { margin-bottom: 1.5rem; }
 }
 
 label { display: grid; gap: .3rem; align-content: start; min-width: 0; color: var(--mute); font-size: .875rem; }
-input, select, textarea { appearance: none; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 .8rem; border: 1px solid var(--field); border-radius: 9px; background: var(--deep); color: var(--fg); font: inherit; font-size: 16px; }
+input, select, textarea { appearance: none; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0 .8rem; border: 1px solid var(--edge); border-radius: 9px; background: var(--deep); color: var(--fg); font: inherit; font-size: 16px; }
 textarea { padding-block: .6rem; resize: vertical; }
 select { padding-right: 2.1rem; text-overflow: ellipsis; background: var(--deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23b9b9b6' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right .8rem center; }
 select:disabled, input:disabled { opacity: .55; }
@@ -112,7 +112,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 /* Film boxes, and piles of them */
 .film-box { display: block; width: 100%; border-radius: 3px; overflow: hidden; box-shadow: 0 6px 12px -4px rgb(0 0 0 / .6); font-family: inherit; user-select: none; }
 .pile { position: relative; isolation: isolate; }
-.pile.two::before, .pile.many::before, .pile.many::after { content: ""; position: absolute; z-index: -1; height: 8px; border-radius: 3px 3px 0 0; background: var(--accent); }
+.pile.two::before, .pile.many::before, .pile.many::after { content: ""; position: absolute; z-index: -1; height: 8px; border-radius: 3px 3px 0 0; background: var(--film); }
 .pile.two::before, .pile.many::before { inset: -4px 3px auto; filter: brightness(.72); }
 .pile.many::after { inset: -7.5px 7px auto; z-index: -2; filter: brightness(.52); }
 
@@ -180,7 +180,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 /* Bulk film */
 .bulk-meter { display: grid; gap: .4rem; }
 .meter { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-.meter-fill { height: 100%; border-radius: 4px; background: var(--accent, var(--fg)); }
+.meter-fill { height: 100%; border-radius: 4px; background: var(--film, var(--fg)); }
 
 /* Logging a roll */
 .notebook { display: grid; gap: 2.75rem; }
@@ -193,7 +193,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .roll-label .film-box:not(.long) { width: 130px; }
 .stops .small { display: block; }
 .roll-label .ei { display: block; margin-bottom: .3rem; font-size: 1.8rem; font-weight: 750; font-stretch: 88%; line-height: 1; }
-.blank-box { aspect-ratio: 104 / 70; width: 130px; border: 2px dashed var(--field); border-radius: 4px; }
+.blank-box { aspect-ratio: 104 / 70; width: 130px; border: 2px dashed var(--edge); border-radius: 4px; }
 .lenses { gap: .5rem; }
 .lenses .button { justify-self: start; }
 .save-row { position: sticky; bottom: var(--bar); z-index: 5; display: flex; flex-wrap: wrap; gap: .6rem; margin-inline: -1.25rem; padding: .75rem 1.25rem; background: var(--bg); border-top: 1px solid var(--line); }
@@ -230,7 +230,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 :is(.bars, .scroll-x, .boxed-rows) + .button.quiet { margin: .75rem 0 0 -.6rem; }
 .bar-track { display: block; grid-column: 1; height: 5px; border-radius: 3px; }
 .bars li:has(.film-box) .bar-track { grid-column: 2; align-self: start; }
-.bar-fill { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--accent, var(--mute)); }
+.bar-fill { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--film, var(--mute)); }
 .bar-count { grid-column: -2; grid-row: 1 / span 2; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .plain { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .plain li { display: flex; justify-content: space-between; gap: 1rem; }

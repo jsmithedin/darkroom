@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, inject, it, vi } from "vitest";
 import { Audit } from "../pages/Audit";
 import { Dashboard } from "../pages/Dashboard";
 import { DevTimes } from "../pages/DevTimes";
@@ -31,8 +30,8 @@ vi.mock("chart.js", () => {
   };
 });
 
-// Vitest is configured with css: false, so read the real stylesheet from disk.
-const css = readFileSync(`${process.cwd()}/src/styles/global.css`, "utf8");
+// Vitest is configured with css: false, so use the stylesheet the build makes.
+const css = inject("builtCss");
 
 const film = { id: "f1", name: "Tri-X", type: "bw", box_iso: 400 };
 const roll = {
@@ -122,6 +121,14 @@ function target(el: HTMLElement): HTMLElement {
   }
   return el;
 }
+
+it("lets a Tailwind class win over the old rules for bare elements", () => {
+  const input = document.createElement("input");
+  input.className = "text-sm";
+  document.body.append(input);
+  expect(getComputedStyle(input).fontSize).toBe("14px");
+  input.remove();
+});
 
 const screens = [
   ["log", <LogRoll key="log" />, "/"],
