@@ -4,6 +4,7 @@ import { NavLink, Outlet } from "react-router-dom";
 export function SettingsLayout() {
   return (
     <>
+      <h1>Settings</h1>
       <nav className="tabs" aria-label="Settings sections">
         <NavLink to="/settings" end>
           Access tokens

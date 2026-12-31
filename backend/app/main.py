@@ -16,6 +16,7 @@ from app.api import connections as connections_api
 from app.api import devtimes as devtimes_api
 from app.api import docs as docs_api
 from app.api import export as export_api
+from app.api import loaded as loaded_api
 from app.api import oauth as oauth_api
 from app.api import reference as reference_api
 from app.api import rolls as rolls_api
@@ -28,6 +29,7 @@ from app.auth.oauth_server import oauth_metadata_routes
 from app.config import Settings
 from app.db import make_engine
 from app.mcp.server import build_mcp, transport_security
+from app.security import SecurityHeaders, check_session_secret
 from app.services.access import sync_allowed_users
 from app.services.purge import purge_daily, purge_once
 from app.services.stock import InsufficientStockError, StocktakeChangedError
@@ -36,6 +38,7 @@ from app.spa import RootApp
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    check_session_secret(settings)
 
     mcp = build_mcp(settings, lambda: app.state.engine)
     mcp_app = mcp.streamable_http_app(transport_security=transport_security(settings))
@@ -101,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
+    app.add_middleware(SecurityHeaders, https=settings.public_base_url.startswith("https://"))
     app.state.settings = settings
     app.state.oidc = GoogleOIDC(
         settings.google_client_id,
@@ -113,6 +117,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(connections_api.router)
     app.include_router(reference_api.router)
     app.include_router(rolls_api.router)
+    app.include_router(loaded_api.router)
     app.include_router(settings_api.router)
     app.include_router(stock_api.router)
     app.include_router(stats_api.router)

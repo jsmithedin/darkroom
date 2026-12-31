@@ -60,6 +60,19 @@ async def every_write(client: AsyncClient, gear: dict[str, str], tag: str) -> di
     await ok(client, "POST", "/api/stocktakes", stocktake)  # a retry writes nothing
     roll = await ok(client, "POST", "/api/rolls", roll_body(gear))
     await ok(client, "PATCH", f"/api/rolls/{roll['id']}", {"subject": "x"})
+    loaded = await ok(
+        client,
+        "POST",
+        "/api/loaded-rolls",
+        {
+            "camera_id": gear["camera"],
+            "film_id": gear["film"],
+            "format_id": gear["format35"],
+            "ei": 400,
+            "loaded_on": "2026-11-04",
+        },
+    )
+    await ok(client, "PATCH", f"/api/loaded-rolls/{loaded['id']}", {"finished_on": "2026-11-05"})
     spool = await ok(
         client,
         "POST",
@@ -81,6 +94,7 @@ async def every_write(client: AsyncClient, gear: dict[str, str], tag: str) -> di
     await ok(client, "PATCH", "/api/settings", {"leader_mm": 260})
     return {
         "roll": f"/api/rolls/{roll['id']}",
+        "loaded": f"/api/loaded-rolls/{loaded['id']}?outcome=restock",
         "movement": movement,
         "spool": f"/api/bulk-rolls/{spool['id']}",
         "ref": f"/api/dev-time-refs/{ref['id']}",
@@ -94,6 +108,8 @@ EXPECTED = [
     "record_stocktake",
     "log_roll",
     "update_roll",
+    "load_camera",
+    "update_loaded_roll",
     "create_bulk_roll",
     "update_bulk_roll",
     "add_dev_time_ref",

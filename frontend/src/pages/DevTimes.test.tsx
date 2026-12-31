@@ -106,6 +106,5 @@ it("shows why a delete failed", async () => {
 it("shows the logged date as written, whatever the time zone", async () => {
   renderApp(<DevTimes />);
   const group = await screen.findByRole("region", { name: "Tri-X at EI 400 in HC-110" });
-  const expected = new Date("2026-03-01").toLocaleDateString(undefined, { timeZone: "UTC" });
-  expect(within(group).getByText(expected)).toBeInTheDocument();
+  expect(within(group).getByText(/^1 March/)).toBeInTheDocument();
 });

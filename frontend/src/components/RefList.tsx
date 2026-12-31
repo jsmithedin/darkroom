@@ -14,6 +14,7 @@ import {
   useRefItems,
   useUpdateRef,
 } from "../api/reference";
+import { FilmBox } from "../filmboxes/FilmBox";
 
 function RefForm({
   kind,
@@ -67,8 +68,8 @@ function RefForm({
   }
 
   return (
-    <form onSubmit={submit} className="stack">
-      <label>
+    <form onSubmit={submit} className="stack form-grid">
+      <label className="full">
         Name
         <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
       </label>
@@ -211,10 +212,10 @@ export function describe(kind: RefKind, item: RefItem): string {
       item.notes ?? "",
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(", ");
   }
   if (kind === "films" && item.type) {
-    return `${FILM_TYPE_LABELS[item.type]} · ISO ${item.box_iso}`;
+    return `${FILM_TYPE_LABELS[item.type]}, ISO ${item.box_iso}`;
   }
   return "";
 }
@@ -245,36 +246,39 @@ function Row({ kind, item }: { kind: RefKind; item: RefItem }) {
   }
 
   return (
-    <li className={item.archived_at ? "muted" : ""}>
-      <div className="row spread">
-        <strong>{item.name}</strong>
-        {gone && item.status ? (
-          <span className="badge">{GEAR_STATUS_LABELS[item.status].toLowerCase()}</span>
-        ) : (
-          item.archived_at && <span className="badge">archived</span>
-        )}
-      </div>
-      {extra && <div className="small">{extra}</div>}
-      <div className="row">
-        <button type="button" className="button" onClick={() => setEditing(true)}>
-          Edit
-        </button>
-        {!gone && (
-          <button
-            type="button"
-            className="button"
-            disabled={archive.isPending}
-            onClick={() => archive.mutate({ id: item.id, archive: !item.archived_at })}
-          >
-            {item.archived_at ? "Unarchive" : "Archive"}
+    <li className={`${kind === "films" ? "boxed" : ""}${item.archived_at ? " muted" : ""}`}>
+      {kind === "films" && <FilmBox film={item} />}
+      <div className="record">
+        <div className="record-head">
+          <strong>{item.name}</strong>
+          {gone && item.status ? (
+            <span className="badge">{GEAR_STATUS_LABELS[item.status].toLowerCase()}</span>
+          ) : (
+            item.archived_at && <span className="badge">archived</span>
+          )}
+        </div>
+        {extra && <p className="small">{extra}</p>}
+        <div className="actions">
+          <button type="button" className="button" onClick={() => setEditing(true)}>
+            Edit
           </button>
+          {!gone && (
+            <button
+              type="button"
+              className="button"
+              disabled={archive.isPending}
+              onClick={() => archive.mutate({ id: item.id, archive: !item.archived_at })}
+            >
+              {item.archived_at ? "Unarchive" : "Archive"}
+            </button>
+          )}
+        </div>
+        {archive.isError && (
+          <p role="alert" className="error">
+            {archive.error.message}
+          </p>
         )}
       </div>
-      {archive.isError && (
-        <p role="alert" className="error">
-          {archive.error.message}
-        </p>
-      )}
     </li>
   );
 }
@@ -286,8 +290,8 @@ export function RefList({ kind, singular }: { kind: RefKind; singular: string })
   const create = useCreateRef(kind);
 
   return (
-    <section>
-      <div className="row spread">
+    <section className="wide">
+      <div className="row spread list-filters">
         <label className="check">
           <input
             type="checkbox"

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { type ChangedRow, changedRows, useStock, useStocktake } from "../api/stock";
+import type { FilmType } from "../api/reference";
+import { FilmBox } from "../filmboxes/FilmBox";
 import { ErrorNote } from "./ErrorNote";
 import { RefSelect } from "./RefSelect";
 import { todayLocal } from "./RollForm";
@@ -37,6 +39,7 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
   const known = (stock.data ?? []).map((r) => ({
     film_id: r.film.id,
     film: r.film.name,
+    type: r.film.type as FilmType | undefined,
     format_id: r.format.id,
     format: r.format.name,
     recorded: r.rolls,
@@ -45,7 +48,7 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
     ...known,
     ...extra
       .filter((e) => !known.some((k) => key(k.film_id, k.format_id) === key(e.film_id, e.format_id)))
-      .map((e) => ({ ...e, recorded: 0 })),
+      .map((e) => ({ ...e, type: undefined, recorded: 0 })),
   ].sort((a, b) => a.film.localeCompare(b.film) || a.format.localeCompare(b.format));
 
   function addRow() {
@@ -124,7 +127,7 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
     const matching = review.length - shown.length;
     return (
       <section className="stack panel" aria-label="Review stocktake">
-        <h3>Review differences</h3>
+        <h2>Review differences</h2>
         {stale && (
           <p role="alert" className="error">
             Stock changed since you counted. The flagged rows now show the current figure; check
@@ -195,7 +198,7 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
         startReview();
       }}
     >
-      <h3>Stocktake</h3>
+      <h2>Stocktake</h2>
       <p className="small">Enter what you actually have. Leave a row blank to skip it; 0 means none found.</p>
       {stock.isPending && <p>Loading…</p>}
       {stock.isError && <p role="alert" className="error">{stock.error.message}</p>}
@@ -203,13 +206,14 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
         {rows.map((r) => {
           const id = key(r.film_id, r.format_id);
           return (
-            <li key={id}>
-              <div className="row spread">
-                <label htmlFor={`count-${id}`}>
-                  <strong>{r.film}</strong> <span className="small">{r.format}</span>
-                </label>
-                <span className="small">recorded {r.recorded}</span>
-              </div>
+            <li key={id} className="boxed counting">
+              <FilmBox film={{ name: r.film, type: r.type }} format={r.format} />
+              <label htmlFor={`count-${id}`}>
+                <strong>{r.film}</strong>
+                <span>
+                  {r.format}, <span>recorded {r.recorded}</span>
+                </span>
+              </label>
               <input
                 id={`count-${id}`}
                 aria-label={`Counted ${r.film} ${r.format}`}

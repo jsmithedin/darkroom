@@ -1,5 +1,5 @@
 import { focusManager } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setCsrfToken, setUnauthorizedHandler } from "../api/client";
@@ -18,13 +18,15 @@ function server() {
   return state;
 }
 
-const show = () =>
+const show = (route = "/") =>
   renderApp(
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<input aria-label="draft" />} />
+        <Route path="*" element={<p>another page</p>} />
       </Route>
     </Routes>,
+    route,
   );
 
 afterEach(() => {
@@ -65,5 +67,40 @@ describe("AppShell", () => {
     show();
     expect(await screen.findByText(/redirecting to sign in/i)).toBeInTheDocument();
     expect(redirect).toHaveBeenCalled();
+  });
+
+  it("links to every section and marks the current one", async () => {
+    server();
+    show("/stock");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Log", "History", "Stock", "Stats",
+      "Purchases", "Dev times", "Inventory", "Reference", "Activity", "Settings",
+    ]);
+    expect(within(nav).getByRole("link", { current: "page" })).toHaveTextContent("Stock");
+    expect(within(nav).getByRole("button", { name: "More" })).not.toHaveClass("active");
+  });
+
+  it("opens More, and closes it on Escape, on a tap outside and on choosing a section", async () => {
+    server();
+    const { user, container } = show();
+    const more = await screen.findByRole("button", { name: "More" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(more).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(more);
+    await user.click(container.querySelector(".nav-scrim")!);
+    expect(more).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(more);
+    await user.click(screen.getByRole("link", { name: "Purchases" }));
+    expect(screen.getByText("another page")).toBeInTheDocument();
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    // Purchases is not on the bottom bar, so More stands in for it.
+    expect(more).toHaveClass("active");
   });
 });

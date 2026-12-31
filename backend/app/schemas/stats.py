@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -27,6 +28,51 @@ class Stats(BaseModel):
     previous_monthly: list[MonthPoint]
     ytd: YtdCompare
     breakdowns: dict[str, list[BreakdownRow]]
+
+
+Period = Literal["year", "last12"]
+
+
+class PeriodPoint(BaseModel):
+    year: int
+    month: int
+    count: int
+    cumulative: int | None  # null for months still to come
+
+
+class PeriodStats(BaseModel):
+    """Rolls developed this year or in the last 12 months, up to `end` (today)."""
+
+    period: Period
+    start: date
+    end: date
+    total: int
+    previous_total: int  # the same dates last year, or the 12 months before
+    points: list[PeriodPoint]
+    breakdowns: dict[str, list[BreakdownRow]]
+
+
+class YearSummary(BaseModel):
+    year: int
+    end: date  # the last day counted
+    rolls: int
+    films: int  # different films
+    cameras: int
+    monthly: list[MonthPoint]  # twelve; cumulative is null after the month of `end`
+
+
+class CompareRow(BaseModel):
+    id: UUID | None = None
+    name: str
+    counts: list[int]  # one per year, in the order of `years`
+    change: int | None  # this year less last year; null with one year
+
+
+class YearComparison(BaseModel):
+    whole_years: bool
+    today: date
+    years: list[YearSummary]  # newest first
+    breakdowns: dict[str, list[CompareRow]]
 
 
 class CameraIdle(BaseModel):

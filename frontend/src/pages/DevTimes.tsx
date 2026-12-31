@@ -8,6 +8,8 @@ import {
 } from "../api/devtimes";
 import { ErrorNote } from "../components/ErrorNote";
 import { RefSelect } from "../components/RefSelect";
+import { FilmBox } from "../filmboxes/FilmBox";
+import { formatDay } from "../lib/format";
 
 function RefForm({ onDone }: { onDone: () => void }) {
   const create = useCreateDevTimeRef();
@@ -32,8 +34,8 @@ function RefForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="stack panel" aria-label="Add reference time">
-      <h3>Add a reference time</h3>
+    <form onSubmit={submit} className="stack panel form-grid filter-panel" aria-label="Add reference time">
+      <h2>Add a reference time</h2>
       <RefSelect kind="films" label="Film" value={filmId} onChange={setFilmId} required />
       <label>
         EI
@@ -60,9 +62,14 @@ function RefForm({ onDone }: { onDone: () => void }) {
         <input value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <ErrorNote error={create.error} />
-      <button type="submit" disabled={create.isPending}>
-        Save reference
-      </button>
+      <div className="actions">
+        <button type="submit" className="button primary" disabled={create.isPending}>
+          Save reference
+        </button>
+        <button type="button" className="button" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }
@@ -97,8 +104,10 @@ function Reference({ group }: { group: DevTimeGroup }) {
             required
           />
         </label>
-        <button type="submit">Save</button>
-        <button type="button" className="link" onClick={() => setEditing(false)}>
+        <button type="submit" className="button">
+          Save
+        </button>
+        <button type="button" className="button quiet" onClick={() => setEditing(false)}>
           Cancel
         </button>
         <ErrorNote error={update.error} />
@@ -108,31 +117,31 @@ function Reference({ group }: { group: DevTimeGroup }) {
 
   return (
     <div>
-      <p className="row">
-      <span>
-        Reference: <strong>{ref.minutes} min</strong>
-        {ref.notes ? ` (${ref.notes})` : ""}
-      </span>
-      <button
-        type="button"
-        className="link"
-        onClick={() => {
-          setMinutes(String(ref.minutes));
-          setEditing(true);
-        }}
-      >
-        Edit
-      </button>
-      <button
-        type="button"
-        className="link"
-        onClick={() => {
-          if (window.confirm("Delete this reference time?")) remove.mutate(ref.id);
-        }}
-      >
-        Delete
-      </button>
-      </p>
+      <div className="row reference">
+        <span>
+          Reference: <strong>{ref.minutes} min</strong>
+          {ref.notes ? ` (${ref.notes})` : ""}
+        </span>
+        <button
+          type="button"
+          className="button quiet"
+          onClick={() => {
+            setMinutes(String(ref.minutes));
+            setEditing(true);
+          }}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          className="button quiet"
+          onClick={() => {
+            if (window.confirm("Delete this reference time?")) remove.mutate(ref.id);
+          }}
+        >
+          Delete
+        </button>
+      </div>
       <ErrorNote error={remove.error} />
     </div>
   );
@@ -146,9 +155,20 @@ export function DevTimes() {
   const times = useDevTimes({ film, developer, ei: ei.trim() });
 
   return (
-    <div className="stack">
-      <h2>Dev times</h2>
-      <form className="row" aria-label="Filter dev times" onSubmit={(e) => e.preventDefault()}>
+    <div className="wide">
+      <header className="page-head">
+        <h1>Dev times</h1>
+        {!adding && (
+          <div className="actions">
+            <button type="button" className="button" onClick={() => setAdding(true)}>
+              Add a reference time
+            </button>
+          </div>
+        )}
+      </header>
+      {adding && <RefForm onDone={() => setAdding(false)} />}
+
+      <form className="row list-filters" aria-label="Filter dev times" onSubmit={(e) => e.preventDefault()}>
         <RefSelect kind="films" label="Film" value={film} onChange={setFilm} emptyLabel="Any" />
         <label>
           EI
@@ -163,49 +183,43 @@ export function DevTimes() {
         />
       </form>
 
-      {adding ? (
-        <RefForm onDone={() => setAdding(false)} />
-      ) : (
-        <button type="button" onClick={() => setAdding(true)}>
-          Add a reference time
-        </button>
-      )}
-
       {times.isPending && <p>Loading…</p>}
-      {times.isError && <p role="alert">Could not load dev times.</p>}
+      {times.isError && <p role="alert" className="error">Could not load dev times.</p>}
       {times.data?.length === 0 && <p>No dev times yet.</p>}
-      {times.data?.map((g) => (
-        <section
-          key={`${g.film.id}:${g.ei}:${g.developer.id}`}
-          className="panel"
-          aria-label={`${g.film.name} at EI ${g.ei} in ${g.developer.name}`}
-        >
-          <h3>
-            {g.film.name} · EI {g.ei} · {g.developer.name}
-          </h3>
-          <Reference group={g} />
-          {g.entries.length === 0 ? (
-            <p className="muted">No logged times.</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Minutes</th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.entries.map((e) => (
-                  <tr key={e.roll_id}>
-                    <td>{new Date(e.dev_date).toLocaleDateString(undefined, { timeZone: "UTC" })}</td>
-                    <td>{e.minutes}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      ))}
+      <ul className="cards">
+        {times.data?.map((g) => (
+          <li key={`${g.film.id}:${g.ei}:${g.developer.id}`} className="boxed">
+            <FilmBox film={g.film} />
+            <section className="record" aria-label={`${g.film.name} at EI ${g.ei} in ${g.developer.name}`}>
+              <h2>
+                {g.film.name} at EI {g.ei}
+              </h2>
+              <p className="muted">{g.developer.name}</p>
+              <Reference group={g} />
+              {g.entries.length === 0 ? (
+                <p className="small">No logged times.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Minutes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.entries.map((e) => (
+                      <tr key={e.roll_id}>
+                        <td>{formatDay(e.dev_date)}</td>
+                        <td>{e.minutes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

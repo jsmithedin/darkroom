@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { type Roll, useRollPages } from "../api/rolls";
+import { FilmBox } from "../filmboxes/FilmBox";
+import { formatDay } from "../lib/format";
 import { RollForm } from "./RollForm";
 
 export function RollCard({ roll }: { roll: Roll }) {
@@ -12,27 +14,32 @@ export function RollCard({ roll }: { roll: Roll }) {
       </li>
     );
   }
+  // What was photographed is what you remember a roll by; the film's name stands in without one.
   return (
-    <li>
-      <div className="row spread">
-        <strong>{roll.film.name}</strong>
-        <span className="small">{roll.dev_date}</span>
-      </div>
-      <div>
-        {roll.camera.name}
-        {roll.lenses.length ? ` · ${roll.lenses.map((l) => l.name).join(" + ")}` : ""} · {roll.format.name}
-      </div>
-      <div className="small">
-        EI {roll.ei} ({roll.stops_vs_box} stops) · {roll.developer.name}
-        {roll.dev_time_min !== null ? ` · ${roll.dev_time_min} min` : ""}
-        {roll.filter ? ` · ${roll.filter.name}` : ""}
-      </div>
-      {roll.subject && <div>{roll.subject}</div>}
-      {roll.notes && <div className="small">{roll.notes}</div>}
-      <div className="row">
-        <button type="button" className="button" onClick={() => setEditing(true)}>
-          Edit
-        </button>
+    <li className="boxed">
+      <FilmBox film={roll.film} format={roll.format.name} />
+      <div className="record">
+        <div className="record-head">
+          <strong>{roll.subject ?? roll.film.name}</strong>
+          <button type="button" className="button quiet" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+        </div>
+        <p className="small">
+          {roll.subject && <><span>{roll.film.name}</span>, </>}
+          {roll.format.name}, {roll.camera.name}
+          {roll.lenses.length > 0 && `, ${roll.lenses.map((l) => l.name).join(" + ")}`}
+        </p>
+        <p className="small">
+          EI {roll.ei}
+          {roll.stops_vs_box !== "0" && ` (${roll.stops_vs_box} stops)`}, {roll.developer.name}
+          {roll.dev_time_min !== null && `, ${roll.dev_time_min} min`}
+          {roll.filter && `, ${roll.filter.name} filter`}
+        </p>
+        {roll.notes && <p className="small">{roll.notes}</p>}
+        <p className="small">
+          <time dateTime={roll.dev_date}>{formatDay(roll.dev_date)}</time>
+        </p>
       </div>
     </li>
   );
@@ -45,10 +52,12 @@ export function RecentRolls() {
 
   return (
     <section aria-label="Recent rolls">
-      <h2>Recent rolls</h2>
-      <Link className="button" to="/rolls">
-        Search all rolls
-      </Link>
+      <div className="section-head">
+        <h2>Recent rolls</h2>
+        <Link className="button" to="/rolls">
+          Search all rolls
+        </Link>
+      </div>
       {rolls.isPending && <p>Loading…</p>}
       {rolls.isError && (
         <p role="alert" className="error">

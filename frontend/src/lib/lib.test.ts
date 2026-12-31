@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Roll } from "../api/rolls";
 import { applyCameraDefaults, loadSetup, saveSetup } from "./setup";
-import { formatStops, stopsVsBox } from "./stops";
+import { pushPull, stopsVsBox } from "./stops";
 
 describe("stops", () => {
   it.each([
-    [400, 400, "0"],
-    [800, 400, "+1"],
-    [100, 400, "-2"],
-    [3200, 400, "+3"],
-    [250, 400, "-0.7"],
-    [402, 400, "0"],
-    [398, 400, "0"],
+    [400, 400, "At box speed"],
+    [800, 400, "Pushed 1 stop"],
+    [100, 400, "Pulled 2 stops"],
+    [3200, 400, "Pushed 3 stops"],
+    [250, 400, "Pulled 0.7 stops"],
+    [402, 400, "At box speed"],
+    [398, 400, "At box speed"],
   ])("EI %d on box %d is %s", (ei, box, shown) => {
-    expect(formatStops(stopsVsBox(ei, box)!)).toBe(shown);
+    expect(pushPull(stopsVsBox(ei, box)!)).toBe(shown);
   });
 
   it("is null for unusable input", () => {

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
@@ -69,6 +69,7 @@ it("groups by type and hides zero rows by default", async () => {
 it("shows empty rows on request", async () => {
   const { user } = renderApp(<Stock />);
   await screen.findByText("Tri-X");
+  await user.click(screen.getByRole("button", { name: "Filter" }));
   await user.click(screen.getByLabelText("Show empty"));
   expect(await screen.findByText("HP5")).toBeInTheDocument();
   expect(api.calls.some((c) => c.url.includes("include_zero=true"))).toBe(true);
@@ -85,8 +86,9 @@ it("shows a meter for each unfinished bulk spool", async () => {
 it("recounts an individual roll from the format-filtered list", async () => {
   const { user } = renderApp(<Stock />);
   const bw = await screen.findByRole("region", { name: "Black and white" });
+  await user.click(screen.getByRole("button", { name: "Filter" }));
   await user.selectOptions(screen.getByLabelText("Roll format"), "m35");
-  await user.click(within(bw).getAllByRole("button", { name: "Recount" })[0]);
+  await user.click(within(bw).getByRole("button", { name: "Recount Tri-X 35mm, 5 rolls" }));
 
   const form = await screen.findByRole("form", { name: "Recount stock" });
   await waitFor(() => expect(within(form).getByLabelText("Film")).toHaveValue("f1"));
@@ -109,6 +111,7 @@ it("opens the recount form from a link on a refused write", async () => {
 it("combines filters and limits the format filter to individual rolls", async () => {
   const { user } = renderApp(<Stock />);
   await screen.findByText("Tri-X");
+  await user.click(screen.getByRole("button", { name: "Filter" }));
   await user.selectOptions(screen.getByLabelText("Roll format"), "m35");
   await user.selectOptions(screen.getByLabelText("Film type"), "colour");
   expect(screen.getByText("No individual rolls match your filters.")).toBeVisible();
@@ -125,6 +128,7 @@ it("combines filters and limits the format filter to individual rolls", async ()
 it("sorts across film types and orders bulk spools independently", async () => {
   const { user } = renderApp(<Stock />);
   await screen.findByText("Tri-X");
+  await user.click(screen.getByRole("button", { name: "Filter" }));
   const sort = screen.getByLabelText("Sort rolls");
   for (const [order, expected] of [
     ["fewest", ["Velvia", "Portra 400", "Tri-X"]],
@@ -193,4 +197,53 @@ it("says so when low stock cannot be checked", async () => {
   api.handler = () => reply({ detail: "nope" }, 500);
   renderApp(<Stock />);
   expect(await screen.findByText(/Could not check for low stock/)).toBeInTheDocument();
+});
+
+it("splits a film type by format, and marks the films that are running low", async () => {
+  low = [
+    {
+      film: film("f1", "Tri-X", "bw"),
+      format: fmt("m35", "35mm"),
+      rolls_remaining: 5,
+      rolls_developed: 20,
+      window_days: 90,
+      days_of_stock: 22,
+      on_bulk_spool: false,
+    },
+  ];
+  const { user } = renderApp(<Stock />);
+  expect(await screen.findByRole("button", { name: "Recount Tri-X 35mm, 5 rolls, low" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Filter" }));
+  await user.click(screen.getByLabelText("Show empty"));
+  await screen.findByText("HP5");
+  const bw = screen.getByRole("region", { name: "Black and white" });
+  expect(within(bw).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Black and white", "35mm", "120"]);
+  expect(within(bw).getByRole("button", { name: "Recount HP5 120, 0 rolls" })).toBeInTheDocument();
+});
+
+it("keeps the filters behind a button that counts the ones in use", async () => {
+  const { user } = renderApp(<Stock />);
+  await screen.findByText("Tri-X");
+  const button = screen.getByRole("button", { name: "Filter" });
+  expect(screen.getByLabelText("Film name")).not.toBeVisible();
+  await user.click(button);
+  expect(button).toHaveAttribute("aria-expanded", "true");
+  await user.type(screen.getByLabelText("Film name"), "tri");
+  await user.click(button);
+  expect(screen.getByLabelText("Film name")).not.toBeVisible();
+  expect(button).toHaveTextContent("Filter1");
+});
+
+it("closes the recount on Escape or Cancel without saving", async () => {
+  const { user } = renderApp(<Stock />);
+  await screen.findByText("Tri-X");
+  for (const close of ["cancel", "Escape"]) {
+    await user.click(screen.getByRole("button", { name: "Recount Tri-X 35mm, 5 rolls" }));
+    const sheet = screen.getByRole("dialog", { name: "Recount" });
+    expect(within(sheet).getByText("Darkroom has 5 rolls of this.")).toBeInTheDocument();
+    if (close === "cancel") await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    else fireEvent(sheet, new Event("cancel", { cancelable: true })); // what the browser sends
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }
+  expect(api.calls.some((c) => c.method === "POST")).toBe(false);
 });

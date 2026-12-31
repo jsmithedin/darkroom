@@ -59,7 +59,7 @@ export function SpoolForm({ spool, simple = false, onSaved, onCancel }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="stack panel" aria-label={spool ? "Edit spool" : "Add spool"}>
+    <form onSubmit={submit} className="stack form-grid" aria-label={spool ? "Edit spool" : "Add spool"}>
       <label>
         Label
         <input value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={100} />

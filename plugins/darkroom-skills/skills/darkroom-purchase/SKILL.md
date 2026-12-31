@@ -1,6 +1,6 @@
 ---
 name: darkroom-purchase
-description: Record film purchases and other stock changes in Darkroom: bought rolls, a new bulk spool, cassettes loaded from bulk, or film given away. Use when the person says they bought, ordered, picked up, loaded or gave away film.
+description: Record film purchases and other stock changes in Darkroom: bought rolls, a new bulk spool, cassettes loaded from bulk, or film given away. Use when the person says they bought, ordered, picked up or gave away film, or loaded cassettes from a bulk spool (not film into a camera).
 ---
 
 # Film purchases and stock changes
@@ -24,7 +24,7 @@ description: Record film purchases and other stock changes in Darkroom: bought r
 ## Other changes
 - **Bulk spool:** convert metres to millimetres (30.5 m -> 30500). Ask for a short label (for example "Bulk 3") if none is given.
 - **Spool changes:** to mark a spool used up or correct its details, confirm and call `update_bulk_roll` with the spool label and only the changed fields.
-- **Loading cassettes:** name the spool by label. If the person gives film and count but no spool, check `get_bulk_rolls` for a spool of that film. Loaded cassettes become 35mm stock.
+- **Loading cassettes:** name the spool by label. If the person gives film and count but no spool, check `get_bulk_rolls` for a spool of that film. Loaded cassettes become 35mm stock. "Loaded a film in the FM2" is different: that is `load_camera`, in the log-roll skill, and it takes a roll out of stock.
 - **Given away or lost:** confirm the count; the tool refuses if there are fewer rolls than that.
 - Several purchases in one message: confirm the whole list once, then record them one by one and report any that fail.
 

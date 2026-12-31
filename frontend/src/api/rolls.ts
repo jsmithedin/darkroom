@@ -1,6 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { clearDraft } from "../lib/draft";
 import { ApiError, apiFetch } from "./client";
+import type { LoadedRoll } from "./loaded";
+import type { FilmType } from "./reference";
 
 export interface Ref {
   id: string;
@@ -14,7 +16,7 @@ export interface Roll {
   /** In the order used; the first is the main lens. Empty means N/A. */
   lenses: Ref[];
   format: Ref;
-  film: Ref & { type: string; box_iso: number };
+  film: Ref & { type: FilmType; box_iso: number };
   ei: number;
   developer: Ref;
   dev_time_min: number | null;
@@ -46,6 +48,8 @@ export interface RollDraft {
   notes: string;
   source: "factory" | "bulk";
   counts_against_stock: boolean;
+  /** The loaded roll being developed, or "". Only sent when creating. */
+  loaded_roll_id: string;
 }
 
 export interface RollPage {
@@ -90,6 +94,24 @@ export function rollToDraft(r: Roll): RollDraft {
     notes: r.notes ?? "",
     source: r.source,
     counts_against_stock: r.counts_against_stock,
+    loaded_roll_id: "",
+  };
+}
+
+/** A new entry for a loaded roll: what was recorded at loading, laid over the usual setup. */
+export function loadedToDraft(blank: RollDraft, r: LoadedRoll): RollDraft {
+  return {
+    ...blank,
+    camera_id: r.camera.id,
+    // the remembered lenses belong to the remembered camera
+    lens_ids: blank.camera_id === r.camera.id ? blank.lens_ids : [],
+    format_id: r.format.id,
+    film_id: r.film.id,
+    ei: String(r.ei),
+    notes: r.notes ?? "",
+    source: r.source,
+    counts_against_stock: r.counts_against_stock,
+    loaded_roll_id: r.id,
   };
 }
 
@@ -136,15 +158,22 @@ function useInvalidateRolls() {
 }
 
 export function useCreateRoll() {
-  const invalidate = useInvalidateRolls();
+  const qc = useQueryClient();
+  const invalidateRolls = useInvalidateRolls();
+  const invalidateLoaded = () => qc.invalidateQueries({ queryKey: ["loaded"] });
   return useMutation({
     mutationFn: (d: RollDraft) =>
-      apiFetch<Roll>("/api/rolls", { method: "POST", body: JSON.stringify(draftToBody(d)) }),
+      apiFetch<Roll>("/api/rolls", {
+        method: "POST",
+        body: JSON.stringify({ ...draftToBody(d), loaded_roll_id: d.loaded_roll_id || null }),
+      }),
     // Hook-level, so it runs even if the form has gone by the time the save returns.
     onSuccess: () => {
       clearDraft();
-      return invalidate();
+      return Promise.all([invalidateRolls(), invalidateLoaded()]);
     },
+    // Refused, perhaps because the roll was logged elsewhere: show what is still loaded.
+    onError: invalidateLoaded,
   });
 }
 

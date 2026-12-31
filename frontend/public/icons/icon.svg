@@ -1,0 +1,10 @@
+<!-- The app icon: a film box with a pile behind it. The PNGs beside it are rendered from this. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <path fill="#2b2b2b" d="M0 0h512v512H0z"/>
+  <rect x="142" y="100" width="228" height="60" rx="10" fill="#b02f86"/>
+  <rect x="122" y="122" width="268" height="60" rx="10" fill="#fbb415"/>
+  <rect x="102" y="144" width="308" height="60" rx="10" fill="#1a9d43"/>
+  <path fill="#f4f4f2" d="M94 166h324a12 12 0 0 1 12 12v176H82V178a12 12 0 0 1 12-12z"/>
+  <path fill="#141414" d="M82 354h348v46a12 12 0 0 1-12 12H94a12 12 0 0 1-12-12z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M190 192h64c52 0 80 26 80 68s-28 68-80 68h-64zm42 34v68h20c26 0 39-12 39-34s-13-34-39-34z"/>
+</svg>

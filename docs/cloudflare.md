@@ -52,6 +52,12 @@ Block an address that makes more than 5 requests in 10 seconds. The app also kee
 200 clients that never signed in, dropping the oldest, and purges expired sessions, codes and
 tokens daily.
 
+## Injected scripts
+
+The app's Content-Security-Policy only allows its own files, so leave Cloudflare features that
+inject scripts into pages (Rocket Loader, Web Analytics, Email Address Obfuscation) switched off
+for this hostname; the browser would block them.
+
 ## Caching
 
 CSV exports and OAuth responses send `Cache-Control: no-store` or

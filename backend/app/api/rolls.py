@@ -52,6 +52,8 @@ async def list_rolls(
 async def create_roll(body: RollIn, who: Writer, db: Db) -> RollOut:
     try:
         roll = await svc.create_roll(db, who, body)
+    except svc.NotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except svc.InvalidReferenceError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return await audit_rest_write(db, who, "log_roll", "roll", RollOut.model_validate(roll))

@@ -36,7 +36,14 @@ it("lists recent rolls with their derived stops", async () => {
   renderRecent();
   expect(await screen.findByText("Tri-X")).toBeInTheDocument();
   expect(screen.getByText(/EI 800 \(\+1 stops\)/)).toBeInTheDocument();
-  expect(screen.getByText("Harbour")).toBeInTheDocument();
+  expect(screen.getByText("Harbour").tagName).toBe("STRONG");
+});
+
+it("headlines a roll with no subject by its film, once", async () => {
+  api = installMockApi({ rolls: [{ ...roll, subject: null, stops_vs_box: "0" }] });
+  renderRecent();
+  expect((await screen.findByText("Tri-X")).tagName).toBe("STRONG");
+  expect(screen.queryByText(/stops/)).not.toBeInTheDocument();
 });
 
 it("deleting asks for confirmation first", async () => {

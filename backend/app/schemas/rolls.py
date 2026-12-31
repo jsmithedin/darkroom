@@ -50,6 +50,8 @@ class RollIn(BaseModel):
     notes: Text | None = None
     source: Source = "factory"
     counts_against_stock: bool = True
+    # The loaded roll this was. It decides loaded_on and counts_against_stock.
+    loaded_roll_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def lenses_distinct(self) -> "RollIn":
@@ -114,6 +116,7 @@ class RollOut(BaseModel):
     notes: str | None
     source: str
     counts_against_stock: bool
+    loaded_on: date | None
 
     # Derived on the way out; nothing below is stored.
     @computed_field  # type: ignore[prop-decorator]

@@ -7,7 +7,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.identity import Principal
-from app.models import Roll, RollLens
+from app.models import LoadedRoll, Roll, RollLens
 from app.models.reference import MODELS, Lens, RefKind
 from app.schemas.rolls import RollIn, RollUpdate
 from app.services.stock import Pair, assert_non_negative, lock_pairs
@@ -48,11 +48,13 @@ REFS: dict[str, tuple[RefKind, str]] = {
 }
 
 
-async def _check_refs(db: AsyncSession, data: dict[str, Any], current: Roll | None) -> None:
+async def check_refs(
+    db: AsyncSession, data: dict[str, Any], current: Roll | LoadedRoll | None
+) -> None:
     """Every referenced item must exist, and archived ones may only be kept, not newly chosen."""
     for column, (kind, label) in REFS.items():
         item_id = data.get(column)
-        if item_id is None or (current is not None and getattr(current, column) == item_id):
+        if item_id is None or (current is not None and getattr(current, column, None) == item_id):
             continue
         item = await db.get(MODELS[kind], item_id)
         if item is None:
@@ -62,16 +64,22 @@ async def _check_refs(db: AsyncSession, data: dict[str, Any], current: Roll | No
 
 
 async def _check_lenses(
-    db: AsyncSession, lens_ids: list[uuid.UUID], current: list[uuid.UUID]
+    db: AsyncSession,
+    lens_ids: list[uuid.UUID],
+    current: list[uuid.UUID],
+    loaded: LoadedRoll | None = None,
 ) -> None:
-    """Same rule for each lens: an archived one may stay on the roll but not be newly added."""
+    """Same rule for each lens: an archived one may stay on the roll but not be newly added,
+    unless it was archived after the roll was loaded, so may well have shot it."""
     for lens_id in lens_ids:
         if lens_id in current:
             continue
         lens = await db.get(Lens, lens_id)
         if lens is None:
             raise InvalidReferenceError("Unknown lens.")
-        if lens.archived_at is not None:
+        if lens.archived_at is not None and not (
+            loaded and lens.archived_at.date() >= loaded.loaded_on
+        ):
             raise InvalidReferenceError(f"The lens '{lens.name}' is archived.")
 
 
@@ -86,19 +94,43 @@ async def get_roll(db: AsyncSession, roll_id: uuid.UUID) -> Roll:
     return roll
 
 
+async def get_loaded_roll(db: AsyncSession, loaded_id: uuid.UUID) -> LoadedRoll:
+    """The loaded roll, held until this transaction ends. Take it before any stock lock."""
+    row = await db.execute(
+        select(LoadedRoll).where(LoadedRoll.id == loaded_id).with_for_update(of=LoadedRoll)
+    )
+    loaded = row.scalar_one_or_none()
+    if loaded is None:
+        raise NotFoundError(
+            "That roll is no longer loaded or waiting. It may already have been logged."
+        )
+    return loaded
+
+
 async def create_roll(db: AsyncSession, actor: Principal, data: RollIn) -> Roll:
+    """Log a developed roll. One that was loaded has already left stock, so its loaded record is
+    replaced in the same transaction and stock stays as it was."""
     values = data.model_dump()
     lens_ids: list[uuid.UUID] = values.pop("lens_ids")
-    await _check_refs(db, values, None)
-    await _check_lenses(db, lens_ids, [])
+    loaded_id: uuid.UUID | None = values.pop("loaded_roll_id")
+    loaded = await get_loaded_roll(db, loaded_id) if loaded_id else None
+    if loaded:
+        values["loaded_on"] = loaded.loaded_on
+        values["counts_against_stock"] = loaded.counts_against_stock
+    # Gear archived while the roll was in the camera is still what it was shot with.
+    await check_refs(db, values, loaded)
+    await _check_lenses(db, lens_ids, [], loaded)
     roll = Roll(**values, created_by=actor.user_id, updated_by=actor.user_id)
     roll.lens_links = _links(lens_ids)
     pair: Pair = (roll.film_id, roll.format_id)
+    held: Pair | None = (loaded.film_id, loaded.format_id) if loaded else None
     # A roll that counts against stock must have a roll to use; lock, write, then verify.
-    before = await lock_pairs(db, [pair]) if roll.counts_against_stock else {}
+    before = await lock_pairs(db, {pair, held or pair}) if roll.counts_against_stock else {}
+    if loaded:
+        await db.delete(loaded)
     db.add(roll)
     await db.flush()
-    if roll.counts_against_stock:
+    if roll.counts_against_stock and pair != held:
         await assert_non_negative(db, [pair], before)
     await db.commit()
     await db.refresh(roll)
@@ -111,7 +143,7 @@ async def update_roll(
     roll = await get_roll(db, roll_id)
     values = data.model_dump(exclude_unset=True)
     lens_ids: list[uuid.UUID] | None = values.pop("lens_ids", None)
-    await _check_refs(db, values, roll)
+    await check_refs(db, values, roll)
     if lens_ids is not None:
         await _check_lenses(db, lens_ids, roll.lens_ids)
 

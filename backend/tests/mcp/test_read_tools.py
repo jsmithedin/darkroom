@@ -13,12 +13,15 @@ READ_TOOLS = {
     "get_stock",
     "get_bulk_rolls",
     "get_stats",
+    "get_period_stats",
+    "compare_years",
     "get_dev_times",
     "list_reference_data",
     "get_low_stock",
     "get_camera_idle",
     "get_spend",
     "get_inventory",
+    "list_loaded_rolls",
 }
 
 
@@ -96,6 +99,22 @@ async def test_list_reference_data_matches_rest(reader: Any) -> None:
         assert result["structuredContent"]["result"] == (await rest.get(f"/api/{kind}")).json()
 
 
+async def test_get_period_stats_matches_rest(reader: Any) -> None:
+    session, rest, _ = reader
+    result = await call_tool(session, "get_period_stats", {"period": "last12"})
+    expected = (await rest.get("/api/stats/period?period=last12")).json()
+    assert result["structuredContent"] == expected
+    assert expected["period"] == "last12"
+
+
+async def test_compare_years_matches_rest(reader: Any) -> None:
+    session, rest, _ = reader
+    result = await call_tool(session, "compare_years", {"whole_years": True})
+    expected = (await rest.get("/api/stats/compare?whole_years=true")).json()
+    assert result["structuredContent"] == expected
+    assert expected["whole_years"] is True
+
+
 async def test_get_low_stock_matches_rest(reader: Any) -> None:
     session, rest, _ = reader
     result = await call_tool(session, "get_low_stock")
@@ -125,3 +144,23 @@ async def test_get_inventory_matches_rest(reader: Any) -> None:
         assert result["structuredContent"] == expected
     owned = (await rest.get("/api/inventory")).json()
     assert [c["name"] for c in owned["cameras"]] == ["Nikon FM2"]
+
+
+async def test_list_loaded_rolls_matches_rest(reader: Any, mcp_env: McpEnv) -> None:
+    session, rest, g = reader
+    async with mcp_env.client(await mcp_env.pat("films:write")) as writer:
+        resp = await writer.post(
+            "/api/loaded-rolls",
+            json={
+                "camera_id": g["camera"],
+                "film_id": g["film"],
+                "format_id": g["format35"],
+                "ei": 1600,
+                "loaded_on": "2026-12-12",
+            },
+        )
+        assert resp.status_code == 201, resp.text
+    result = await call_tool(session, "list_loaded_rolls")
+    expected = (await rest.get("/api/loaded-rolls")).json()
+    assert len(expected) == 1
+    assert result["structuredContent"]["result"] == expected

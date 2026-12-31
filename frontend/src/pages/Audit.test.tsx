@@ -38,7 +38,7 @@ it("shows what changed and which connector or token did it", async () => {
   expect(await screen.findByText("log_roll")).toBeInTheDocument();
   expect(screen.getByText("Connector: Claude")).toBeInTheDocument();
   expect(screen.getByText("Token: laptop")).toBeInTheDocument();
-  expect(screen.getAllByText("Tri-X · 2026-11-20")).toHaveLength(2);
+  expect(screen.getAllByText("Tri-X, 2026-11-20")).toHaveLength(2);
 });
 
 it("says so when there is nothing yet", async () => {

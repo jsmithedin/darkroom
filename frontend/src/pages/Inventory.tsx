@@ -50,32 +50,34 @@ function GearRow({
     item.notes ?? "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 
   return (
     <li className={status === "owned" ? "" : "muted"}>
-      <div className="row spread">
-        <strong>{item.name}</strong>
-        {showStatus && status !== "owned" && (
-          <span className="badge">{GEAR_STATUS_LABELS[status].toLowerCase()}</span>
-        )}
-        {status === "owned" && item.archived_at && <span className="badge">archived</span>}
+      <div className="record-head">
+        <div>
+          <strong>{item.name}</strong>{" "}
+          {showStatus && status !== "owned" && (
+            <span className="badge">{GEAR_STATUS_LABELS[status].toLowerCase()}</span>
+          )}
+          {status === "owned" && item.archived_at && <span className="badge">archived</span>}
+          {detail && <p className="small">{detail}</p>}
+        </div>
+        <label>
+          <span className="visually-hidden">Status of {item.name}</span>
+          <select
+            value={status}
+            disabled={update.isPending}
+            onChange={(e) => update.mutate({ id: item.id, status: e.target.value as GearStatus })}
+          >
+            {(Object.keys(GEAR_STATUS_LABELS) as GearStatus[]).map((s) => (
+              <option key={s} value={s}>
+                {GEAR_STATUS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      {detail && <div className="small">{detail}</div>}
-      <label>
-        Status of {item.name}
-        <select
-          value={status}
-          disabled={update.isPending}
-          onChange={(e) => update.mutate({ id: item.id, status: e.target.value as GearStatus })}
-        >
-          {(Object.keys(GEAR_STATUS_LABELS) as GearStatus[]).map((s) => (
-            <option key={s} value={s}>
-              {GEAR_STATUS_LABELS[s]}
-            </option>
-          ))}
-        </select>
-      </label>
       {update.isError && <ErrorNote error={update.error} />}
     </li>
   );
@@ -96,16 +98,18 @@ function GearSection({
     <section aria-label={title}>
       <h2>{title}</h2>
       {items.length === 0 && <p>None.</p>}
-      {byMount(items).map(([mount, group]) => (
-        <div key={mount}>
-          <h3>{mount || "No mount recorded"}</h3>
-          <ul className="cards">
-            {group.map((item) => (
-              <GearRow key={item.id} kind={kind} item={item} showStatus={showStatus} />
-            ))}
-          </ul>
-        </div>
-      ))}
+      <div className="groups">
+        {byMount(items).map(([mount, group]) => (
+          <div key={mount}>
+            <h3>{mount || "No mount recorded"}</h3>
+            <ul className="cards">
+              {group.map((item) => (
+                <GearRow key={item.id} kind={kind} item={item} showStatus={showStatus} />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -117,9 +121,20 @@ export function Inventory() {
   const heading = filter === "all" ? "in the inventory" : GEAR_STATUS_LABELS[filter].toLowerCase();
 
   return (
-    <>
-      <h1>Inventory</h1>
-      <div className="row spread">
+    <div className="wide">
+      <header className="page-head">
+        <div>
+          <h1>Inventory</h1>
+          {data && (
+            <p className="muted">
+              <span>
+                {plural(data.cameras.length, "camera", "cameras")},{" "}
+                {plural(data.lenses.length, "lens", "lenses")}
+              </span>{" "}
+              {heading}
+            </p>
+          )}
+        </div>
         <label>
           Show
           <select value={filter} onChange={(e) => setFilter(e.target.value as InventoryFilter)}>
@@ -130,8 +145,8 @@ export function Inventory() {
             ))}
           </select>
         </label>
-      </div>
-      <p className="small">
+      </header>
+      <p className="small measure">
         Add cameras and lenses, or change their mount and details, under{" "}
         <Link to="/reference/cameras">Reference: cameras</Link> and{" "}
         <Link to="/reference/lenses">lenses</Link>. Marking an item sold, given away or broken
@@ -142,13 +157,6 @@ export function Inventory() {
       {inventory.isError && <ErrorNote error={inventory.error} />}
       {data && (
         <>
-          <p>
-            <strong>
-              {plural(data.cameras.length, "camera", "cameras")} ·{" "}
-              {plural(data.lenses.length, "lens", "lenses")}
-            </strong>{" "}
-            {heading}
-          </p>
           <GearSection
             kind="cameras"
             title="Cameras"
@@ -163,6 +171,6 @@ export function Inventory() {
           />
         </>
       )}
-    </>
+    </div>
   );
 }
