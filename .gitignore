@@ -11,3 +11,7 @@ backups/
 dist/
 .coverage
 frontend/coverage/
+
+# Rust
+target/
+.superpowers/

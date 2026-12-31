@@ -1,0 +1,5 @@
+# Tests may stop at the first surprise; the app may not.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
