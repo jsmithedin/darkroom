@@ -28,12 +28,8 @@ pub fn routes(api: Api) -> Api {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 struct Which {
-    #[serde(default = "yes")]
+    #[serde(default = "Flag::yes")]
     include_finished: Flag,
-}
-
-fn yes() -> Flag {
-    Flag(true)
 }
 
 async fn list(

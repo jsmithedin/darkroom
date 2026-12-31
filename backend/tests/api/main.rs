@@ -6,12 +6,15 @@ mod commands;
 #[path = "../fake_google.rs"]
 mod fake_google;
 mod health;
+mod loaded;
 mod login;
 mod mcp;
 mod migrations;
 mod oauth;
 mod purge;
 mod reference;
+mod rolls;
+mod shelf;
 mod stock;
 mod support;
 mod tokens;

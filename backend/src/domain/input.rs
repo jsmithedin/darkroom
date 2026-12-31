@@ -121,6 +121,14 @@ fn number<'de, D: Deserializer<'de>>(
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Flag(pub bool);
 
+impl Flag {
+    /// For `#[serde(default = "Flag::yes")]`.
+    #[must_use]
+    pub fn yes() -> Self {
+        Self(true)
+    }
+}
+
 impl<'de> Deserialize<'de> for Flag {
     fn deserialize<D: Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
         struct YesOrNo;

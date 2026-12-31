@@ -1,0 +1,191 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, dev_date, camera_id, format_id, film_id, ei, developer_id, dev_time_min,\n                  filter_id, subject, notes, source AS \"source: _\", counts_against_stock, loaded_on,\n                  ARRAY(SELECT lens_id FROM roll_lenses WHERE roll_id = rolls.id ORDER BY position)\n                      AS \"lens_ids!\"\n           FROM rolls WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "dev_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "dev_date"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "camera_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "camera_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "format_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "format_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "ei",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "ei"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "developer_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "developer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "dev_time_min",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "dev_time_min"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "filter_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "filter_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "source: _",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "counts_against_stock",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "counts_against_stock"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "loaded_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "loaded_on"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "lens_ids!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "12b65c9ad591cfe6f2f48fb96b7014837b217b85c0c10efc0b2fa7c726b292d0"
+}

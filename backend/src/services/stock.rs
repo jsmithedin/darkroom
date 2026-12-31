@@ -16,7 +16,7 @@ use sqlx::{PgConnection, PgPool, Postgres, Transaction, error::DatabaseError};
 use uuid::Uuid;
 
 use super::{
-    reference::{FilmRef, FilmType, FormatRef},
+    reference::{FilmRef, FilmType, ItemRef},
     settings,
 };
 use crate::{
@@ -80,7 +80,7 @@ impl Kind {
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct StockRow {
     pub film: FilmRef,
-    pub format: FormatRef,
+    pub format: ItemRef,
     pub rolls: i32,
 }
 
@@ -96,7 +96,7 @@ pub async fn list(pool: &PgPool, include_zero: bool) -> Result<Vec<StockRow>> {
     )
     .map(|row| StockRow {
         film: FilmRef { id: row.film_id, name: row.film_name, r#type: row.film_type },
-        format: FormatRef { id: row.format_id, name: row.format_name },
+        format: ItemRef { id: row.format_id, name: row.format_name },
         rolls: row.rolls,
     });
     Ok(rows.fetch_all(pool).await?)
@@ -159,6 +159,11 @@ pub async fn assert_non_negative(
     Ok(())
 }
 
+/// What a roll that used one of `was` and now uses one of `now` newly takes from stock.
+pub(super) fn taken(was: Option<Pair>, now: Option<Pair>) -> BTreeSet<Pair> {
+    now.filter(|_| now != was).into_iter().collect()
+}
+
 async fn names(db: &mut PgConnection, (film_id, format_id): Pair) -> Result<(String, String)> {
     let names = sqlx::query!(
         "SELECT f.name AS film, t.name AS format FROM films f, formats t
@@ -178,7 +183,7 @@ pub struct Movement {
     pub id: Uuid,
     pub kind: Kind,
     pub film: FilmRef,
-    pub format: FormatRef,
+    pub format: ItemRef,
     pub occurred_on: NaiveDate,
     pub rolls: i32,
     pub notes: Option<String>,
@@ -208,7 +213,7 @@ macro_rules! movements {
             id: row.id,
             kind: row.kind,
             film: FilmRef { id: row.film_id, name: row.film_name, r#type: row.film_type },
-            format: FormatRef { id: row.format_id, name: row.format_name },
+            format: ItemRef { id: row.format_id, name: row.format_name },
             occurred_on: row.occurred_on,
             rolls: row.rolls,
             notes: row.notes,

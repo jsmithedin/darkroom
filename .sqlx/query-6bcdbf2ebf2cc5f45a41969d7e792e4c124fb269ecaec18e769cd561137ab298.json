@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT name AS \"name!\", archived_at FROM (\n               SELECT 'cameras' AS kind, id, name, archived_at FROM cameras\n               UNION ALL SELECT 'lenses', id, name, archived_at FROM lenses\n               UNION ALL SELECT 'developers', id, name, archived_at FROM developers\n               UNION ALL SELECT 'filters', id, name, archived_at FROM filters\n               UNION ALL SELECT 'films', id, name, archived_at FROM films\n               UNION ALL SELECT 'formats', id, name, archived_at FROM formats\n           ) items WHERE kind = $1 AND id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "archived_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "6bcdbf2ebf2cc5f45a41969d7e792e4c124fb269ecaec18e769cd561137ab298"
+}

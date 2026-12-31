@@ -1,0 +1,136 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, camera_id, film_id, format_id, ei, loaded_on, finished_on,\n                  source AS \"source: _\", counts_against_stock, notes\n           FROM loaded_rolls WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "camera_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "camera_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "format_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "format_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "ei",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "ei"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "loaded_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "loaded_on"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "finished_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "finished_on"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "source: _",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "counts_against_stock",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "counts_against_stock"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "loaded_rolls",
+            "name": "notes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "12db27e78230b2570c6474c54d598f998679b8952979b83d757f69ab41408a9a"
+}

@@ -1,6 +1,6 @@
 //! The one row of settings: what a cassette uses, and the time zone that decides what day it is.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use chrono_tz::Tz;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -41,6 +41,12 @@ pub async fn get(db: impl PgExecutor<'_>) -> Result<AppSettings> {
         "SELECT leader_mm, frame_pitch_mm, timezone, updated_at FROM settings"
     );
     Ok(settings.fetch_one(db).await?)
+}
+
+/// Today where the person is.
+pub async fn today(db: impl PgExecutor<'_>) -> Result<NaiveDate> {
+    let timezone: Tz = get(db).await?.timezone.parse().map_err(AppError::internal)?;
+    Ok(Utc::now().with_timezone(&timezone).date_naive())
 }
 
 pub async fn update(pool: &PgPool, who: &Principal, change: SettingsChange) -> Result<AppSettings> {

@@ -53,6 +53,27 @@ impl RefKind {
     }
 }
 
+/// The name of an item of any kind, and when it was archived.
+pub(super) async fn find(
+    db: &mut PgConnection,
+    kind: RefKind,
+    id: Uuid,
+) -> Result<Option<(String, Option<DateTime<Utc>>)>> {
+    let item = sqlx::query!(
+        r#"SELECT name AS "name!", archived_at FROM (
+               SELECT 'cameras' AS kind, id, name, archived_at FROM cameras
+               UNION ALL SELECT 'lenses', id, name, archived_at FROM lenses
+               UNION ALL SELECT 'developers', id, name, archived_at FROM developers
+               UNION ALL SELECT 'filters', id, name, archived_at FROM filters
+               UNION ALL SELECT 'films', id, name, archived_at FROM films
+               UNION ALL SELECT 'formats', id, name, archived_at FROM formats
+           ) items WHERE kind = $1 AND id = $2"#,
+        kind.as_str(),
+        id,
+    );
+    Ok(item.fetch_optional(db).await?.map(|item| (item.name, item.archived_at)))
+}
+
 /// Whether a camera or lens is still here.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, sqlx::Type,
@@ -84,8 +105,9 @@ pub struct FilmRef {
     pub r#type: FilmType,
 }
 
+/// Any other item as other things mention it.
 #[derive(Debug, Clone, Serialize, JsonSchema)]
-pub struct FormatRef {
+pub struct ItemRef {
     pub id: Uuid,
     pub name: String,
 }

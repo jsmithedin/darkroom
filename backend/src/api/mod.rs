@@ -6,8 +6,10 @@ pub mod bulk;
 pub mod connections;
 pub mod health;
 pub mod html;
+pub mod loaded;
 pub mod oauth;
 pub mod reference;
+pub mod rolls;
 pub mod route;
 pub mod settings;
 pub mod stock;
@@ -29,6 +31,8 @@ pub fn routes() -> Api {
         settings::routes,
         stock::routes,
         bulk::routes,
+        rolls::routes,
+        loaded::routes,
     ]
     .into_iter()
     .fold(Api::default(), |api, add| add(api))

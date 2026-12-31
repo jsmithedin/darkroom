@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE loaded_rolls\n         SET finished_on = greatest(loaded_on, $2), updated_by = $3, updated_at = now()\n         WHERE id IN (SELECT id FROM loaded_rolls WHERE camera_id = $1 AND finished_on IS NULL\n                      ORDER BY id FOR UPDATE)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "81b1e6ab05122dac52382cac1bf6ae2d4d6fc942c6db60095c95a402d71f2f4d"
+}

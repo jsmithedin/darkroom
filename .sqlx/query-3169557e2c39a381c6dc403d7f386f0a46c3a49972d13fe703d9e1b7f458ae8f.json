@@ -1,0 +1,315 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT r.id, r.dev_date, r.ei, r.dev_time_min, r.subject, r.notes,\n                      r.source AS \"source: Source\", r.counts_against_stock, r.loaded_on,\n                      r.camera_id, c.name AS camera_name, r.format_id, t.name AS format_name,\n                      r.film_id, f.name AS film_name, f.type AS \"film_type: FilmType\", f.box_iso,\n                      r.developer_id, d.name AS developer_name,\n                      r.filter_id, x.name AS \"filter_name?\",\n                      ARRAY(SELECT l.id FROM roll_lenses rl JOIN lenses l ON l.id = rl.lens_id\n                            WHERE rl.roll_id = r.id ORDER BY rl.position) AS \"lens_ids!\",\n                      ARRAY(SELECT l.name::text FROM roll_lenses rl JOIN lenses l ON l.id = rl.lens_id\n                            WHERE rl.roll_id = r.id ORDER BY rl.position) AS \"lens_names!\"\n               FROM rolls r\n               JOIN cameras c ON c.id = r.camera_id\n               JOIN formats t ON t.id = r.format_id\n               JOIN films f ON f.id = r.film_id\n               JOIN developers d ON d.id = r.developer_id\n               LEFT JOIN filters x ON x.id = r.filter_id WHERE ($1::date IS NULL OR r.dev_date >= $1) AND ($2::date IS NULL OR r.dev_date <= $2)\n           AND ($3::uuid IS NULL OR r.film_id = $3) AND ($4::uuid IS NULL OR r.camera_id = $4)\n           AND ($5::uuid IS NULL OR r.developer_id = $5) AND ($6::varchar IS NULL OR r.source = $6)\n           AND ($7::text IS NULL OR r.subject ILIKE $7 OR r.notes ILIKE $7)\n         ORDER BY r.dev_date DESC, r.created_at DESC, r.id\n         LIMIT $8 OFFSET $9",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "dev_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "dev_date"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "ei",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "ei"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "dev_time_min",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "dev_time_min"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "subject",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "subject"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "notes"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "source: Source",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "counts_against_stock",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "counts_against_stock"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "loaded_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "loaded_on"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "camera_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "camera_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "camera_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "cameras",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "format_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "format_id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "format_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "formats",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "film_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "film_id"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "film_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "film_type: FilmType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "box_iso",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "box_iso"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "developer_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "developer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "developer_name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "developers",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "filter_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "filter_id"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "filter_name?",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "filters",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "lens_ids!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 22,
+        "name": "lens_names!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Date",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "3169557e2c39a381c6dc403d7f386f0a46c3a49972d13fe703d9e1b7f458ae8f"
+}
