@@ -1,17 +1,17 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderApp } from "../../test/render";
 import { installStatsApi, period } from "../../test/stats";
 import { ThisYear } from "./ThisYear";
 
-vi.mock("../../components/MonthlyChart", async () => (await import("../../test/stats")).chartMock);
 afterEach(() => vi.unstubAllGlobals());
 
 it("charts the year alone", async () => {
   installStatsApi();
   renderApp(<ThisYear />, "/dashboard");
-  const chart = await screen.findByRole("img", { name: "Rolls per month in 2026" });
-  expect(chart).toHaveAttribute("data-series", "2026:60");
+  expect(await screen.findByRole("img", { name: "Rolls per month in 2026" })).toBeInTheDocument();
+  const key = within(screen.getByRole("region", { name: "Rolls per month" })).getAllByRole("listitem");
+  expect(key.map((k) => k.textContent)).toEqual(["2026"]);
 });
 
 it("switches to the last 12 months", async () => {
@@ -22,7 +22,8 @@ it("switches to the last 12 months", async () => {
     await screen.findByText("61 rolls in the last 12 months, 3 more than in the 12 before"),
   ).toBeInTheDocument();
   const chart = screen.getByRole("img", { name: "Rolls per month in the last 12 months" });
-  expect(chart.dataset.labels).toMatch(/^Dec 2025,Jan 2026,/);
+  fireEvent.mouseMove(chart, { clientX: 22, clientY: 60 });
+  expect(await screen.findByText("Dec 2025")).toBeInTheDocument();
 });
 
 it.each([

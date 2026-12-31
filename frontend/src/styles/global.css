@@ -171,7 +171,6 @@ input::-webkit-date-and-time-value { text-align: left; }
 
 /* Stats */
 .headline { max-width: 26ch; font-size: 1.45rem; font-weight: 600; line-height: 1.25; text-wrap: balance; }
-.chart { position: relative; height: 13rem; }
 .dashboard { display: grid; gap: 2.25rem; }
 /* Wide tables scroll inside their own column instead of widening the page */
 .dashboard > *, .activity > *, .dashboard-ledger > * { min-width: 0; }
@@ -216,7 +215,6 @@ input::-webkit-date-and-time-value { text-align: left; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .form-grid > :not(label), .form-grid > .full { grid-column: 1 / -1; }
   .form-grid > [type="submit"] { justify-self: start; }
-  .chart { height: 17rem; }
   .save-row { margin-inline: -2rem; padding-inline: 2rem; }
 }
 

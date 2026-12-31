@@ -14,22 +14,6 @@ import { installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
 import { comparison, period } from "../test/stats";
 
-// jsdom has no canvas.
-vi.mock("chart.js", () => {
-  class Chart {
-    static register() {}
-    static defaults = { font: {} };
-    update() {}
-    destroy() {}
-  }
-  const part = {};
-  return {
-    Chart,
-    BarController: part, BarElement: part, CategoryScale: part, Legend: part, LineController: part,
-    LineElement: part, LinearScale: part, PointElement: part, Tooltip: part,
-  };
-});
-
 // Vitest is configured with css: false, so use the stylesheet the build makes.
 const css = inject("builtCss");
 

@@ -5,8 +5,6 @@ import { renderApp } from "../test/render";
 import { installStatsApi } from "../test/stats";
 import { Dashboard } from "./Dashboard";
 
-vi.mock("../components/MonthlyChart", async () => (await import("../test/stats")).chartMock);
-
 beforeEach(() => void installStatsApi());
 afterEach(() => vi.unstubAllGlobals());
 
