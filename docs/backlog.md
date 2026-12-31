@@ -93,7 +93,7 @@ Already noted in `ops/deploy/README.md`: add an outside uptime check.
 - **H3 (#137). Stale docs (S).** README says OAuth with real Claude clients is untested (`docs/notes/claude-skills.md` says it worked) and describes three CI jobs on a private repo. `repo-protection-and-testing.md` describes a self-hosted deploy workflow that does not exist, and `CLAUDE.md` still mentions a light theme.
 - **H4 (#137). `frontend/tsconfig.tsbuildinfo` is committed (S).** Remove and ignore it.
 - **H5 (#138). No licence file (S).** The public repo invites people to install its skills.
-- **H6 (#139). Retire the sheet importer (M).** It was a one-off: about 1,500 lines of code and 1,100 of tests.
+- **H6 (#139). Retire the sheet importer (M). Done 2026-12-31.** It was a one-off: about 1,500 lines of code and 1,100 of tests.
 - **H7 (#140). No frontend linter (S).** Add ESLint with the React hooks rules.
 
 ## Features

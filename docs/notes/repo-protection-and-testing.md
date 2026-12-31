@@ -27,9 +27,8 @@ fetches `main`, builds and restarts when CI is green) removes the runner and the
 GitHub plans cannot restrict a runner to specific workflows.
 
 ## Test review
-- Backend: 619 tests in about 4.5 minutes locally; 97% statement coverage. Weakest files:
-  `auth/google.py` (62%, the real Google OIDC network calls are faked in tests) and
-  `importer/cli.py` (75%).
+- Backend: 619 tests in about 4.5 minutes locally; 97% statement coverage. Weakest file:
+  `auth/google.py` (62%, the real Google OIDC network calls are faked in tests).
 - Frontend: 119 tests; 85% statements, 82% branches, 80% functions. Weakest: `api/hooks.ts`,
   `RefList.tsx` and `Purchases.tsx` (about 60 to 70%).
 - CI now enforces **floors, not targets**: backend 95% (`--cov-fail-under`), frontend 80%

@@ -71,19 +71,6 @@ Put the client id and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_
 
 Settings has an Export section with a download link per table (rolls, the lenses used on each roll, rolls loaded in cameras, stock movements, bulk rolls, cameras, lenses, films, developers, filters, formats, dev time references and settings). The same files come from `GET /api/export/<table>.csv` with a session or a token that has `films:read`, for example `curl -H "Authorization: Bearer drk_..." https://film.jamielab.uk/api/export/rolls.csv -o rolls.csv`, and `GET /api/export` lists the names. The first row is the column names; ids are UUIDs, dates are ISO, money is whole pence and lengths whole millimetres, empty cells are blank. Text that starts with `=`, `+`, `-` or `@` gets a leading apostrophe so a spreadsheet does not run it as a formula. Sessions, tokens, OAuth tables and users are never exported.
 
-## Importing the Google Sheet
-
-One-off (safe to repeat) import of the old sheet. Export each tab as CSV (File, Download, CSV) into `./import/` (the folder is gitignored): `Tracker`, `Films`, `Lists`, `Bulk`, `Purchases` and `Dev Times`. Google's own names (`Film Photography Tracker v2 - Tracker.csv`) are fine.
-
-Sign in to the app once first (the import needs a user), then:
-
-```
-docker compose run --rm -v "$PWD/import:/import:ro" app python -m app.importer.cli /import --dry-run
-docker compose run --rm -v "$PWD/import:/import:ro" app python -m app.importer.cli /import
-```
-
-Locally, from the repository root: `PYTHONPATH=backend uv run python -m app.importer.cli ./import`. It prints what it inserted and a reconciliation (117 rolls; 60 in 2025, 57 in 2026; 61 x 35mm and 88 x 120 in stock; Bulk 1 7.3 m left). If any figure differs, or a camera, lens, film, developer, filter or format is unknown, **nothing is imported** and it exits non-zero (1 for a mismatch, 2 for bad input). `--dry-run` checks and rolls back. Re-running inserts nothing.
-
 ## Claude skills
 
 `plugins/darkroom-skills` holds five small skills that teach Claude the routine jobs: `darkroom-stock` (what film I have, what is running low), `darkroom-purchase` (purchases, bulk spools, loading cassettes, giving film away), `darkroom-log-roll` (film going into cameras, logging and correcting developed rolls), `darkroom-logs-and-stats` (counts, spend, idle cameras, development times) and `darkroom-gear` (the cameras and lenses owned, marking gear sold). They use the Darkroom connector's tools, so add the connector first. Each skill confirms before it writes anything and cannot delete.
