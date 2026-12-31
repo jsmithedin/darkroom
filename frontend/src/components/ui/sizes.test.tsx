@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, inject, it } from "vitest";
-import { Button } from "./button";
+import { Button, buttonVariants } from "./button";
 import { Input } from "./input";
 import { NativeSelect } from "./native-select";
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
+import { ToggleGroup, ToggleGroupItem } from "./toggle-group";
 import { Textarea } from "./textarea";
 
 let style: HTMLStyleElement;
@@ -56,4 +57,20 @@ it.each([
 it("a button does not submit a form unless told to", () => {
   render(<Button>Cancel</Button>);
   expect(screen.getByRole("button")).toHaveAttribute("type", "button");
+});
+
+it("gives a link that looks like a button the same classes as the button", () => {
+  render(<Button variant="ghost">Go</Button>);
+  const classes = buttonVariants({ variant: "ghost" }).split(" ");
+  expect(classes).toEqual([...screen.getByRole("button").classList]);
+  expect(classes.filter((c) => c.startsWith("px-"))).toEqual(["px-2.5"]);
+});
+
+it("makes a toggle 44px tall", () => {
+  render(
+    <ToggleGroup>
+      <ToggleGroupItem value="a">A</ToggleGroupItem>
+    </ToggleGroup>,
+  );
+  expect(minHeight(screen.getByRole("button"))).toBeGreaterThanOrEqual(44);
 });

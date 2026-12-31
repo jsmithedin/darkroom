@@ -11,6 +11,7 @@ import {
   Tooltip,
 } from "chart.js";
 import { useEffect, useRef, useState } from "react";
+import { Choice } from "./Choice";
 
 // Register only what is used, so the bundle stays small.
 Chart.register(
@@ -148,14 +149,16 @@ export function MonthlyChart({
 
   return (
     <>
-      <div className="chart-modes" role="group" aria-label="Chart view">
-        <button type="button" className="tab" aria-pressed={!cumulative} onClick={() => setCumulative(false)}>
-          Monthly
-        </button>
-        <button type="button" className="tab" aria-pressed={cumulative} onClick={() => setCumulative(true)}>
-          Running total
-        </button>
-      </div>
+      <Choice
+        className="mb-4"
+        label="Chart view"
+        options={[
+          { value: "monthly", text: "Monthly" },
+          { value: "total", text: "Running total" },
+        ]}
+        value={cumulative ? "total" : "monthly"}
+        onChange={(view) => setCumulative(view === "total")}
+      />
       <div className="chart">
         <canvas ref={canvas} role="img" aria-label={cumulative ? `Running total for ${series.map((s) => s.label).join(", ")}` : label} />
       </div>

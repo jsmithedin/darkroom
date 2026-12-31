@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type AuditEvent, useAuditEvents } from "../api/audit";
 
 const PAGE = 50;
@@ -27,55 +30,51 @@ export function Audit() {
       <p className="muted">Changes made through the MCP connector or a token, newest first.</p>
       {query.isPending && <p>Loading…</p>}
       {query.isError && (
-        <div role="alert" className="error">
+        <Alert variant="destructive">
           <p>Could not load activity.</p>
-          <button type="button" className="button" onClick={() => query.refetch()}>
+          <Button className="mt-2 justify-self-start" variant="secondary" onClick={() => query.refetch()}>
             Retry
-          </button>
-        </div>
+          </Button>
+        </Alert>
       )}
       {query.data && query.data.items.length === 0 && <p>Nothing has been changed this way yet.</p>}
       {query.data && query.data.items.length > 0 && (
         <>
-          <div className="scroll-x">
-            <table>
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Action</th>
-                  <th>Record</th>
-                  <th>Made by</th>
-                </tr>
-              </thead>
-              <tbody>
-                {query.data.items.map((event) => (
-                  <tr key={event.id}>
-                    <td>{new Date(event.occurred_at).toLocaleString()}</td>
-                    <td>{event.tool}</td>
-                    <td>{describe(event)}</td>
-                    <td>{source(event)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>When</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Record</TableHead>
+                <TableHead>Made by</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {query.data.items.map((event) => (
+                <TableRow key={event.id}>
+                  <TableCell>{new Date(event.occurred_at).toLocaleString()}</TableCell>
+                  <TableCell>{event.tool}</TableCell>
+                  <TableCell>{describe(event)}</TableCell>
+                  <TableCell>{source(event)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
           <div className="actions">
-            <button
-              type="button"
-              className="button"
+            <Button
+              variant="secondary"
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - PAGE))}
             >
               Newer
-            </button>
-            <button
-              type="button"
-              className="button"
+            </Button>
+            <Button
+              variant="secondary"
               disabled={offset + PAGE >= query.data.total}
               onClick={() => setOffset(offset + PAGE)}
             >
               Older
-            </button>
+            </Button>
           </div>
         </>
       )}
