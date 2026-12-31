@@ -23,3 +23,12 @@ Done 2026-12-31, just before the Python code was removed. Both tools used here (
 | `PUT /api/rolls`, `DELETE /api/health` | 404 | 405, with the methods that do work |
 
 The wording of messages about malformed input differs and was left out of the comparison.
+
+## A rehearsal with real data
+
+The newest backup was restored into a scratch copy of the live setup running the Python release, and the real deploy script moved it to Rust, with only GitHub's answers made up.
+
+- Same row counts and stock, no downgrade. A browser session, a personal token and a Claude connection made under Python went on working, and the connection could renew itself.
+- 21 answers saved under Python and asked for again: 19 were the same. Times may have fewer trailing zeros (`.594Z` for `.594000Z`). Stock movements with the same date and creation time (the 49 from the first import) now have a fixed order; Python left it to chance.
+- A Rust release that never starts: the script went back to the kept Python build, with the same data and the roll logged under Rust.
+- A Rust release that adds a migration and never starts: the script undid the migration and went back to the Rust release before it.
