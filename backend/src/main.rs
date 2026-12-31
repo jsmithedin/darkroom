@@ -1,6 +1,6 @@
 //! `darkroom serve` runs the app; the other commands are for deploys and scripts.
 
-use std::{net::SocketAddr, time::Duration};
+use std::{io::IsTerminal, net::SocketAddr, process::ExitCode, time::Duration};
 
 use clap::{Parser, Subcommand};
 use darkroom::{config::Settings, db, server};
@@ -37,10 +37,22 @@ enum Command {
 }
 
 #[tokio::main]
-async fn main() -> Result<(), AnyError> {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::fmt().with_env_filter(filter).init();
-    match Cli::parse().command {
+async fn main() -> ExitCode {
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("info,rmcp=warn,sqlx::postgres::notice=warn"));
+    let colour = std::io::stdout().is_terminal();
+    tracing_subscriber::fmt().with_env_filter(filter).with_ansi(colour).init();
+    match run(Cli::parse().command).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tracing::error!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run(command: Command) -> Result<(), AnyError> {
+    match command {
         Command::Serve { listen } => serve(listen).await,
         Command::Migrate { to } => {
             let pool = db::connect(&Settings::from_env()?)?;

@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use tokio::time::timeout;
 
-use crate::config::Settings;
+use crate::{config::Settings, mcp};
 
 /// What every handler can reach.
 #[derive(Debug, Clone)]
@@ -18,7 +18,7 @@ pub struct AppState {
 
 pub fn app(settings: Settings, pool: PgPool) -> Router {
     let state = AppState { pool, settings: Arc::new(settings) };
-    Router::new().route("/api/health", get(health)).with_state(state)
+    Router::new().route("/api/health", get(health)).merge(mcp::router(&state)).with_state(state)
 }
 
 async fn health(State(state): State<AppState>) -> (StatusCode, Json<Value>) {

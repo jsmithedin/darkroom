@@ -2,8 +2,17 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use axum::{
+    Router,
+    body::Body,
+    http::{HeaderMap, Request},
+};
 use darkroom::{config::Settings, db};
+use http_body_util::BodyExt;
+use serde_json::Value;
 use sqlx::{Connection, PgConnection, PgPool, postgres::PgConnectOptions, postgres::PgPoolOptions};
+use tower::ServiceExt;
+use uuid::Uuid;
 
 /// Any Postgres 16 server the tests may create databases on.
 fn server() -> PgConnectOptions {
@@ -119,4 +128,90 @@ pub(crate) fn url_of(database: &str) -> String {
 
 pub(crate) fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+}
+
+/// The app on its own database, with one signed-up user.
+pub(crate) struct TestApp {
+    pub(crate) db: TestDb,
+    pub(crate) router: Router,
+    pub(crate) user: Uuid,
+}
+
+impl TestApp {
+    pub(crate) async fn new() -> Self {
+        let db = TestDb::migrated().await;
+        let user = "INSERT INTO users (email, name, google_sub) \
+                    VALUES ('me@example.com', 'Me', 'sub-1') RETURNING id";
+        let user = sqlx::query_scalar(user).fetch_one(&db.pool).await.unwrap();
+        let router = darkroom::server::app(settings(), db.pool.clone());
+        Self { db, router, user }
+    }
+
+    /// A new personal access token.
+    pub(crate) async fn pat(&self, scope: &str) -> String {
+        let raw = format!("drk_{}", Uuid::new_v4().simple());
+        sqlx::query(
+            "INSERT INTO personal_access_tokens (user_id, name, prefix, token_hash, scopes) \
+             VALUES ($1, 't', left($2, 8), encode(sha256($2::bytea), 'hex'), ARRAY[$3])",
+        )
+        .bind(self.user)
+        .bind(&raw)
+        .bind(scope)
+        .execute(&self.db.pool)
+        .await
+        .unwrap();
+        raw
+    }
+
+    /// A new OAuth access token for `resource`.
+    pub(crate) async fn oauth_token(&self, resource: &str) -> String {
+        self.db
+            .exec(
+                "INSERT INTO oauth_clients (id, name, redirect_uris) \
+                 VALUES ('claude', 'Claude', '{https://c.example/cb}') ON CONFLICT DO NOTHING",
+            )
+            .await;
+        let raw = format!("dro_{}", Uuid::new_v4().simple());
+        sqlx::query(
+            "INSERT INTO oauth_tokens (client_id, user_id, family_id, access_token_hash, \
+             refresh_token_hash, resource, scopes, access_expires_at, refresh_expires_at) \
+             VALUES ('claude', $1, gen_random_uuid(), encode(sha256($2::bytea), 'hex'), $2, $3, \
+             '{films:read}', now() + interval '1 hour', now() + interval '30 days')",
+        )
+        .bind(self.user)
+        .bind(&raw)
+        .bind(resource)
+        .execute(&self.db.pool)
+        .await
+        .unwrap();
+        raw
+    }
+
+    pub(crate) async fn send(&self, request: Request<Body>) -> Reply {
+        let response = self.router.clone().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let body = body.collect().await.unwrap().to_bytes();
+        Reply {
+            status: parts.status.as_u16(),
+            headers: parts.headers,
+            text: String::from_utf8_lossy(&body).into_owned(),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct Reply {
+    pub(crate) status: u16,
+    pub(crate) headers: HeaderMap,
+    pub(crate) text: String,
+}
+
+impl Reply {
+    pub(crate) fn json(&self) -> Value {
+        serde_json::from_str(&self.text).unwrap_or_else(|e| panic!("{e}: {}", self.text))
+    }
+
+    pub(crate) fn header(&self, name: &str) -> &str {
+        self.headers.get(name).map_or("", |value| value.to_str().unwrap())
+    }
 }

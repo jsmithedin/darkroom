@@ -3,5 +3,6 @@
 
 mod commands;
 mod health;
+mod mcp;
 mod migrations;
 mod support;
