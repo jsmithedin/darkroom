@@ -1,3 +1,6 @@
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
 /** Shows and hides a page's filter panel, and says how many filters are on while it is closed. */
 export function FilterButton({
   open,
@@ -12,8 +15,8 @@ export function FilterButton({
   onToggle: () => void;
 }) {
   return (
-    <button type="button" className="button" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
-      Filter{count > 0 && <span className="badge low">{count}</span>}
-    </button>
+    <Button variant="secondary" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
+      Filter{count > 0 && <Badge>{count}</Badge>}
+    </Button>
   );
 }

@@ -9,6 +9,7 @@
 @import "shadcn/tailwind.css";
 @import "./global.css" layer(legacy);
 
+@source not "../**/*.test.tsx";
 @custom-variant dark (&:is(.dark *));
 
 /* The app is always dark: grey and white, so that the film boxes carry all the colour. */
@@ -22,6 +23,7 @@
   --primary: var(--foreground);
   --primary-foreground: #1b1b1b;
   --secondary: #3a3a3a;
+  --secondary-raised: #484848; /* on a panel or a sheet, which are lighter than the page */
   --secondary-foreground: var(--foreground);
   --muted: #3a3a3a;
   --muted-foreground: #b9b9b6;
@@ -63,10 +65,16 @@
   --radius-xl: calc(var(--radius) * 1.4);
   /* The smallest thing a finger should have to hit: min-h-touch, size-touch */
   --spacing-touch: 44px;
+  --spacing-touch-lg: 52px;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  .panel,
+  .reveal,
+  [data-slot="dialog-content"] {
+    --secondary: var(--secondary-raised);
   }
 }
