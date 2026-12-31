@@ -21,6 +21,8 @@ class FakeOIDC:
         self.last_nonce: str | None = None
 
     async def authorization_url(self, state: str, nonce: str, code_verifier: str) -> str:
+        if self.fail:
+            raise LoginError("provider down")
         self.last_nonce = nonce
         return f"https://accounts.example/auth?state={state}"
 

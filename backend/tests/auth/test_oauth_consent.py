@@ -249,3 +249,13 @@ async def test_deny_returns_access_denied_without_code(
     assert result["error"] == ["access_denied"]
     assert result["iss"] == [ISSUER]
     assert "code" not in result
+
+
+async def test_provider_down_during_authorize_offers_to_resume_it(
+    client: AsyncClient, oidc: FakeOIDC, auth_params: dict[str, str]
+) -> None:
+    oidc.fail = True
+    response = await client.get("/oauth/authorize", params=auth_params)
+    assert response.status_code == 503
+    assert "Try again" in response.text
+    assert "/oauth/authorize?" in response.text

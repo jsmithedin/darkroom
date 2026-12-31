@@ -128,3 +128,13 @@ async def test_logout_invalidates_session(client: AsyncClient, engine: AsyncEngi
     # replaying the old cookie no longer works
     client.cookies.set("darkroom_session", raw)
     assert (await client.get("/api/me")).status_code == 401
+
+
+async def test_provider_down_at_login_shows_the_sign_in_error_page(
+    client: AsyncClient, oidc: FakeOIDC
+) -> None:
+    oidc.fail = True
+    resp = await client.get("/api/auth/login")
+    assert resp.status_code == 503
+    assert "Try again" in resp.text
+    assert "/api/auth/login" in resp.text

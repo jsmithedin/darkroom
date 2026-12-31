@@ -64,3 +64,9 @@ async def test_index_must_be_revalidated(spa_client: AsyncClient) -> None:
     for path in ["/", "/index.html", "/stock/deep/link"]:
         resp = await spa_client.get(path)
         assert resp.headers["cache-control"] == "no-cache"
+
+
+@pytest.mark.parametrize("path", ["/%00", "/assets/%00.js", "/" + "a" * 5000])
+async def test_a_path_the_filesystem_cannot_hold_is_404(spa_client: AsyncClient, path: str) -> None:
+    resp = await spa_client.get(path)
+    assert resp.status_code == 404
