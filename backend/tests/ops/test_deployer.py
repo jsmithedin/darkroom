@@ -241,6 +241,8 @@ class Fake:
             assert self.alembic is not None, "relation does not exist"
             return f"{self.alembic:04d}"
         assert self.sqlx is not None, "relation does not exist"
+        if self.sqlx == 0 and "coalesce" not in sql:
+            return ""  # max() of an empty table is null, which psql prints as nothing
         return str(self.sqlx)
 
     def dump(self, age: float, name: str = "darkroom-20261223.dump") -> Path:
@@ -411,6 +413,11 @@ def test_a_failed_rust_migration_is_undone_by_the_rust_image(world: Fake) -> Non
 def test_a_database_that_never_had_alembic_is_read(world: Fake) -> None:
     world.alembic, world.sqlx = None, 15
     assert world.d.db_revision() == 15
+
+
+def test_an_empty_version_table_does_not_hide_the_other_one(world: Fake) -> None:
+    world.alembic, world.sqlx = 14, 0  # a Rust start-up that stopped before its first migration
+    assert world.d.db_revision() == 14
 
 
 def test_a_database_with_no_version_table_has_no_revision(world: Fake) -> None:

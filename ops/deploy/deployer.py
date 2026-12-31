@@ -39,7 +39,7 @@ IMAGE = "ghcr.io/jsmithedin/darkroom"  # published by CI, one tag per commit on 
 KEEP_RELEASES = 3
 VERSION_QUERIES = {
     "alembic_version": "select version_num from alembic_version",
-    "_sqlx_migrations": "select max(version) from _sqlx_migrations where success",
+    "_sqlx_migrations": "select coalesce(max(version), 0) from _sqlx_migrations where success",
 }
 NO_SUCH_COMMAND = (126, 127)  # how Docker reports a command the image does not have
 
