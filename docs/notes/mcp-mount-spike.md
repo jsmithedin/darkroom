@@ -1,5 +1,7 @@
 # MCP mount spike (Task 0.3)
 
+**About the Python app, which is gone.** The Rust server is in `rust-mcp.md`.
+
 Date: 2026-11-22. SDK: `mcp` 2.3.x, class `mcp.server.mcpserver.MCPServer`. Tests: `backend/tests/test_mcp_mount.py`.
 
 ## Result

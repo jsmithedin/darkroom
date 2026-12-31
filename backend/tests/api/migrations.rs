@@ -1,5 +1,3 @@
-use std::process::Command;
-
 use darkroom::db::{self, MigrateError};
 
 use crate::support::TestDb;
@@ -31,7 +29,8 @@ async fn a_python_database_is_adopted_untouched() {
     db::migrate(&db.pool).await.unwrap();
     db::migrate(&db.pool).await.unwrap();
     assert_eq!(db.count("SELECT count(*) FROM films").await, 1);
-    assert_eq!(db.count("SELECT max(version) FROM _sqlx_migrations WHERE success").await, 14);
+    let adopted = "SELECT count(*) FROM _sqlx_migrations WHERE version = 14 AND execution_time = 0";
+    assert_eq!(db.count(adopted).await, 1);
     // The last Python release must still be able to start after a rollback.
     let left = "SELECT count(*) FROM alembic_version WHERE version_num = '0014'";
     assert_eq!(db.count(left).await, 1);
@@ -52,24 +51,4 @@ async fn the_baseline_cannot_be_undone() {
     assert!(matches!(db::downgrade_to(&db.pool, 13).await, Err(MigrateError::BelowBaseline)));
     db::downgrade_to(&db.pool, 14).await.unwrap(); // nothing above it: nothing to do
     assert_eq!(db.count("SELECT count(*) FROM formats").await, 3);
-}
-
-/// `py_schema` is made by the Python migrations while both exist (see the conformance README).
-#[tokio::test]
-async fn the_baseline_equals_the_python_schema() {
-    let Ok(container) = std::env::var("TEST_PG_CONTAINER") else { return };
-    let ours = TestDb::migrated().await;
-    let dump = |name: &str| {
-        let mut args = vec!["exec", &container, "pg_dump", "-U", "darkroom", "--schema-only"];
-        args.extend(["--no-owner", "-T", "alembic_version", "-T", "_sqlx_migrations", name]);
-        let out = Command::new("docker").args(args).output().unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-        let text = String::from_utf8(out.stdout).unwrap();
-        text.lines().filter(|l| !l.contains("restrict ")).collect::<Vec<_>>().join("\n")
-    };
-    let (ours, python) = (dump(&ours.name), dump("py_schema"));
-    for (ours, python) in ours.lines().zip(python.lines()) {
-        assert_eq!(ours, python);
-    }
-    assert_eq!(ours.len(), python.len());
 }

@@ -6,7 +6,6 @@ mod commands;
 mod devtimes;
 mod docs;
 mod export;
-#[path = "../fake_google.rs"]
 mod fake_google;
 mod health;
 mod loaded;
@@ -17,6 +16,7 @@ mod oauth;
 mod purge;
 mod reference;
 mod rolls;
+mod schema;
 mod shelf;
 mod stats;
 mod stock;

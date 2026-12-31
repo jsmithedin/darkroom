@@ -8,7 +8,6 @@ repository = "https://github.com/jsmithedin/darkroom"
 publish = false
 autobins = false
 autotests = false
-autoexamples = false
 
 [lib]
 path = "backend/src/lib.rs"
@@ -21,11 +20,6 @@ path = "backend/src/main.rs"
 [[test]]
 name = "api"
 path = "backend/tests/api/main.rs"
-
-# The real app with a fake Google, for the tests that talk to a running server.
-[[example]]
-name = "test_server"
-path = "backend/examples/test_server.rs"
 
 [dependencies]
 axum = "0.8.9"

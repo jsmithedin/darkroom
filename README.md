@@ -6,28 +6,29 @@ Everything in the build plan is implemented except the manual checks listed in `
 
 ## Local development
 
-Needs Python 3.12+ with [uv](https://docs.astral.sh/uv/), Node 22+ (Vite 8 needs 20.19 or newer) and Docker (tests start Postgres 16 via testcontainers).
+Needs [Rust](https://rustup.rs) (the version in `rust-toolchain.toml`), Node 22+ (Vite 8 needs 20.19 or newer) and Docker for Postgres 16. The checks also use `cargo-nextest`, `cargo-llvm-cov`, `cargo-deny` and `sqlx-cli`.
 
 **Node version matters.** Vite 8 needs Node 20.19 or newer (`frontend/.nvmrc` says 22; `nvm use` picks it up). On an older Node, `npm install` still succeeds but silently skips Rolldown's native binding, and `npm test`/`npm run build` then fail with "Cannot find native binding". If you see that, switch Node and reinstall (`rm -rf node_modules && npm install`).
 
 ```
-uv sync
-uv run pytest
-uv run ruff check . && uv run mypy backend/app
+docker run -d --name darkroom-test-pg -e POSTGRES_USER=darkroom -e POSTGRES_PASSWORD=darkroom \
+  -p 127.0.0.1:55432:5432 --tmpfs /var/lib/postgresql/data postgres:16
+cargo nextest run
+cargo clippy --all-targets -- -D warnings
 
 cd frontend && npm install && npm run dev     # Vite on :5173, proxies /api and /mcp to :8000
 npm test && npm run typecheck             # frontend tests and types (run in frontend/)
 ```
 
-Run the backend against a local Postgres:
+Run the backend on port 8000, which also brings the database up to date:
 
 ```
-docker run -d --name darkroom-pg -e POSTGRES_USER=darkroom -e POSTGRES_PASSWORD=darkroom \
-  -e POSTGRES_DB=darkroom -p 5432:5432 postgres:16
-export DATABASE_URL=postgresql+asyncpg://darkroom:darkroom@localhost:5432/darkroom
-uv run alembic -c backend/alembic.ini upgrade head
-PYTHONPATH=backend uv run uvicorn app.main:create_app --factory --reload
+export DATABASE_URL=postgresql://darkroom:darkroom@127.0.0.1:55432/darkroom
+export PUBLIC_BASE_URL=http://localhost:8000 ALLOWED_EMAILS='["you@example.com"]'
+cargo run -- serve
 ```
+
+That Postgres forgets everything when it stops. Signing in needs a Google client (see below); set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or put all of these in `.env`.
 
 ## Personal access tokens
 
@@ -56,7 +57,7 @@ How OAuth works here: discovery is at `/.well-known/oauth-authorization-server` 
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and push to `main`: `backend` (ruff, mypy, pytest with a Postgres container), `frontend` (typecheck, tests and build) `image` (Docker build, import smoke test, backup self-test, compose has no published ports) and `skills` (skill files valid, zips build). `main` is protected: it only receives PRs with all four passing.
+GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and push to `main`: `backend` (format, Clippy, tests against Postgres, dependency licences), `frontend` (typecheck, tests and build), `image` (Docker build, starts against Postgres, backup self-test, compose has no published ports) and `skills` (skill files valid, zips build, the deploy script's tests). `main` is protected: it only receives PRs with all four passing.
 
 ## Google sign-in setup
 
@@ -95,11 +96,11 @@ docker compose build
 docker compose up -d
 ```
 
-Compose runs `app` (FastAPI serving the API, `/mcp` and the built frontend; migrations run on start), `db` (Postgres 16, named volume) and `backup` (nightly dumps, see below). No ports are published. `app` joins the existing external docker network named by `CLOUDFLARED_NETWORK`.
+Compose runs `app` (one Rust program serving the API, `/mcp` and the built frontend; migrations run on start), `db` (Postgres 16, named volume) and `backup` (nightly dumps, see below). No ports are published. `app` joins the existing external docker network named by `CLOUDFLARED_NETWORK`.
 
 Cloudflare setup (tunnel route, the WAF skip rule that stops Claude's servers being blocked, and the optional Access policy) is in `docs/cloudflare.md`.
 
-Tunnel: in the cloudflared config add an ingress rule `film.jamielab.uk` -> `http://app:8000` (use the container name `darkroom-app-1` if `app` is ambiguous on the shared network), then add the DNS route. Set `FORWARDED_ALLOW_IPS` to the tunnel network's subnet so `X-Forwarded-*` is trusted only from cloudflared.
+Tunnel: in the cloudflared config add an ingress rule `film.jamielab.uk` -> `http://app:8000` (use the container name `darkroom-app-1` if `app` is ambiguous on the shared network), then add the DNS route. Darkroom ignores `X-Forwarded-*` headers: every address it gives out comes from `PUBLIC_BASE_URL`.
 
 ## Automatic deploys and monitoring
 
