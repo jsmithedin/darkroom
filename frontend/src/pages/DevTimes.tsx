@@ -13,6 +13,7 @@ import {
 } from "../api/devtimes";
 import { ConfirmButton } from "../components/Confirm";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
 import { RefSelect } from "../components/RefSelect";
 import { FilmBox } from "../filmboxes/FilmBox";
 import { formatDay } from "../lib/format";
@@ -188,7 +189,7 @@ export function DevTimes() {
         />
       </form>
 
-      {times.isPending && <p>Loading…</p>}
+      {times.isPending && <Loading boxed />}
       {times.isError && <Alert variant="destructive">Could not load dev times.</Alert>}
       {times.data?.length === 0 && <p>No dev times yet.</p>}
       <ul className="cards">

@@ -14,6 +14,7 @@ import {
 import { BulkMeter } from "../components/BulkMeter";
 import { ConfirmButton } from "../components/Confirm";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
 import { SpoolForm } from "../components/SpoolForm";
 import { FilmBox, filmAccent } from "../filmboxes/FilmBox";
 import { formatPounds } from "../lib/format";
@@ -141,7 +142,7 @@ export function SettingsBulk() {
           Buying a new spool is recorded on the <Link to="/purchases">Purchases</Link> screen.
           Edit or delete existing ones here.
         </p>
-        {spools.isPending && <p>Loading…</p>}
+        {spools.isPending && <Loading boxed />}
         {spools.data && spools.data.length === 0 && <p>No bulk spools yet.</p>}
         <ul className="cards">
           {spools.data?.map((b) => <SpoolCard key={b.id} spool={b} />)}

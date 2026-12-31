@@ -19,6 +19,7 @@ import {
   useTokens,
 } from "../api/hooks";
 import { ConfirmButton } from "../components/Confirm";
+import { Loading } from "../components/Loading";
 
 const EXPIRY_OPTIONS = [
   { label: "30 days", days: 30 },
@@ -121,7 +122,7 @@ function TokenList() {
   const tokens = useTokens();
   const revoke = useRevokeToken();
 
-  if (tokens.isPending) return <p>Loading…</p>;
+  if (tokens.isPending) return <Loading />;
   if (tokens.isError) return <Alert variant="destructive">{tokens.error.message}</Alert>;
   if (tokens.data.length === 0) return <p>No tokens yet.</p>;
 
@@ -164,7 +165,7 @@ function ConnectedApps() {
     <section aria-labelledby="apps-heading">
       <h2 id="apps-heading">Connected apps</h2>
       <p>Apps you allowed to sign in, such as the Claude connector.</p>
-      {apps.isPending && <p>Loading…</p>}
+      {apps.isPending && <Loading />}
       {(apps.error ?? revoke.error) && (
         <Alert variant="destructive">{(apps.error ?? revoke.error)!.message}</Alert>
       )}
@@ -206,7 +207,7 @@ function ExportSection() {
         Download any table as a CSV file. It is your whole log in plain text, for spreadsheets or
         a backup you can read.
       </p>
-      {tables.isPending && <p>Loading…</p>}
+      {tables.isPending && <Loading />}
       {tables.isError && (
         <Alert variant="destructive">{tables.error.message}</Alert>
       )}

@@ -20,6 +20,7 @@ import {
 import { BulkMeter } from "../components/BulkMeter";
 import { ConfirmButton } from "../components/Confirm";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
 import { RefSelect } from "../components/RefSelect";
 import { SpoolForm } from "../components/SpoolForm";
 import { todayLocal } from "../components/RollForm";
@@ -459,7 +460,7 @@ function RecentMovements() {
         </Label>
         <RefSelect kind="films" label="Show film" value={film} onChange={setFilm} emptyLabel="All films" />
       </div>
-      {movements.isPending && <p>Loading…</p>}
+      {movements.isPending && <Loading boxed />}
       {movements.isError && (
         <Alert variant="destructive">{movements.error.message}</Alert>
       )}

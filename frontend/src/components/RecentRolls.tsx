@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { type Roll, useRollPages } from "../api/rolls";
 import { FilmBox } from "../filmboxes/FilmBox";
 import { formatDay } from "../lib/format";
+import { Loading } from "./Loading";
 import { RollForm } from "./RollForm";
 
 export function RollCard({ roll }: { roll: Roll }) {
@@ -60,7 +61,7 @@ export function RecentRolls() {
           Search all rolls
         </Link>
       </div>
-      {rolls.isPending && <p>Loading…</p>}
+      {rolls.isPending && <Loading boxed />}
       {rolls.isError && (
         <Alert variant="destructive">{rolls.error.message}</Alert>
       )}

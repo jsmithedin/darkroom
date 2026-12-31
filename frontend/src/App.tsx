@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
+import { Loading } from "./components/Loading";
 import { SettingsLayout } from "./components/SettingsLayout";
 import { Audit } from "./pages/Audit";
 import { DevTimes } from "./pages/DevTimes";
@@ -30,7 +31,7 @@ export function App() {
           <Route path="/stock" element={<Stock />} />
           <Route path="/purchases" element={<Purchases />} />
           <Route path="/dashboard" element={
-              <Suspense fallback={<p>Loading…</p>}>
+              <Suspense fallback={<Loading />}>
                 <Dashboard />
               </Suspense>
             } />

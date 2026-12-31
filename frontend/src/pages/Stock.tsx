@@ -21,6 +21,7 @@ import {
 import { BulkMeter } from "../components/BulkMeter";
 import { ErrorNote } from "../components/ErrorNote";
 import { FilterButton } from "../components/FilterButton";
+import { Loading } from "../components/Loading";
 import { RefSelect } from "../components/RefSelect";
 import { Sheet } from "../components/Sheet";
 import { Stocktake } from "../components/Stocktake";
@@ -335,7 +336,7 @@ export function Stock() {
         </Sheet>
       )}
 
-      {stock.isPending && <p>Loading…</p>}
+      {stock.isPending && <Loading boxed />}
       {stock.isError && (
         <Alert variant="destructive">{stock.error.message}</Alert>
       )}
