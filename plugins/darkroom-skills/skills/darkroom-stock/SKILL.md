@@ -17,7 +17,7 @@ Answer questions about unexposed film on hand.
 1. Call `get_stock` (and `get_bulk_rolls` if bulk film is relevant or the question is general).
 2. Give the total first ("149 rolls: 61 in 35mm, 88 in 120"), then group by film type (black and white, colour, slide) with 35mm and 120 side by side. Keep it a compact list or table; do not read out every row unless asked.
 3. For "do I have X?", answer yes or no with the count per format. If X is not in stock say so, and mention a spool of that film if `get_bulk_rolls` shows one, or a roll of it in a camera if `list_loaded_rolls` does.
-4. For "what should I reorder?" or "what is running low?", call `get_low_stock`. Each item says rolls left, rolls developed in the last 90 days and days of stock. If `on_bulk_spool` is true, suggest loading cassettes from the spool instead of buying.
+4. For "what should I reorder?" or "what is running low?", call `get_low_stock`. Each item says rolls left, rolls developed in the last 365 days and days of stock. If `on_bulk_spool` is true, suggest loading cassettes from the spool instead of buying.
 5. A negative count is a data problem, not real stock. Say so and offer a recount (`record_stock_adjustment`, after confirming).
 6. Bulk spools: say metres left (millimetres divided by 1000) and exposures left.
 

@@ -206,11 +206,15 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 /* Stats */
 .headline { max-width: 26ch; font-size: 1.45rem; font-weight: 600; line-height: 1.25; text-wrap: balance; }
 .chart { position: relative; height: 13rem; }
-.chart-modes { display: flex; gap: .4rem; margin-bottom: 1rem; }
+.chart-modes, .switch { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chart-modes { margin-bottom: 1rem; }
 .dashboard { display: grid; gap: 2.25rem; }
-.dashboard > *, .activity > * { min-width: 0; }
+/* Wide tables scroll inside their own column instead of widening the page */
+.dashboard > *, .activity > *, .dashboard-ledger > * { min-width: 0; }
 .activity { display: grid; gap: 1.25rem; }
 .dashboard .page-head { margin-bottom: -1rem; }
+.dashboard .page-head .tabs { margin: 0; }
+.dashboard > section { margin-top: 0; }
 .page-head label { display: flex; align-items: center; gap: .6rem; }
 .breakdown-grid, .dashboard-ledger { display: grid; gap: 2.25rem 3rem; align-items: start; }
 .bars { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
@@ -218,17 +222,41 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .bars li:has(.film-box) { grid-template-columns: 48px minmax(0, 1fr) 2rem; }
 .bars .film-box { grid-row: span 2; }
 .bar-label { align-self: end; overflow-wrap: anywhere; }
+.bar-label a { display: inline-flex; align-items: flex-end; min-height: 44px; color: inherit; }
+.bars li:has(a) .bar-count { grid-row: 1; align-self: end; }
+.bars li:has(a) .film-box { align-self: end; }
+.bars:has(a) { gap: 0; margin-top: -1rem; }
+/* Lined up with the list it belongs to, which its padding would push it off */
+:is(.bars, .scroll-x, .boxed-rows) + .button.quiet { margin: .75rem 0 0 -.6rem; }
 .bar-track { display: block; grid-column: 1; height: 5px; border-radius: 3px; }
 .bars li:has(.film-box) .bar-track { grid-column: 2; align-self: start; }
 .bar-fill { display: block; height: 100%; min-width: 3px; border-radius: 3px; background: var(--accent, var(--mute)); }
 .bar-count { grid-column: -2; grid-row: 1 / span 2; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .plain { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .plain li { display: flex; justify-content: space-between; gap: 1rem; }
+.dashboard h3 { margin: 1.5rem 0 .6rem; color: var(--mute); font-size: .95rem; font-weight: 600; }
+.boxed-rows { display: grid; gap: .8rem; margin: 0 0 .5rem; padding: 0; list-style: none; }
+.boxed-rows li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 0 .75rem; align-items: center; }
+.big-number { margin: 0 0 .6rem; font-size: 1.45rem; font-weight: 600; }
+.facts { display: grid; gap: .6rem; margin: 0; }
+.facts dt { color: var(--mute); font-size: .85rem; }
+.facts dd { margin: 0; }
 .scroll-x { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: .55rem .75rem .55rem 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
 tr:last-child td { border: 0; }
 th { color: var(--mute); font-size: .85rem; font-weight: 550; }
+.switch + .small { margin-top: .6rem; }
+.compare th { white-space: nowrap; }
+.compare :is(td, thead th:not(:first-child)) { text-align: end; }
+.compare td:first-of-type { font-weight: 700; }
+.compare th:first-child { position: sticky; left: 0; z-index: 1; width: 100%; min-width: 9rem; background: var(--bg); white-space: normal; }
+.compare thead th:first-child { color: var(--fg); font-size: 1.15rem; font-weight: 650; }
+.compare tbody th { color: var(--fg); font-size: .92rem; font-weight: 400; }
+.compare tr > :last-child { padding-right: 0; }
+.compare tbody tr > * { vertical-align: middle; }
+.compare tbody tr:last-child th { border: 0; }
+.compare .with-box { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: .75rem; align-items: center; }
 .flagged td { background: rgb(255 155 149 / .12); }
 .flagged td:first-child { box-shadow: inset 3px 0 var(--danger); padding-left: .75rem; }
 

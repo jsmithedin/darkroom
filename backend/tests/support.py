@@ -153,3 +153,10 @@ def roll_body(g: dict[str, str], **over: Any) -> dict[str, Any]:
     }
     body.update(over)
     return body
+
+
+async def add_roll(client: AsyncClient, gear: dict[str, str], day: str, **fields: str) -> None:
+    result = await client.post(
+        "/api/rolls", json=roll_body(gear, dev_date=day, counts_against_stock=False, **fields)
+    )
+    assert result.status_code == 201, result.text

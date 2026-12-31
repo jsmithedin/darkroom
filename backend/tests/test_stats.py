@@ -7,21 +7,14 @@ from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import ORMExecuteState
 
-from app.services.stats import camera_idle, get_stats, london_today, low_stock
-from tests.support import roll_body
+from app.services.stats import camera_idle, get_stats, london_today, low_stock, spend
+from tests.support import add_roll, roll_body
 
 
 def test_london_today_between_midnight_and_1am_bst() -> None:
     now = datetime(2026, 7, 1, 23, 30, tzinfo=UTC)
     assert london_today(now, "Europe/London") == date(2026, 7, 2)
     assert london_today(now, "UTC") == date(2026, 7, 1)
-
-
-async def add_roll(client: AsyncClient, gear: dict[str, str], day: str, **fields: str) -> None:
-    result = await client.post(
-        "/api/rolls", json=roll_body(gear, dev_date=day, counts_against_stock=False, **fields)
-    )
-    assert result.status_code == 201, result.text
 
 
 async def test_cumulative_stops_at_current_month(
@@ -98,7 +91,7 @@ async def test_camera_idle_oldest_first(
     await add_roll(authed, gear, "2023-01-01", camera_id=archived_id)
     response = await authed.post(f"/api/cameras/{archived_id}/archive")
     assert response.status_code == 200, response.text
-    result = await camera_idle(db_session)
+    result = await camera_idle(db_session, date(2026, 7, 2))
     assert [(row.camera_id, row.name, row.last_used) for row in result] == [
         (UUID(unused.json()["id"]), "Unused", None),
         (UUID(gear["camera2"]), "Olympus XA", date(2024, 9, 1)),
@@ -161,6 +154,22 @@ async def test_spend_excludes_unpriced_and_undated_bulk(
     ]
 
 
+async def test_rolls_dated_after_today_do_not_count_as_use_or_in_spend(
+    authed: AsyncClient, gear: dict[str, str], db_session: AsyncSession
+) -> None:
+    today = date(2026, 7, 2)
+    await add_roll(authed, gear, "2026-01-01")
+    await add_roll(authed, gear, "2026-07-02")
+    for day in ("2026-07-03", "2027-01-01"):  # typed wrong
+        await add_roll(authed, gear, day)
+        await add_roll(authed, gear, day, camera_id=gear["camera2"])
+    assert [(row.name, row.last_used) for row in await camera_idle(db_session, today)] == [
+        ("Olympus XA", None),
+        ("Nikon FM2", today),
+    ]
+    assert [(row.year, row.rolls) for row in await spend(db_session, today)] == [(2026, 2)]
+
+
 async def test_stats_require_sign_in(client: AsyncClient) -> None:
     for path in (
         "/api/stats",
@@ -217,12 +226,21 @@ async def test_low_stock_rule(
     today = date(2026, 11, 23)
     for day in ("2026-09-01", "2026-10-01", "2026-11-01", "2026-11-10", "2026-11-20", "2026-11-22"):
         await add_roll(authed, gear, day)  # six rolls in the window
-    await stock_up(authed, gear, 2)
+    await stock_up(authed, gear, 1)
     [row] = await low_stock(db_session, today)
-    assert (row.rolls_remaining, row.rolls_developed, row.days_of_stock) == (2, 6, 30)
+    assert (row.rolls_remaining, row.rolls_developed, row.days_of_stock) == (1, 6, 60)
 
-    await stock_up(authed, gear, 1)  # three left: 45 days of cover
+    await stock_up(authed, gear, 1)  # two left: 121 days of cover
     assert await low_stock(db_session, today) == []
+
+
+async def test_low_stock_catches_film_used_slowly_but_steadily(
+    authed: AsyncClient, gear: dict[str, str], db_session: AsyncSession
+) -> None:
+    for month in (2, 4, 5, 7, 8, 9, 11):
+        await add_roll(authed, gear, f"2026-{month:02}-10")
+    [row] = await low_stock(db_session, date(2026, 12, 28))
+    assert (row.rolls_remaining, row.rolls_developed, row.window_days) == (0, 7, 365)
 
 
 async def test_low_stock_needs_regular_use_and_ignores_purchases(
@@ -232,9 +250,9 @@ async def test_low_stock_needs_regular_use_and_ignores_purchases(
     for day in ("2026-11-01", "2026-11-10"):  # two rolls: not regular
         await add_roll(authed, gear, day)
     assert await low_stock(db_session, today) == []
-    await add_roll(authed, gear, "2026-08-25")  # 90 days back from today is 2026-08-26: outside
+    await add_roll(authed, gear, "2025-11-23")  # the 365 days start on 2025-11-24: outside
     assert await low_stock(db_session, today) == []
-    await add_roll(authed, gear, "2026-08-26")  # inside the window: third roll
+    await add_roll(authed, gear, "2025-11-24")  # inside the window: third roll
     [row] = await low_stock(db_session, today)
     assert (row.rolls_remaining, row.rolls_developed) == (0, 3)
 
@@ -262,11 +280,11 @@ async def test_low_stock_negative_balance_archived_and_edges(
 ) -> None:
     today = date(2026, 11, 23)
     await stock_up(authed, gear, 1)
-    for day in ("2026-11-23", "2026-11-22", "2026-11-21"):
+    for day in ("2026-11-23", "2026-11-22", "2026-11-21", "2026-11-20", "2026-11-19"):
         await add_roll(authed, gear, day)
     await add_roll(authed, gear, "2026-11-24")  # tomorrow: not usage
     [row] = await low_stock(db_session, today)
-    assert (row.rolls_developed, row.rolls_remaining) == (3, 1)
+    assert (row.rolls_developed, row.rolls_remaining) == (5, 1)
 
     # a counted roll after the purchase is removed leaves a negative balance
     resp = await authed.post(
@@ -303,7 +321,7 @@ async def test_low_stock_endpoint_shape(authed: AsyncClient, gear: dict[str, str
     for _ in range(3):
         await add_roll(authed, gear, day)
     [row] = (await authed.get("/api/stats/low-stock")).json()
-    assert row["window_days"] == 90
+    assert row["window_days"] == 365
     assert row["rolls_developed"] == 3
     assert row["days_of_stock"] == 0
     assert isinstance(row["film"]["type"], str)

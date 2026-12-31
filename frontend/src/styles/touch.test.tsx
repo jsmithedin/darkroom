@@ -13,6 +13,7 @@ import { LoadForm } from "../components/LoadForm";
 import { Sheet } from "../components/Sheet";
 import { installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
+import { comparison, period } from "../test/stats";
 
 // jsdom has no canvas.
 vi.mock("chart.js", () => {
@@ -86,13 +87,8 @@ beforeEach(() => {
         return reply({ cameras: [{ ...gear, id: "c1", name: "FM2" }], lenses: [{ ...gear, id: "l1", name: "50mm" }] });
       }
       if (url === "/api/stats/camera-idle" || url === "/api/stats/spend") return reply([]);
-      if (url.startsWith("/api/stats")) {
-        return reply({
-          year: 2026, monthly: [], previous_monthly: [],
-          ytd: { this_year: 5, last_year_to_date: 3 },
-          breakdowns: { film: [{ id: "f1", name: "Tri-X", count: 5 }] },
-        });
-      }
+      if (url.startsWith("/api/stats/period")) return reply(period());
+      if (url.startsWith("/api/stats/compare")) return reply(comparison());
       return undefined;
     },
   });
@@ -134,6 +130,7 @@ const screens = [
   ["stock", <Stock key="s" />, "/stock"],
   ["history", <Rolls key="r" />, "/rolls"],
   ["stats", <Dashboard key="d" />, "/dashboard"],
+  ["stats, past years", <Dashboard key="dp" />, "/dashboard?tab=past"],
   ["dev times", <DevTimes key="t" />, "/dev-times"],
   ["inventory", <Inventory key="i" />, "/inventory"],
   ["activity", <Audit key="a" />, "/audit"],
@@ -157,7 +154,7 @@ for (const [name, ui, route] of screens) {
     const fields = [...container.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
       (el) => !(el instanceof HTMLInputElement && ["hidden", "checkbox", "radio"].includes(el.type)),
     );
-    if (name !== "activity") expect(fields.length).toBeGreaterThan(0);
+    if (name !== "activity" && !name.startsWith("stats")) expect(fields.length).toBeGreaterThan(0);
     const wrong = fields
       .filter((el) => px(getComputedStyle(el).fontSize) < 16)
       .map((el) => el.getAttribute("name") || el.getAttribute("aria-label") || el.tagName);

@@ -8,6 +8,8 @@ description: Answer questions about the Darkroom film log and statistics: rolls 
 ## Tools
 - `list_rolls`: filter by date range, film, camera, developer, source (factory or bulk) and text search in subject and notes; newest development date first; returns a total, and takes `offset` for later pages.
 - `get_stats`: roll counts by month for a year and the previous year, year-to-date comparison, and breakdowns for that year by camera, film, developer, format, film type and source.
+- `get_period_stats`: this year so far, or the last 12 months (`last12`), by month with breakdowns, and the total for the period before.
+- `compare_years`: this year beside up to four before it, with counts per film, camera, developer, format, film type and source. Counted to today's date in every year unless `whole_years` is true.
 - `get_spend`: spend per year (purchases and bulk film in pence), rolls developed and cost per roll.
 - `get_camera_idle`: each camera and when it was last used.
 - `get_dev_times`: development times used for a film, EI and developer.
@@ -15,9 +17,9 @@ description: Answer questions about the Darkroom film log and statistics: rolls 
 - `get_bulk_rolls`, `get_stock`: current film on hand.
 
 ## How to answer
-1. Choose the tool that answers the question directly. Counts and comparisons come from `get_stats` (pass the year), not from counting rows in `list_rolls`. Use the `total` field of `list_rolls` for counts of a filtered set.
+1. Choose the tool that answers the question directly. Counts for one year come from `get_stats` (pass the year), "the last 12 months" from `get_period_stats`, and comparisons across years from `compare_years`, not from counting rows in `list_rolls`. Use the `total` field of `list_rolls` for counts of a filtered set.
 2. State the period and basis. Rolls are counted by **development date**, in the UK timezone. For "this year" say the year ("2026 so far, to 24 November").
-3. Compare like with like. For year-on-year, use the year-to-date figures, not a full previous year against a part year.
+3. Compare like with like. For year-on-year, use figures counted to the same date (the `compare_years` default), not a full previous year against a part year.
 4. Money: convert pence to pounds, and say that cost per roll is the year's spend divided by that year's rolls developed.
 5. Lists: give the most useful handful, then offer more ("12 more, want them?"). `list_rolls` returns up to 200 per call; use `offset` for the rest rather than guessing.
 6. If a figure is not available from the tools (for example cost of a single roll, or exposures-level detail), say so.
@@ -29,6 +31,7 @@ To fix a past roll use the darkroom-log-roll skill's steps (`update_roll` after 
 
 ## Examples
 - "How many rolls have I shot this year compared to last?" -> `get_stats` for the current year and report the year-to-date comparison.
+- "Which films am I using more than last year?" -> `compare_years`, the rows with the largest `change`.
 - "What's my best developing time for HP5 at 1600 in DD-X?" -> `get_dev_times` with those, report recent times and any reference time.
 - "Which camera haven't I used for ages?" -> `get_camera_idle`, oldest last-used date first.
 

@@ -15,11 +15,20 @@ from app.schemas.bulk import BulkRollOut
 from app.schemas.devtimes import DevTimeGroup
 from app.schemas.loaded import LoadedRollOut
 from app.schemas.rolls import RollOut, RollPage
-from app.schemas.stats import CameraIdle, LowStock, SpendYear, Stats
+from app.schemas.stats import (
+    CameraIdle,
+    LowStock,
+    Period,
+    PeriodStats,
+    SpendYear,
+    Stats,
+    YearComparison,
+)
 from app.schemas.stock import FilmRef, FormatRef, MovementOut, MovementPage, StockRowOut
 from app.services import bulk as bulk_svc
 from app.services import devtimes as devtimes_svc
 from app.services import loaded as loaded_svc
+from app.services import period_stats as period_svc
 from app.services import reference as ref_svc
 from app.services import rolls as rolls_svc
 from app.services import stats as stats_svc
@@ -166,6 +175,40 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
             return await stats_svc.get_stats(db, today.year if year is None else year, today)
 
     @mcp.tool()
+    async def get_period_stats(
+        period: Annotated[
+            Period, Field(description="'year' for this year so far, 'last12' for 12 months.")
+        ] = "year",
+    ) -> PeriodStats:
+        """Rolls developed this year or in the last 12 months, by month, with breakdowns.
+
+        `previous_total` is the period before: the same dates last year, or the 12 months before.
+        """
+        caller(READ)
+        async with tool_session(engine) as db:
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await period_svc.get_period(db, period, today)
+
+    @mcp.tool()
+    async def compare_years(
+        whole_years: Annotated[
+            bool, Field(description="Count finished years in full, not to today's date.")
+        ] = False,
+    ) -> YearComparison:
+        """Compare this year with up to four before it, newest first.
+
+        Rolls, films and cameras used, months, and counts per film, camera, developer, format,
+        type and source. `counts` follows the order of `years`; `change` is this year less last.
+        By default every year is counted to today's date; whole_years counts finished years in full.
+        """
+        caller(READ)
+        async with tool_session(engine) as db:
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await period_svc.compare_years(db, today, whole_years)
+
+    @mcp.tool()
     async def get_dev_times(
         film: Annotated[str | None, Field(description="Film name or id.")] = None,
         ei: Annotated[
@@ -222,8 +265,8 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
     async def get_low_stock() -> list[LowStock]:
         """Film that is developed regularly and close to running out, with the figures behind it.
 
-        A film appears when at least 3 rolls were developed in the last 90 days and the rolls
-        left would last 30 days or less at that pace. Shows rolls left, rolls developed and
+        A film appears when at least 3 rolls were developed in the last 365 days and the rolls
+        left would last 90 days or less at that pace. Shows rolls left, rolls developed and
         days of stock. `on_bulk_spool` means a 35mm bulk spool of that film exists, so loading
         cassettes (record_bulk_load) may be the fix rather than buying more.
         """
@@ -238,7 +281,9 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         """Each camera with the date it was last used (null if never), to spot idle cameras."""
         caller(READ)
         async with tool_session(engine) as db:
-            return await stats_svc.camera_idle(db)
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await stats_svc.camera_idle(db, today)
 
     @mcp.tool()
     async def get_spend() -> list[SpendYear]:
@@ -248,4 +293,6 @@ def register_read_tools(mcp: MCPServer, engine: EngineGetter) -> None:
         """
         caller(READ)
         async with tool_session(engine) as db:
-            return await stats_svc.spend(db)
+            settings = await get_settings(db)
+            today = stats_svc.london_today(datetime.now(UTC), settings.timezone)
+            return await stats_svc.spend(db, today)
