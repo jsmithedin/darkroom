@@ -16,6 +16,10 @@ URL). If the new version is not healthy it **rolls back** to the previous commit
 If the failed version had migrated the database, it first stops the app and runs that
 migration's downgrade with the new image (the previous code cannot start on a newer schema).
 A downgrade drops whatever the new columns or tables held; the pre-deploy backup has the rest.
+The script works out which commands an image has (`darkroom healthcheck` and `darkroom migrate`
+in a Rust release, Python and Alembic before that), so it can deploy either and go back.
+After a healthy deploy it removes this project's images older than the last three releases;
+other projects' images and the shared build cache are left alone.
 A commit that failed is not retried. Telegram messages: deploying, deployed, failed (with the
 rollback result), refused (failed checks or unverified), backup failed.
 

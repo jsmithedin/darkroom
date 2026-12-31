@@ -33,3 +33,11 @@ updates:
       # on purpose, together with .nvmrc, @types/node and CI, not through a bot PR.
       - dependency-name: node
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker
+    directory: /ops/backup
+    schedule:
+      interval: weekly
+    ignore:
+      # pg_dump must match the server: move this with the db image in compose.yaml.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

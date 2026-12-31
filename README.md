@@ -56,7 +56,7 @@ How OAuth works here: discovery is at `/.well-known/oauth-authorization-server` 
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and push to `main`: `backend` (ruff, mypy, pytest with a Postgres container), `frontend` (typecheck, tests and build) and `image` (Docker build, import smoke test, compose has no published ports). By convention `main` only receives PRs with all three passing (branch protection needs GitHub Pro on a private repo).
+GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and push to `main`: `backend` (ruff, mypy, pytest with a Postgres container), `frontend` (typecheck, tests and build) `image` (Docker build, import smoke test, backup self-test, compose has no published ports; on `main` it then publishes the image to `ghcr.io/jsmithedin/darkroom`) and `skills` (skill files valid, zips build). `main` is protected: it only receives PRs with all four passing.
 
 ## Google sign-in setup
 
