@@ -28,7 +28,7 @@ Jamie wants a more standard toolset so that the code is better. Today every cont
 - **Selects stay native** (`NativeSelect`), and so do date fields: the phone's own pickers are better, and nothing needs positioning.
 - **A control is named by wrapping it in `Label`.** shadcn's `Field` gives each field a group role, which screen readers announce, and needs ids matched by hand.
 - **`Sheet` is rebuilt on shadcn's `Dialog`**, placed at the bottom of a phone and the middle of a larger screen as now. `Drawer` adds swiping and several times the code, for nothing we need.
-- **Our own shared pieces stay** (`RefSelect`, `ErrorNote`, `FilterButton`, `Sheet`), built from `ui/` components. `FilmBox`, meters, bars and the chart have no match and stay as they are.
+- **Our own shared pieces stay** (`RefSelect`, `ErrorNote`, `FilterButton`, `Sheet`), built from `ui/` components. `FilmBox`, meters and bars have no match and stay as they are. The chart moved to Recharts afterwards, which is what shadcn's chart is built on.
 - **The security policy does not change.** Anything that needs `'unsafe-inline'` is not used.
 - **Touch sizes are tested against the built CSS**, since Tailwind's sizes are not in `global.css`.
 

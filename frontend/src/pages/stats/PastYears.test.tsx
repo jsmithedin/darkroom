@@ -1,10 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderApp } from "../../test/render";
 import { comparison, installStatsApi } from "../../test/stats";
 import { PastYears } from "./PastYears";
 
-vi.mock("../../components/MonthlyChart", async () => (await import("../../test/stats")).chartMock);
 afterEach(() => vi.unstubAllGlobals());
 
 const TO_DATE = "/api/stats/compare?whole_years=false";
@@ -44,9 +43,10 @@ it("compares the smaller tallies in words", async () => {
 it("charts running totals, one line per year", async () => {
   installStatsApi();
   show();
-  const chart = await screen.findByRole("img", { name: "Rolls per month in 2026, 2025, 2024" });
-  expect(chart).toHaveAttribute("data-start", "total");
-  expect(chart).toHaveAttribute("data-series", "2026:60|2025:59|2024:30");
+  const chart = await screen.findByRole("img", { name: "Running total for 2026, 2025, 2024" });
+  expect(chart.querySelectorAll(".recharts-line-curve")).toHaveLength(3);
+  fireEvent.mouseMove(chart, { clientX: 22, clientY: 60 });
+  expect((await screen.findByText("Jan")).parentElement).toHaveTextContent(/^Jan ?2026 ?60 ?2025 ?59 ?2024 ?30$/);
 });
 
 it("shortens a long list of films", async () => {

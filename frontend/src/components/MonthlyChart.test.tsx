@@ -1,0 +1,65 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it } from "vitest";
+import { MONTHS, MonthlyChart, type Series } from "./MonthlyChart";
+
+const year = (label: string, counts: number[], months = 12): Series => ({
+  label,
+  counts,
+  cumulative: counts.map((_, i) => (i < months ? counts.slice(0, i + 1).reduce((a, b) => a + b, 0) : null)),
+});
+const now = year("2026", [2, 0, 4, 1, 1, 1, 0, 0, 0, 0, 0, 0], 6);
+const before = year("2025", [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
+
+const all = (selector: string) => [...screen.getByRole("img").querySelectorAll<SVGElement>(selector)];
+const ticks = () => all(".recharts-cartesian-axis-tick-value").map((t) => t.textContent).join("");
+const height = (bar: Element) => Number(bar.getAttribute("height"));
+
+it("draws a bar per month, as tall as its count", () => {
+  render(<MonthlyChart series={[now]} labels={MONTHS} label="Rolls per month in 2026" />);
+  expect(screen.getByRole("img", { name: "Rolls per month in 2026" })).toBeInTheDocument();
+  const bars = all(".recharts-bar-rectangle path");
+  expect(bars).toHaveLength(5); // nothing is drawn for a month with none
+  expect(height(bars[1])).toBeCloseTo(2 * height(bars[0]));
+});
+
+it("uses single letters for the months where there is little room", () => {
+  render(<MonthlyChart series={[now]} labels={MONTHS} label="Rolls" />);
+  expect(ticks()).toMatch(/^JFMAMJJASOND0/);
+});
+
+it("switches to a line per year, with the newest white and on top", async () => {
+  render(<MonthlyChart series={[now, before]} labels={MONTHS} label="Rolls" />);
+  await userEvent.click(screen.getByRole("button", { name: "Running total" }));
+  expect(screen.getByRole("img", { name: "Running total for 2026, 2025" })).toBeInTheDocument();
+  expect(all(".recharts-line-curve").map((l) => l.getAttribute("stroke"))).toEqual(["var(--muted-foreground)", "var(--foreground)"]);
+  // The year so far stops at the last month there is a total for.
+  expect(all(".recharts-line-dot")).toHaveLength(12 + 6);
+});
+
+it("names every year in the key, and dashes the fourth and fifth", () => {
+  const years = [2026, 2025, 2024, 2023, 2022].map((y) => year(String(y), before.counts));
+  render(<MonthlyChart start="total" series={years} labels={MONTHS} label="Rolls" />);
+  const key = within(screen.getByRole("list")).getAllByRole("listitem");
+  expect(key.map((k) => k.textContent)).toEqual(["2026", "2025", "2024", "2023", "2022"]);
+  expect(key.map((k) => k.querySelector("line")!.getAttribute("stroke-dasharray"))).toEqual([null, null, null, "6 4", "2 4"]);
+});
+
+it("keeps the axis text light, and counts up in round steps", () => {
+  render(<MonthlyChart start="total" series={[year("2026", Array(12).fill(3))]} labels={MONTHS} label="Rolls" />);
+  expect(ticks()).toBe("JFMAMJJASOND" + "010203040");
+  for (const tick of all(".recharts-cartesian-axis-tick-value")) expect(tick).toHaveAttribute("fill", "var(--muted-foreground)");
+});
+
+it("shows a month's figures under the pointer, newest first", async () => {
+  render(<MonthlyChart series={[now, before]} labels={MONTHS.map((m) => `${m} 2026`)} label="Rolls" />);
+  fireEvent.mouseMove(screen.getByRole("img").parentElement!, { clientX: 22, clientY: 60 });
+  const tip = (await screen.findByText("Jan 2026")).parentElement!;
+  expect(tip).toHaveTextContent(/^Jan 2026 ?2026 ?2 ?2025 ?1$/);
+});
+
+it("draws an empty year without failing", () => {
+  render(<MonthlyChart series={[year("2026", Array(12).fill(0))]} labels={MONTHS} label="Rolls" />);
+  expect(ticks()).toMatch(/^JFMAMJJASOND01/);
+  expect(all(".recharts-bar-rectangle path")).toHaveLength(0);
+});

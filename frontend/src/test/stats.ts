@@ -76,25 +76,6 @@ export function installStatsApi(over: Record<string, unknown> = {}): MockApi {
   });
 }
 
-/** jsdom has no canvas, so stand in for the chart. */
-export const chartMock = {
-  MONTHS: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-  MonthlyChart: ({ series, labels, label, start }: {
-    series: { label: string; counts: number[] }[];
-    labels: string[];
-    label: string;
-    start?: string;
-  }) => (
-    <div
-      role="img"
-      aria-label={label}
-      data-start={start}
-      data-labels={labels.join(",")}
-      data-series={series.map((s) => `${s.label}:${s.counts.reduce((n, c) => n + c, 0)}`).join("|")}
-    />
-  ),
-};
-
 const summary = (year: number, end: string, rolls: number, films: number, cameras: number) => ({
   year, end, rolls, films, cameras,
   monthly: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, count: i === 0 ? rolls : 0, cumulative: rolls })),
