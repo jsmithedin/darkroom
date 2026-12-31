@@ -1,5 +1,6 @@
 import { type CSSProperties, useState } from "react";
 import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import type { BreakdownRow } from "../api/stats";
 import { type BoxedFilm, FilmBox, filmAccent } from "../filmboxes/FilmBox";
 
@@ -53,9 +54,9 @@ export function Breakdown({
         </ul>
       )}
       {rows.length > limit && (
-        <button type="button" className="button quiet" onClick={() => setAll(!all)}>
+        <Button className="mt-3 -ml-2.5" variant="ghost" onClick={() => setAll(!all)}>
           {all ? "Show fewer" : `Show all ${rows.length}`}
-        </button>
+        </Button>
       )}
     </section>
   );

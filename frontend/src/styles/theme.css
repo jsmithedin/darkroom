@@ -1,13 +1,13 @@
 /*
- * The app's one stylesheet. Later layers win: "legacy" is the old hand-written stylesheet, which
- * beats Tailwind's reset and gives way to Tailwind's classes. It shrinks as screens move to the
- * components in src/components/ui (#190).
+ * The app's one stylesheet. Later layers win: "app" is global.css, for what is only ours (film
+ * boxes, shelves, navigation, page layout). It beats Tailwind's reset and gives way to its classes.
+ * Controls are not styled there: they are the components in src/components/ui.
  */
-@layer theme, base, legacy, components, utilities;
+@layer theme, base, app, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "./global.css" layer(legacy);
+@import "./global.css" layer(app);
 
 @source not "../**/*.test.tsx";
 @custom-variant dark (&:is(.dark *));

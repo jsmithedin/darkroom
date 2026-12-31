@@ -88,7 +88,7 @@ One crate: a library and a thin `main.rs`. Read the comment at the top of a modu
 Rules:
 
 - A React + Vite single-page app. No Next.js, no server components.
-- Controls come from `src/components/ui` (shadcn/ui on Base UI). Look there, and at the shared pieces built from it (`RefSelect`, `CheckField`, `Sheet`, `ErrorNote`, `FilterButton`), before making anything new. Screens still using the old classes (`.button`, `.tab`, `label.check`) are being moved (#190): do not add to them.
+- Controls come from `src/components/ui` (shadcn/ui on Base UI). Look there, and at the shared pieces built from it (`RefSelect`, `CheckField`, `Sheet`, `ErrorNote`, `FilterButton`, `Choice`, `TabLinks`), before making anything new. `global.css` is for what is only ours (film boxes, shelves, navigation, page layout), not for controls.
 - Add a component with `npx shadcn@latest add <name>`, then fit it to the app: 44px tall (`min-h-touch`), 16px text in fields at every width, our greys. `ui/sizes.test.tsx` fails until that is done. Do not import Radix.
 - Selects and date fields are the browser's own, so that phones show their pickers. Wrap a control in `Label` to name it.
 - Colours come from the theme in `src/styles/theme.css`. No hex values in components, except the drawings in `src/filmboxes`. shadcn's `accent` is the grey under a pointer; a film's colour is `--film`.

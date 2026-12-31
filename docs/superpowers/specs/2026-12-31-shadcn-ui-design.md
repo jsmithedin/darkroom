@@ -41,9 +41,9 @@ Jamie wants a more standard toolset so that the code is better. Today every cont
 | `label` around an `input`, `textarea` | `Label` around an `Input` / `Textarea` |
 | `select`, `RefSelect` | `NativeSelect` |
 | `label.check` | `CheckField` (ours: `Label` around a `Checkbox`) |
-| `.tab[aria-pressed]`, `.chart-modes`, `.switch` | `ToggleGroup` |
+| `.tab[aria-pressed]`, `.chart-modes`, `.switch` | `Choice` (ours: a `ToggleGroup` with exactly one pressed) |
 | `.tabs` with `role="tab"` | `Tabs` |
-| `.tabs` made of links | stay links, styled with `buttonVariants` |
+| `.tabs` made of links | `TabLinks` (ours): still links, styled with `buttonVariants` |
 | `table`, `.badge`, `.error` | `Table`, `Badge`, `Alert` |
 
 ## Order
@@ -58,5 +58,5 @@ Jamie wants a more standard toolset so that the code is better. Today every cont
 
 - Typecheck, tests and build pass, with no test weakened to get there.
 - In a real browser with the real policy: no policy errors, and screens not yet moved look the same as before.
-- The first load is reported before and after (before: 118.6 kB of script and 5.3 kB of CSS, gzipped). Stats stays out of it. After stage 1: 158.1 kB and 10.8 kB. The dialog is 19 kB of that and the class-name helpers 11 kB; later stages share them.
+- The first load is reported before and after (before: 118.6 kB of script and 5.3 kB of CSS, gzipped). Stats stays out of it. After stage 1: 158.1 kB and 10.8 kB; at the end: 164.2 kB and 10.3 kB. The dialog is 19 kB of that and the class-name helpers 11 kB; later stages share them.
 - Checked by Jamie on the pinned iPhone app: safe areas, no zoom on focus, pickers. Nothing here can stand in for that.

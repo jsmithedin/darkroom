@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { ApiError } from "../api/client";
 import { useLogout, useMe } from "../api/hooks";
 import { NavIcon, type NavIconName } from "./NavIcon";
@@ -96,9 +97,9 @@ export function AppShell() {
     return (
       <main>
         <p role="alert">Could not reach Darkroom.</p>
-        <button type="button" className="button" onClick={() => me.refetch()}>
+        <Button variant="secondary" onClick={() => me.refetch()}>
           Try again
-        </button>
+        </Button>
       </main>
     );
   }

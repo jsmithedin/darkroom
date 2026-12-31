@@ -1,12 +1,14 @@
 import { Link } from "react-router-dom";
+import { buttonVariants } from "@/components/ui/button";
 import { FILM_TYPE_LABELS } from "../../api/reference";
 import { type Period, type PeriodStats, useCameraIdle, usePeriodStats } from "../../api/stats";
 import { type LowStockItem, type StockRow, useLowStock, useStock } from "../../api/stock";
 import { Breakdown } from "../../components/Breakdown";
 import { MONTHS, MonthlyChart } from "../../components/MonthlyChart";
+import { Choice } from "../../components/Choice";
 import { FilmBox } from "../../filmboxes/FilmBox";
 import { formatDay } from "../../lib/format";
-import { Counts, FIRST_FEW, Failed, SMALLER, Switch, named, plural, useBoxedFilm } from "./shared";
+import { Counts, FIRST_FEW, Failed, SMALLER, named, plural, useBoxedFilm } from "./shared";
 import { useAddress } from "./useAddress";
 
 const PERIODS: { value: Period; text: string }[] = [
@@ -77,7 +79,7 @@ function LowPanel() {
           </li>
         ))}
       </ul>
-      <Link className="button quiet" to="/stock">
+      <Link className={buttonVariants({ variant: "ghost", className: "mt-3 -ml-2.5" })} to="/stock">
         See stock
       </Link>
     </section>
@@ -165,7 +167,7 @@ export function ThisYear() {
 
   return (
     <>
-      <Switch label="Months counted" options={PERIODS} value={period} onChange={setPeriod} />
+      <Choice label="Months counted" options={PERIODS} value={period} onChange={setPeriod} />
       {stats.isPending && <p>Loading…</p>}
       {stats.isError && <Failed what="the tallies" onRetry={() => void stats.refetch()} />}
       {s && <Activity s={s} />}

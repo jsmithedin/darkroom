@@ -109,7 +109,7 @@ function controls(root: HTMLElement) {
   return [...root.querySelectorAll<HTMLElement>(TARGETS)].filter((el) => {
     if (el instanceof HTMLInputElement && (el.type === "hidden")) return false;
     // A link in the middle of a sentence stays the height of the sentence.
-    if (el.matches("p a:not(.button)")) return false;
+    if (el.matches("p a:not(.min-h-touch)")) return false;
     return true;
   });
 }
@@ -122,12 +122,13 @@ function target(el: HTMLElement): HTMLElement {
   return el;
 }
 
-it("lets a Tailwind class win over the old rules for bare elements", () => {
-  const input = document.createElement("input");
-  input.className = "text-sm";
-  document.body.append(input);
-  expect(getComputedStyle(input).fontSize).toBe("14px");
-  input.remove();
+it("lets a Tailwind class win over global.css, and global.css over Tailwind's reset", () => {
+  const heading = document.createElement("h2");
+  document.body.append(heading);
+  expect(getComputedStyle(heading).fontWeight).toBe("650");
+  heading.className = "font-bold";
+  expect(getComputedStyle(heading).fontWeight).toBe("700");
+  heading.remove();
 });
 
 const screens = [

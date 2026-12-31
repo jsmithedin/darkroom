@@ -1,3 +1,4 @@
+import { buttonVariants } from "@/components/ui/button";
 import { FilmBox } from "../filmboxes/FilmBox";
 
 export function Login() {
@@ -10,7 +11,7 @@ export function Login() {
       </div>
       <h1>Darkroom</h1>
       <p className="muted">Film photography tracker.</p>
-      <a className="button primary" href="/api/auth/login">
+      <a className={buttonVariants({ size: "lg" })} href="/api/auth/login">
         Sign in with Google
       </a>
     </main>

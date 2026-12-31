@@ -1,4 +1,6 @@
 import { Fragment } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { FILM_TYPE_LABELS, useRefItems } from "../../api/reference";
 import type { BoxedFilm } from "../../filmboxes/FilmBox";
 
@@ -32,12 +34,14 @@ export function useBoxedFilm(): (row: { id: string | null; name: string }) => Bo
 
 export function Failed({ what, onRetry }: { what: string; onRetry: () => void }) {
   return (
-    <p role="alert" className="error">
-      Could not load {what}.{" "}
-      <button type="button" className="link" onClick={onRetry}>
-        Try again
-      </button>
-    </p>
+    <Alert variant="destructive">
+      <p>
+        Could not load {what}.
+        <Button className="px-1.5 text-current" variant="link" onClick={onRetry}>
+          Try again
+        </Button>
+      </p>
+    </Alert>
   );
 }
 
@@ -50,27 +54,4 @@ export function Counts({ rows }: { rows: [name: string, count: number][] }) {
       <span className="muted">{name}</span> <strong>{count}</strong>
     </Fragment>
   ));
-}
-
-/** Two or more views of the same figures, one of them pressed. */
-export function Switch<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: T; text: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="switch" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" className="tab" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
-          {o.text}
-        </button>
-      ))}
-    </div>
-  );
 }

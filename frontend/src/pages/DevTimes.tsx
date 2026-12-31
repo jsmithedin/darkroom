@@ -1,4 +1,9 @@
 import { type FormEvent, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type DevTimeGroup,
   useCreateDevTimeRef,
@@ -37,10 +42,10 @@ function RefForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit} className="stack panel form-grid filter-panel" aria-label="Add reference time">
       <h2>Add a reference time</h2>
       <RefSelect kind="films" label="Film" value={filmId} onChange={setFilmId} required />
-      <label>
+      <Label>
         EI
-        <input inputMode="decimal" value={ei} onChange={(e) => setEi(e.target.value)} required />
-      </label>
+        <Input inputMode="decimal" value={ei} onChange={(e) => setEi(e.target.value)} required />
+      </Label>
       <RefSelect
         kind="developers"
         label="Developer"
@@ -48,27 +53,27 @@ function RefForm({ onDone }: { onDone: () => void }) {
         onChange={setDeveloperId}
         required
       />
-      <label>
+      <Label>
         Minutes
-        <input
+        <Input
           inputMode="decimal"
           value={minutes}
           onChange={(e) => setMinutes(e.target.value)}
           required
         />
-      </label>
-      <label>
+      </Label>
+      <Label>
         Notes
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Label>
       <ErrorNote error={create.error} />
       <div className="actions">
-        <button type="submit" className="button primary" disabled={create.isPending}>
+        <Button type="submit" size="lg" disabled={create.isPending}>
           Save reference
-        </button>
-        <button type="button" className="button" onClick={onDone}>
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -95,21 +100,21 @@ function Reference({ group }: { group: DevTimeGroup }) {
           );
         }}
       >
-        <label>
+        <Label>
           Minutes
-          <input
+          <Input
             inputMode="decimal"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
             required
           />
-        </label>
-        <button type="submit" className="button">
+        </Label>
+        <Button type="submit" variant="secondary">
           Save
-        </button>
-        <button type="button" className="button quiet" onClick={() => setEditing(false)}>
+        </Button>
+        <Button variant="ghost" onClick={() => setEditing(false)}>
           Cancel
-        </button>
+        </Button>
         <ErrorNote error={update.error} />
       </form>
     );
@@ -122,25 +127,25 @@ function Reference({ group }: { group: DevTimeGroup }) {
           Reference: <strong>{ref.minutes} min</strong>
           {ref.notes ? ` (${ref.notes})` : ""}
         </span>
-        <button
-          type="button"
-          className="button quiet"
+        <Button
+          className="-ml-2.5"
+          variant="ghost"
           onClick={() => {
             setMinutes(String(ref.minutes));
             setEditing(true);
           }}
         >
           Edit
-        </button>
-        <button
-          type="button"
-          className="button quiet"
+        </Button>
+        <Button
+          className="-ml-2.5"
+          variant="ghost"
           onClick={() => {
             if (window.confirm("Delete this reference time?")) remove.mutate(ref.id);
           }}
         >
           Delete
-        </button>
+        </Button>
       </div>
       <ErrorNote error={remove.error} />
     </div>
@@ -160,9 +165,9 @@ export function DevTimes() {
         <h1>Dev times</h1>
         {!adding && (
           <div className="actions">
-            <button type="button" className="button" onClick={() => setAdding(true)}>
+            <Button variant="secondary" onClick={() => setAdding(true)}>
               Add a reference time
-            </button>
+            </Button>
           </div>
         )}
       </header>
@@ -170,10 +175,10 @@ export function DevTimes() {
 
       <form className="row list-filters" aria-label="Filter dev times" onSubmit={(e) => e.preventDefault()}>
         <RefSelect kind="films" label="Film" value={film} onChange={setFilm} emptyLabel="Any" />
-        <label>
+        <Label>
           EI
-          <input inputMode="decimal" value={ei} onChange={(e) => setEi(e.target.value)} />
-        </label>
+          <Input inputMode="decimal" value={ei} onChange={(e) => setEi(e.target.value)} />
+        </Label>
         <RefSelect
           kind="developers"
           label="Developer"
@@ -184,7 +189,7 @@ export function DevTimes() {
       </form>
 
       {times.isPending && <p>Loading…</p>}
-      {times.isError && <p role="alert" className="error">Could not load dev times.</p>}
+      {times.isError && <Alert variant="destructive">Could not load dev times.</Alert>}
       {times.data?.length === 0 && <p>No dev times yet.</p>}
       <ul className="cards">
         {times.data?.map((g) => (
@@ -199,22 +204,22 @@ export function DevTimes() {
               {g.entries.length === 0 ? (
                 <p className="small">No logged times.</p>
               ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Minutes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Minutes</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {g.entries.map((e) => (
-                      <tr key={e.roll_id}>
-                        <td>{formatDay(e.dev_date)}</td>
-                        <td>{e.minutes}</td>
-                      </tr>
+                      <TableRow key={e.roll_id}>
+                        <TableCell>{formatDay(e.dev_date)}</TableCell>
+                        <TableCell>{e.minutes}</TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               )}
             </section>
           </li>
