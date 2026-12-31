@@ -74,6 +74,13 @@ pub(super) async fn find(
     Ok(item.fetch_optional(db).await?.map(|item| (item.name, item.archived_at)))
 }
 
+/// The item must exist; it may be archived.
+pub(super) async fn require(db: &mut PgConnection, kind: RefKind, id: Uuid) -> Result<()> {
+    let found = find(db, kind, id).await?;
+    let unknown = || AppError::Rejected(format!("Unknown {}.", kind.singular()));
+    found.map(|_| ()).ok_or_else(unknown)
+}
+
 /// Whether a camera or lens is still here.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, sqlx::Type,

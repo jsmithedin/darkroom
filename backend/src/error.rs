@@ -8,6 +8,7 @@ use axum::{
 };
 use serde::Serialize;
 use serde_json::json;
+use sqlx::error::DatabaseError;
 use uuid::Uuid;
 
 pub type Result<T, E = AppError> = std::result::Result<T, E>;
@@ -80,6 +81,14 @@ impl AppError {
             msg: msg.into(),
             kind: "value_error",
         }])
+    }
+}
+
+impl AppError {
+    /// A 409 if the write failed because something must be unique.
+    pub fn conflict_if_taken(error: sqlx::Error, message: impl FnOnce() -> String) -> Self {
+        let taken = error.as_database_error().is_some_and(DatabaseError::is_unique_violation);
+        if taken { Self::Conflict(message()) } else { error.into() }
     }
 }
 

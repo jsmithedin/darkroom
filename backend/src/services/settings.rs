@@ -45,8 +45,12 @@ pub async fn get(db: impl PgExecutor<'_>) -> Result<AppSettings> {
 
 /// Today where the person is.
 pub async fn today(db: impl PgExecutor<'_>) -> Result<NaiveDate> {
-    let timezone: Tz = get(db).await?.timezone.parse().map_err(AppError::internal)?;
-    Ok(Utc::now().with_timezone(&timezone).date_naive())
+    date_in(&get(db).await?.timezone, Utc::now())
+}
+
+fn date_in(timezone: &str, now: DateTime<Utc>) -> Result<NaiveDate> {
+    let timezone: Tz = timezone.parse().map_err(AppError::internal)?;
+    Ok(now.with_timezone(&timezone).date_naive())
 }
 
 pub async fn update(pool: &PgPool, who: &Principal, change: SettingsChange) -> Result<AppSettings> {
@@ -74,5 +78,23 @@ fn value<T>(patch: Patch<T>) -> Result<Option<T>> {
         Patch::Missing => Ok(None),
         Patch::Value(value) => Ok(Some(value)),
         Patch::Null => Err(AppError::Rejected("Settings values cannot be null.".into())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_hour_after_midnight_in_summer_is_already_the_next_day() {
+        for (timezone, now, date) in [
+            ("Europe/London", "2026-07-01T23:30:00Z", "2026-07-02"),
+            ("Europe/London", "2026-12-01T23:30:00Z", "2026-12-01"),
+            ("UTC", "2026-07-01T23:30:00Z", "2026-07-01"),
+            ("Europe/Paris", "2025-12-31T23:30:00Z", "2026-01-01"),
+        ] {
+            let found = date_in(timezone, now.parse().unwrap()).unwrap();
+            assert_eq!(found, date.parse().unwrap(), "{timezone} {now}");
+        }
     }
 }

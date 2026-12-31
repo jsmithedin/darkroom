@@ -4,10 +4,10 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool, error::DatabaseError};
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::reference::{FilmRef, FilmType};
+use super::reference::{self, FilmRef, FilmType, RefKind};
 use crate::{
     auth::principal::Principal,
     domain::{
@@ -189,12 +189,6 @@ async fn loads(db: &mut PgConnection, id: Uuid) -> Result<i64> {
     Ok(loads.fetch_one(db).await?)
 }
 
-async fn require_film(db: &mut PgConnection, id: Uuid) -> Result<()> {
-    let film = sqlx::query_scalar!("SELECT id FROM films WHERE id = $1", id);
-    let film = film.fetch_optional(db).await?;
-    film.map(|_| ()).ok_or(AppError::Rejected("Unknown film.".into()))
-}
-
 /// Adds or replaces the spool.
 async fn store(db: &mut PgConnection, who: &Principal, row: &Row) -> Result<()> {
     sqlx::query!(
@@ -222,11 +216,8 @@ async fn store(db: &mut PgConnection, who: &Principal, row: &Row) -> Result<()> 
     .execute(db)
     .await
     .map_err(|error| {
-        if error.as_database_error().is_some_and(DatabaseError::is_unique_violation) {
-            let message = format!("A bulk roll labelled '{}' already exists.", row.label);
-            return AppError::Conflict(message);
-        }
-        error.into()
+        let message = || format!("A bulk roll labelled '{}' already exists.", row.label);
+        AppError::conflict_if_taken(error, message)
     })?;
     Ok(())
 }
@@ -245,7 +236,7 @@ pub async fn create(pool: &PgPool, who: &Principal, new: NewBulkRoll) -> Result<
         notes: new.notes.map(Text::into_string),
     };
     let mut tx = pool.begin().await?;
-    require_film(&mut tx, row.film_id).await?;
+    reference::require(&mut tx, RefKind::Films, row.film_id).await?;
     store(&mut tx, who, &row).await?;
     tx.commit().await?;
     get(pool, row.id).await
@@ -260,7 +251,7 @@ pub async fn update(
     let mut tx = pool.begin().await?;
     let mut row = load(&mut tx, id).await?;
     if let Some(film_id) = change.film_id.filter(|film_id| *film_id != row.film_id) {
-        require_film(&mut tx, film_id).await?;
+        reference::require(&mut tx, RefKind::Films, film_id).await?;
         if loads(&mut tx, id).await? > 0 {
             let message = "The film cannot change once cassettes have been loaded from this spool.";
             return Err(AppError::Conflict(message.into()));

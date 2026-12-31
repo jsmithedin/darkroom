@@ -3,6 +3,8 @@
 
 mod access;
 mod commands;
+mod devtimes;
+mod export;
 #[path = "../fake_google.rs"]
 mod fake_google;
 mod health;
@@ -15,6 +17,7 @@ mod purge;
 mod reference;
 mod rolls;
 mod shelf;
+mod stats;
 mod stock;
 mod support;
 mod tokens;

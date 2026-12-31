@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT c.id AS camera_id, c.name, max(r.dev_date) AS last_used\n         FROM cameras c LEFT JOIN rolls r ON r.camera_id = c.id AND r.dev_date <= $1\n         WHERE c.archived_at IS NULL\n         GROUP BY c.id ORDER BY max(r.dev_date) NULLS FIRST, c.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "camera_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "cameras",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "cameras",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_used",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "4404e8f9acdfbe94c199a3b50e2a7942ef744adf2791ea7f2865192ca850c68a"
+}

@@ -27,7 +27,7 @@ POST /api/developers/{item_id}/archive write
 POST /api/developers/{item_id}/unarchive write
 GET /api/docs read
 GET /api/export read
-GET /api/export/{table}.csv read
+GET /api/export/{file} read
 GET /api/films read
 POST /api/films write
 PATCH /api/films/{item_id} write

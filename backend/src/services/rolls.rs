@@ -28,7 +28,7 @@ use crate::{
 
 pub type Ei = Exact<7, 2>;
 pub type Notes = Text<5000>;
-type DevTime = Exact<5, 2>;
+pub type DevTime = Exact<5, 2>;
 
 /// Where the cassette came from.
 #[derive(

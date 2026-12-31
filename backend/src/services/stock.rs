@@ -16,7 +16,7 @@ use sqlx::{PgConnection, PgPool, Postgres, Transaction, error::DatabaseError};
 use uuid::Uuid;
 
 use super::{
-    reference::{FilmRef, FilmType, ItemRef},
+    reference::{self, FilmRef, FilmType, ItemRef, RefKind},
     settings,
 };
 use crate::{
@@ -435,19 +435,8 @@ pub async fn record(pool: &PgPool, who: &Principal, new: NewMovement) -> Result<
 
 /// The film and the format must exist.
 async fn require(db: &mut PgConnection, (film_id, format_id): Pair) -> Result<()> {
-    let known = sqlx::query!(
-        r#"SELECT EXISTS (SELECT 1 FROM films WHERE id = $1) AS "film!",
-                  EXISTS (SELECT 1 FROM formats WHERE id = $2) AS "format!""#,
-        film_id,
-        format_id,
-    );
-    let known = known.fetch_one(db).await?;
-    let unknown = |what| Err(AppError::Rejected(format!("Unknown {what}.")));
-    match (known.film, known.format) {
-        (false, _) => unknown("film"),
-        (_, false) => unknown("format"),
-        _ => Ok(()),
-    }
+    reference::require(db, RefKind::Films, film_id).await?;
+    reference::require(db, RefKind::Formats, format_id).await
 }
 
 /// Loading more than the spool holds is allowed: its length is an estimate.
