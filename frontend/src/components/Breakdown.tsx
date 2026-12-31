@@ -35,7 +35,7 @@ export function Breakdown({
           {(all ? rows : rows.slice(0, limit)).map((r) => (
             <li
               key={r.id ?? r.name}
-              style={films && ({ "--accent": filmAccent(r.name) } as CSSProperties)}
+              style={films && ({ "--film": filmAccent(r.name) } as CSSProperties)}
             >
               {films && <FilmBox film={films(r)} />}
               <span className="bar-label">{link ? <Link to={link(r)}>{r.name}</Link> : r.name}</span>

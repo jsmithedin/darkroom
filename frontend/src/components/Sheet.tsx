@@ -1,37 +1,26 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 /**
- * A native dialog that rises from the bottom of a phone. The browser keeps focus inside, closes
- * it on Escape and returns focus to whatever opened it.
+ * A dialog that rises from the bottom of a phone and sits in the middle of a larger screen. It is
+ * open for as long as it is rendered. Focus stays inside, and goes back to whatever opened it.
  */
 export function Sheet({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  // A layout effect, so that it closes while still on the page: that is what returns the focus.
-  useLayoutEffect(() => {
-    const el = dialog.current!;
-    if (!el.open) el.showModal();
-    return () => el.close();
-  }, []);
   return (
-    <dialog
-      ref={dialog}
-      className="sheet"
-      aria-label={label}
-      onCancel={(e) => {
-        e.preventDefault(); // React decides when it goes
-        onClose();
-      }}
-      // The dialog's own box is all padding and children, so a click that lands on the element
-      // itself and outside its rectangle is on the backdrop.
-      onClick={(e) => {
-        if (e.target !== e.currentTarget) return;
-        const box = e.currentTarget.getBoundingClientRect();
-        const inside =
-          e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
-        if (!inside) onClose();
-      }}
-    >
-      {children}
-    </dialog>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        aria-label={label}
+        showCloseButton={false}
+        className={[
+          "block max-h-[calc(100dvh-var(--safe-top)-1rem)] overflow-y-auto overscroll-contain motion-reduce:animate-none",
+          "max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-w-full max-sm:translate-0 max-sm:rounded-b-none",
+          "max-sm:pt-5.5 max-sm:pr-[calc(1.25rem+var(--safe-right))] max-sm:pb-[calc(1.4rem+var(--safe-bottom))] max-sm:pl-[calc(1.25rem+var(--safe-left))]",
+          "max-sm:data-open:zoom-in-100 max-sm:data-open:slide-in-from-bottom-6",
+          "rounded-[1.25rem] sm:max-w-108 sm:p-7",
+        ].join(" ")}
+      >
+        {children}
+      </DialogContent>
+    </Dialog>
   );
 }

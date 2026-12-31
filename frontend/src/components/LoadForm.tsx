@@ -1,5 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   type LoadedRoll,
   useLoadCamera,
@@ -11,6 +17,7 @@ import { fetchLastRoll } from "../api/rolls";
 import { stockCounts, useStock } from "../api/stock";
 import { FilmBox } from "../filmboxes/FilmBox";
 import { EI_PATTERN, keepChosenEi } from "../lib/ei";
+import { CheckField } from "./CheckField";
 import { ErrorNote } from "./ErrorNote";
 import { RefSelect } from "./RefSelect";
 import { todayLocal } from "./RollForm";
@@ -38,21 +45,21 @@ function RemoveLoaded({ loaded, onCancel, onDone }: { loaded: LoadedRoll; onCanc
       <div className="actions">
         {loaded.counts_against_stock ? (
           <>
-            <button type="button" className="button" disabled={remove.isPending} onClick={() => go("restock")}>
+            <Button variant="secondary" disabled={remove.isPending} onClick={() => go("restock")}>
               Put back in stock
-            </button>
-            <button type="button" className="button danger" disabled={remove.isPending} onClick={() => go("wasted")}>
+            </Button>
+            <Button variant="destructive" disabled={remove.isPending} onClick={() => go("wasted")}>
               Wasted
-            </button>
+            </Button>
           </>
         ) : (
-          <button type="button" className="button danger" disabled={remove.isPending} onClick={() => go("restock")}>
+          <Button variant="destructive" disabled={remove.isPending} onClick={() => go("restock")}>
             Remove roll
-          </button>
+          </Button>
         )}
-        <button type="button" className="button quiet" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -143,10 +150,9 @@ export function LoadForm({ loaded, onDone }: Props) {
       <h2>{loaded ? "Edit loaded roll" : "Load a camera"}</h2>
       <RefSelect kind="cameras" label="Camera" value={camera} onChange={pickCamera} required />
       {current.length > 0 && (
-        <label className="check">
-          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+        <CheckField checked={keep} onChange={setKeep}>
           {keepLabel(current)}
-        </label>
+        </CheckField>
       )}
       <RefSelect
         kind="films"
@@ -163,72 +169,68 @@ export function LoadForm({ loaded, onDone }: Props) {
         counts={stockCounts(stock.data, format)}
       />
       <div className="row">
-        <label>
+        <Label>
           EI
-          <input inputMode="decimal" value={ei} onChange={(e) => setEi(e.target.value)} placeholder="400 or 12.5" required />
-        </label>
+          <Input inputMode="decimal" value={ei} onChange={(e) => setEi(e.target.value)} placeholder="400 or 12.5" required />
+        </Label>
         <RefSelect kind="formats" label="Format" value={format} onChange={setFormat} required />
       </div>
       <div className="row">
-        <label>
+        <Label>
           Loaded on
-          <input type="date" value={loadedOn} onChange={(e) => setLoadedOn(e.target.value)} required />
-        </label>
+          <Input type="date" value={loadedOn} onChange={(e) => setLoadedOn(e.target.value)} required />
+        </Label>
         {loaded?.finished_on && (
-          <label>
+          <Label>
             Finished on
-            <input type="date" value={finishedOn} onChange={(e) => setFinishedOn(e.target.value)} required />
-          </label>
+            <Input type="date" value={finishedOn} onChange={(e) => setFinishedOn(e.target.value)} required />
+          </Label>
         )}
       </div>
-      <label>
+      <Label>
         Source
-        <select value={source} onChange={(e) => setSource(e.target.value as LoadedRoll["source"])}>
-          <option value="factory">Factory roll</option>
-          <option value="bulk">Loaded from bulk</option>
-        </select>
-      </label>
-      <label>
+        <NativeSelect value={source} onChange={(e) => setSource(e.target.value as LoadedRoll["source"])}>
+          <NativeSelectOption value="factory">Factory roll</NativeSelectOption>
+          <NativeSelectOption value="bulk">Loaded from bulk</NativeSelectOption>
+        </NativeSelect>
+      </Label>
+      <Label>
         Notes
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={fromStock} onChange={(e) => setFromStock(e.target.checked)} />
+        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
+      </Label>
+      <CheckField checked={fromStock} onChange={setFromStock}>
         Take from stock
-      </label>
+      </CheckField>
       {!loaded && (
         <p className="small">
           Untick this only if your stock count already leaves this roll out, such as after a recount.
         </p>
       )}
       {localError && (
-        <p role="alert" className="error">
-          {localError}
-        </p>
+        <Alert variant="destructive">{localError}</Alert>
       )}
       <ErrorNote error={mutation.error} />
       <div className="actions">
-        <button type="submit" className="button primary" disabled={mutation.isPending}>
+        <Button type="submit" size="lg" disabled={mutation.isPending}>
           {loaded ? "Save changes" : "Load camera"}
-        </button>
+        </Button>
         {loaded?.finished_on && (
-          <button
-            type="button"
-            className="button"
+          <Button
+            variant="secondary"
             disabled={update.isPending}
             onClick={() => save({ finished_on: null })}
           >
             Put back in the camera
-          </button>
+          </Button>
         )}
         {loaded && (
-          <button type="button" className="button danger" onClick={() => setRemoving(true)}>
+          <Button variant="destructive" onClick={() => setRemoving(true)}>
             Remove
-          </button>
+          </Button>
         )}
-        <button type="button" className="button quiet" onClick={onDone}>
+        <Button variant="ghost" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );

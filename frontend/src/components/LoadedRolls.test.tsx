@@ -130,10 +130,10 @@ it("rejects an EI that is not a number, without calling the API", async () => {
 it("offers to keep the roll already in the camera", async () => {
   const { user, sheet } = await openLoad();
   await user.selectOptions(sheet.getByLabelText("Camera"), "Leica M3");
-  expect(sheet.queryByLabelText(/in use too/)).not.toBeInTheDocument();
+  expect(sheet.queryByRole("checkbox", { name: /in use too/ })).not.toBeInTheDocument();
 
   await user.selectOptions(sheet.getByLabelText("Camera"), "Bronica SQ-A");
-  const keep = sheet.getByLabelText("Keep the Pan F in use too (it's in another back)");
+  const keep = sheet.getByRole("checkbox", { name: "Keep the Pan F in use too (it's in another back)" });
   expect(keep).not.toBeChecked();
   await user.click(keep);
   await waitFor(() => expect(sheet.getByLabelText("Format")).toHaveValue("f120"));
@@ -145,9 +145,9 @@ it("offers to keep the roll already in the camera", async () => {
 it("forgets the kept roll when another camera is chosen", async () => {
   const { user, sheet } = await openLoad();
   await user.selectOptions(sheet.getByLabelText("Camera"), "Bronica SQ-A");
-  await user.click(sheet.getByLabelText(/in use too/));
+  await user.click(sheet.getByRole("checkbox", { name: /in use too/ }));
   await user.selectOptions(sheet.getByLabelText("Camera"), "Nikon FM2");
-  expect(sheet.getByLabelText("Keep the Tri-X in use too (it's in another back)")).not.toBeChecked();
+  expect(sheet.getByRole("checkbox", { name: "Keep the Tri-X in use too (it's in another back)" })).not.toBeChecked();
 });
 
 it("film already loaded can skip stock", async () => {
@@ -155,7 +155,7 @@ it("film already loaded can skip stock", async () => {
   await user.selectOptions(sheet.getByLabelText("Camera"), "Leica M3");
   await waitFor(() => expect(sheet.getByLabelText("Format")).toHaveValue("f35"));
   await user.selectOptions(sheet.getByLabelText("Film"), "Tri-X");
-  await user.click(sheet.getByLabelText("Take from stock"));
+  await user.click(sheet.getByText("Take from stock"));
   await user.click(sheet.getByRole("button", { name: "Load camera" }));
   await waitFor(() => expect(sent("POST")[0]?.body).toMatchObject({ counts_against_stock: false }));
 });
@@ -184,7 +184,7 @@ it("finishes a roll", async () => {
 
 it("edits a loaded roll", async () => {
   const { user, sheet } = await openEdit("In cameras", "Nikon FM2");
-  expect(sheet.queryByLabelText(/in use too/)).not.toBeInTheDocument();
+  expect(sheet.queryByRole("checkbox", { name: /in use too/ })).not.toBeInTheDocument();
   expect(sheet.queryByLabelText("Finished on")).not.toBeInTheDocument();
   await user.clear(sheet.getByLabelText("EI"));
   await user.type(sheet.getByLabelText("EI"), "800");

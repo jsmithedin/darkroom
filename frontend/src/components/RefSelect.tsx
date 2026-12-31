@@ -1,3 +1,5 @@
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { type RefItem, type RefKind, useRefItems } from "../api/reference";
 
 interface Props {
@@ -27,35 +29,35 @@ export function RefSelect(props: Props) {
   const option = (i: RefItem) => {
     const count = counts?.get(i.id);
     return (
-      <option key={i.id} value={i.id}>
+      <NativeSelectOption key={i.id} value={i.id}>
         {i.name}
         {i.archived_at ? " (archived)" : ""}
         {count ? ` (${count})` : ""}
-      </option>
+      </NativeSelectOption>
     );
   };
   const inStock = visible.filter((i) => counts?.get(i.id));
   const rest = visible.filter((i) => !counts?.get(i.id));
 
   return (
-    <label>
+    <Label>
       {label}
-      <select
+      <NativeSelect
         value={value}
         onChange={(e) => onChange(e.target.value, data.find((i) => i.id === e.target.value))}
         required={required}
         disabled={isPending || isError}
       >
-        {(emptyLabel !== undefined || !value) && <option value="">{emptyLabel ?? "Choose…"}</option>}
+        {(emptyLabel !== undefined || !value) && <NativeSelectOption value="">{emptyLabel ?? "Choose…"}</NativeSelectOption>}
         {inStock.length ? (
           <>
-            <optgroup label="In stock">{inStock.map(option)}</optgroup>
-            <optgroup label="Not in stock">{rest.map(option)}</optgroup>
+            <NativeSelectOptGroup label="In stock">{inStock.map(option)}</NativeSelectOptGroup>
+            <NativeSelectOptGroup label="Not in stock">{rest.map(option)}</NativeSelectOptGroup>
           </>
         ) : (
           visible.map(option)
         )}
-      </select>
-    </label>
+      </NativeSelect>
+    </Label>
   );
 }

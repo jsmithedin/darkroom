@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, inject, it, vi } from "vitest";
 import { Audit } from "../pages/Audit";
 import { Dashboard } from "../pages/Dashboard";
 import { DevTimes } from "../pages/DevTimes";
@@ -31,8 +30,8 @@ vi.mock("chart.js", () => {
   };
 });
 
-// Vitest is configured with css: false, so read the real stylesheet from disk.
-const css = readFileSync(`${process.cwd()}/src/styles/global.css`, "utf8");
+// Vitest is configured with css: false, so use the stylesheet the build makes.
+const css = inject("builtCss");
 
 const film = { id: "f1", name: "Tri-X", type: "bw", box_iso: 400 };
 const roll = {
@@ -123,6 +122,14 @@ function target(el: HTMLElement): HTMLElement {
   return el;
 }
 
+it("lets a Tailwind class win over the old rules for bare elements", () => {
+  const input = document.createElement("input");
+  input.className = "text-sm";
+  document.body.append(input);
+  expect(getComputedStyle(input).fontSize).toBe("14px");
+  input.remove();
+});
+
 const screens = [
   ["log", <LogRoll key="log" />, "/"],
   ["loading a camera", <Sheet key="lc" label="Load a camera" onClose={() => {}}><LoadForm onDone={() => {}} /></Sheet>, "/"],
@@ -138,20 +145,20 @@ const screens = [
 
 for (const [name, ui, route] of screens) {
   it(`all interactive elements on ${name} are at least 44px tall`, async () => {
-    const { container } = renderApp(ui, route);
+    renderApp(ui, route);
     await screen.findAllByRole("heading");
     await new Promise((r) => setTimeout(r, 50)); // let the queries settle
-    const small = controls(container)
+    const small = controls(document.body)
       .filter((el) => px(getComputedStyle(target(el)).minHeight) < 44)
       .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 30)}"`);
     expect(small).toEqual([]);
   });
 
   it(`text inputs on ${name} compute to 16px so iOS does not zoom`, async () => {
-    const { container } = renderApp(ui, route);
+    renderApp(ui, route);
     await screen.findAllByRole("heading");
     await new Promise((r) => setTimeout(r, 50));
-    const fields = [...container.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
+    const fields = [...document.body.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
       (el) => !(el instanceof HTMLInputElement && ["hidden", "checkbox", "radio"].includes(el.type)),
     );
     if (name !== "activity" && !name.startsWith("stats")) expect(fields.length).toBeGreaterThan(0);
