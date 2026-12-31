@@ -1,4 +1,11 @@
 import { type FormEvent, useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { CheckField } from "./CheckField";
 import {
   FILM_TYPE_LABELS,
   type FilmType,
@@ -69,52 +76,47 @@ function RefForm({
 
   return (
     <form onSubmit={submit} className="stack form-grid">
-      <label className="full">
+      <Label className="full">
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
-      </label>
+        <Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
+      </Label>
       {isGear(kind) && (
         <>
-          <label>
+          <Label>
             Status
-            <select value={status} onChange={(e) => setStatus(e.target.value as GearStatus)}>
+            <NativeSelect value={status} onChange={(e) => setStatus(e.target.value as GearStatus)}>
               {(Object.keys(GEAR_STATUS_LABELS) as GearStatus[]).map((s) => (
-                <option key={s} value={s}>
+                <NativeSelectOption key={s} value={s}>
                   {GEAR_STATUS_LABELS[s]}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </label>
+            </NativeSelect>
+          </Label>
           {status !== "owned" && (initial?.status ?? "owned") === "owned" && (
             <p className="small">Saving archives it, so it leaves the logging lists.</p>
           )}
-          <label>
+          <Label>
             Mount
-            <input
+            <Input
               value={mount}
               onChange={(e) => setMount(e.target.value)}
               maxLength={100}
               placeholder="e.g. Nikon F"
             />
-          </label>
+          </Label>
         </>
       )}
       {kind === "cameras" && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={fixedLens}
-            onChange={(e) => setFixedLens(e.target.checked)}
-          />
+        <CheckField checked={fixedLens} onChange={setFixedLens}>
           Fixed lens
-        </label>
+        </CheckField>
       )}
       {kind === "lenses" && (
         <>
           <div className="row">
-            <label>
+            <Label>
               Focal length (mm)
-              <input
+              <Input
                 type="number"
                 inputMode="numeric"
                 min={1}
@@ -122,10 +124,10 @@ function RefForm({
                 value={focalMin}
                 onChange={(e) => setFocalMin(e.target.value)}
               />
-            </label>
-            <label>
+            </Label>
+            <Label>
               Zoom to (mm)
-              <input
+              <Input
                 type="number"
                 inputMode="numeric"
                 min={1}
@@ -133,11 +135,11 @@ function RefForm({
                 value={focalMax}
                 onChange={(e) => setFocalMax(e.target.value)}
               />
-            </label>
+            </Label>
           </div>
-          <label>
+          <Label>
             Max aperture (f/)
-            <input
+            <Input
               type="number"
               inputMode="decimal"
               min={0.1}
@@ -145,30 +147,30 @@ function RefForm({
               value={aperture}
               onChange={(e) => setAperture(e.target.value)}
             />
-          </label>
+          </Label>
         </>
       )}
       {isGear(kind) && (
-        <label>
+        <Label>
           Notes
-          <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
-        </label>
+          <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} />
+        </Label>
       )}
       {kind === "films" && (
         <>
-          <label>
+          <Label>
             Type
-            <select value={type} onChange={(e) => setType(e.target.value as FilmType)}>
+            <NativeSelect value={type} onChange={(e) => setType(e.target.value as FilmType)}>
               {(Object.keys(FILM_TYPE_LABELS) as FilmType[]).map((t) => (
-                <option key={t} value={t}>
+                <NativeSelectOption key={t} value={t}>
                   {FILM_TYPE_LABELS[t]}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </label>
-          <label>
+            </NativeSelect>
+          </Label>
+          <Label>
             Box ISO
-            <input
+            <Input
               type="number"
               inputMode="numeric"
               min={1}
@@ -177,23 +179,21 @@ function RefForm({
               onChange={(e) => setBoxIso(e.target.value)}
               required
             />
-          </label>
+          </Label>
         </>
       )}
       <div className="row">
-        <button type="submit" className="button primary" disabled={pending || !name.trim()}>
+        <Button type="submit" size="lg" disabled={pending || !name.trim()}>
           {submitLabel}
-        </button>
+        </Button>
         {onCancel && (
-          <button type="button" className="button" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
       {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
+        <Alert variant="destructive">{error}</Alert>
       )}
     </form>
   );
@@ -252,31 +252,28 @@ function Row({ kind, item }: { kind: RefKind; item: RefItem }) {
         <div className="record-head">
           <strong>{item.name}</strong>
           {gone && item.status ? (
-            <span className="badge">{GEAR_STATUS_LABELS[item.status].toLowerCase()}</span>
+            <Badge variant="secondary">{GEAR_STATUS_LABELS[item.status].toLowerCase()}</Badge>
           ) : (
-            item.archived_at && <span className="badge">archived</span>
+            item.archived_at && <Badge variant="secondary">archived</Badge>
           )}
         </div>
         {extra && <p className="small">{extra}</p>}
         <div className="actions">
-          <button type="button" className="button" onClick={() => setEditing(true)}>
+          <Button variant="secondary" onClick={() => setEditing(true)}>
             Edit
-          </button>
+          </Button>
           {!gone && (
-            <button
-              type="button"
-              className="button"
+            <Button
+              variant="secondary"
               disabled={archive.isPending}
               onClick={() => archive.mutate({ id: item.id, archive: !item.archived_at })}
             >
               {item.archived_at ? "Unarchive" : "Archive"}
-            </button>
+            </Button>
           )}
         </div>
         {archive.isError && (
-          <p role="alert" className="error">
-            {archive.error.message}
-          </p>
+          <Alert variant="destructive">{archive.error.message}</Alert>
         )}
       </div>
     </li>
@@ -292,18 +289,13 @@ export function RefList({ kind, singular }: { kind: RefKind; singular: string })
   return (
     <section className="wide">
       <div className="row spread list-filters">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />
+        <CheckField checked={showArchived} onChange={setShowArchived}>
           Show archived
-        </label>
+        </CheckField>
         {!adding && (
-          <button type="button" className="button primary" onClick={() => setAdding(true)}>
+          <Button onClick={() => setAdding(true)}>
             Add {singular}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -324,9 +316,7 @@ export function RefList({ kind, singular }: { kind: RefKind; singular: string })
 
       {items.isPending && <p>Loading…</p>}
       {items.isError && (
-        <p role="alert" className="error">
-          {items.error.message}
-        </p>
+        <Alert variant="destructive">{items.error.message}</Alert>
       )}
       {items.data && items.data.length === 0 && <p>Nothing here yet.</p>}
       <ul className="cards">

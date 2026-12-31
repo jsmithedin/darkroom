@@ -62,7 +62,7 @@ it("adds a camera with its extra fields", async () => {
 
   await user.click(screen.getByRole("button", { name: "Add camera" }));
   await user.type(screen.getByLabelText("Name"), "Olympus XA");
-  await user.click(screen.getByLabelText("Fixed lens"));
+  await user.click(screen.getByRole("checkbox", { name: "Fixed lens" }));
   await user.click(screen.getByRole("button", { name: "Add camera" }));
 
   expect(await screen.findByText("Olympus XA")).toBeInTheDocument();
@@ -91,7 +91,7 @@ it("archives an item, hides it, and shows it again under 'Show archived'", async
   await user.click(screen.getByRole("button", { name: "Archive" }));
   await waitFor(() => expect(screen.queryByText("Nikon FM2")).not.toBeInTheDocument());
 
-  await user.click(screen.getByLabelText("Show archived"));
+  await user.click(screen.getByRole("checkbox", { name: "Show archived" }));
   expect(await screen.findByText("Nikon FM2")).toBeInTheDocument();
   expect(screen.getByText("archived")).toBeInTheDocument();
 
@@ -125,7 +125,7 @@ it("edits a lens's inventory details and status", async () => {
   );
   await screen.findByText("Nikkor 50");
   await user.click(screen.getByRole("button", { name: "Edit" }));
-  expect(screen.queryByLabelText("Fixed lens")).not.toBeInTheDocument();
+  expect(screen.queryByRole("checkbox", { name: "Fixed lens" })).not.toBeInTheDocument();
   await user.type(screen.getByLabelText("Mount"), "Nikon F");
   await user.type(screen.getByLabelText("Focal length (mm)"), "50");
   await user.type(screen.getByLabelText("Max aperture (f/)"), "1.4");

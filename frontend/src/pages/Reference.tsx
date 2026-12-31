@@ -1,6 +1,7 @@
-import { NavLink, Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { REF_KINDS } from "../api/reference";
 import { RefList } from "../components/RefList";
+import { TabLinks } from "../components/TabLinks";
 
 export function Reference() {
   const { kind } = useParams();
@@ -10,13 +11,10 @@ export function Reference() {
   return (
     <>
       <h1>Reference</h1>
-      <nav className="tabs" aria-label="Reference lists">
-        {REF_KINDS.map((k) => (
-          <NavLink key={k.kind} to={`/reference/${k.kind}`}>
-            {k.label}
-          </NavLink>
-        ))}
-      </nav>
+      <TabLinks
+        label="Reference lists"
+        links={REF_KINDS.map((k) => ({ to: `/reference/${k.kind}`, label: k.label }))}
+      />
       <RefList key={current.kind} kind={current.kind} singular={current.singular} />
     </>
   );

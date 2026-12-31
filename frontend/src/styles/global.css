@@ -60,7 +60,7 @@ main:has(.wide) { max-width: 84rem; }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .9rem 1rem; margin-bottom: 1.25rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 main > * + section, .wide > * + section { margin-top: 2.25rem; }
-main > .tabs + section { margin-top: 0; }
+main > nav + section { margin-top: 0; }
 .wide > .low-stock { margin-top: 0; }
 section > .small + .cards { margin-top: .75rem; }
 main > h1 { margin-bottom: 1.1rem; }
@@ -79,7 +79,7 @@ section > .stack { margin-bottom: 1.5rem; }
 .panel h2, .panel h3 { margin-bottom: .75rem; }
 
 /* Controls: 44px to tap, and 16px text so iOS does not zoom in on focus */
-.button, .tab, .tabs a { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 22px; background: var(--up); color: var(--fg); font: inherit; font-size: .95rem; font-weight: 600; line-height: 1.15; text-decoration: none; cursor: pointer; }
+.button, .tab { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: 0 1rem; border: 0; border-radius: 22px; background: var(--up); color: var(--fg); font: inherit; font-size: .95rem; font-weight: 600; line-height: 1.15; text-decoration: none; cursor: pointer; }
 .button.primary { min-height: 52px; padding: 0 1.4rem; border-radius: 12px; background: var(--fg); color: #1b1b1b; font-size: 1.0625rem; font-weight: 700; }
 .page-head .button.primary, .section-head .button.primary, .spread .button.primary { min-height: 44px; border-radius: 22px; font-size: .95rem; }
 .button.quiet { padding: 0 .6rem; background: none; color: var(--mute); }
@@ -88,9 +88,9 @@ section > .stack { margin-bottom: 1.5rem; }
 .panel .button:not(.primary, .quiet), .reveal .button, [data-slot="dialog-content"] .button:not(.primary, .quiet) { background: #484848; }
 .link { min-height: 44px; padding: 0 .4rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
 .tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.4rem; }
-.tab.active, .tab[aria-pressed="true"], .tabs a.active { background: var(--fg); color: #1b1b1b; }
+.tab.active, .tab[aria-pressed="true"] { background: var(--fg); color: #1b1b1b; }
 @media (hover: hover) {
-  .button:not(.primary, .quiet, :disabled):hover, .tab:not(.active, [aria-pressed="true"]):hover, .tabs a:not(.active):hover { background: #505050; }
+  .button:not(.primary, .quiet, :disabled):hover, .tab:not(.active, [aria-pressed="true"]):hover { background: #505050; }
   .button.quiet:hover, .nav a:hover, .nav button:hover { color: var(--fg); }
   .button.primary:not(:disabled):hover { background: #fff; }
 }
