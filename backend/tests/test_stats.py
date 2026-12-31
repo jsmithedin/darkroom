@@ -3,9 +3,8 @@ from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import event, text
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import ORMExecuteState
 
 from app.services.stats import camera_idle, get_stats, london_today, low_stock, spend
 from tests.support import add_roll, roll_body
@@ -44,21 +43,6 @@ async def test_future_year_has_no_cumulative_points(db_session: AsyncSession) ->
     stats = await get_stats(db_session, 2027, date(2026, 7, 2))
     assert [point.cumulative for point in stats.monthly] == [None] * 12
     assert stats.ytd.model_dump() == {"this_year": 0, "last_year_to_date": 0}
-
-
-async def test_stats_aggregates_use_one_statement(db_session: AsyncSession) -> None:
-    statements = 0
-
-    def count_statement(_: ORMExecuteState) -> None:
-        nonlocal statements
-        statements += 1
-
-    event.listen(db_session.sync_session, "do_orm_execute", count_statement)
-    try:
-        await get_stats(db_session, 2026, date(2026, 7, 2))
-    finally:
-        event.remove(db_session.sync_session, "do_orm_execute", count_statement)
-    assert statements == 1
 
 
 async def test_breakdowns_sum_to_total(authed: AsyncClient, gear: dict[str, str]) -> None:
@@ -267,12 +251,6 @@ async def test_low_stock_covers_zero_and_negative_balances_per_format(
     await stock_up(authed, gear, 50, "format120")  # plenty of 120
     rows = await low_stock(db_session, today)
     assert [(r.format.name, r.rolls_remaining) for r in rows] == [("35mm", 0)]
-
-
-async def test_low_stock_endpoint(authed: AsyncClient, gear: dict[str, str]) -> None:
-    resp = await authed.get("/api/stats/low-stock")
-    assert resp.status_code == 200
-    assert resp.json() == []
 
 
 async def test_low_stock_negative_balance_archived_and_edges(

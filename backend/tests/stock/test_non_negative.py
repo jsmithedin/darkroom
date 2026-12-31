@@ -69,22 +69,6 @@ async def test_message_says_how_many_are_held(authed: AsyncClient, gear: dict[st
     assert "Only 1 Tri-X 35mm" in too_many.json()["detail"]
 
 
-async def test_roll_uses_up_the_last_roll_then_fails(
-    authed: AsyncClient, gear: dict[str, str]
-) -> None:
-    await purchase(authed, gear, 2)
-    assert (await authed.post("/api/rolls", json=roll_body(gear))).status_code == 201
-    assert (await authed.post("/api/rolls", json=roll_body(gear))).status_code == 201
-    assert await stock_of(authed, "Tri-X", "35mm") == 0
-    assert (await authed.post("/api/rolls", json=roll_body(gear))).status_code == 409
-
-
-async def test_flag_off_roll_ignores_stock(authed: AsyncClient, gear: dict[str, str]) -> None:
-    resp = await authed.post("/api/rolls", json=roll_body(gear, counts_against_stock=False))
-    assert resp.status_code == 201
-    assert await stock_of(authed, "Tri-X", "35mm") == 0
-
-
 async def test_editing_roll_to_other_film_checks_both_pairs(
     authed: AsyncClient, gear: dict[str, str]
 ) -> None:
@@ -304,20 +288,6 @@ async def test_concurrent_roll_and_delete_of_purchase_never_overdraw(
     codes = sorted(r.status_code for r in results)
     assert codes in ([201, 409], [204, 409])  # one or the other, never both
     assert await stock_of(authed, "Tri-X", "35mm") >= 0
-
-
-async def test_writers_on_different_pairs_do_not_block_each_other(
-    authed: AsyncClient, gear: dict[str, str]
-) -> None:
-    await purchase(authed, gear, 1)
-    await purchase(authed, gear, 1, film="film2", fmt="format120")
-    results = await asyncio.gather(
-        authed.post("/api/rolls", json=roll_body(gear)),
-        authed.post(
-            "/api/rolls", json=roll_body(gear, film_id=gear["film2"], format_id=gear["format120"])
-        ),
-    )
-    assert [r.status_code for r in results] == [201, 201]
 
 
 async def test_moves_between_pairs_in_opposite_directions_do_not_deadlock(

@@ -102,7 +102,8 @@ The deploy script checks health by running Python inside the app container, and 
 1. **Clean-up (Python).** Retire the sheet importer (#139) and make the test cuts below. `import_ledger` stays in the database.
 2. **Deploy script and image publishing (still Python).**
    - The `image` job pushes `ghcr.io/jsmithedin/darkroom:<commit>` on pushes to `main` only, after its checks pass. Only that job gets `packages: write`.
-   - The deploy script pulls the image when `compose.yaml` names one and builds when it does not, so it can still start older releases. It passes the commit as `APP_TAG`.
+   - The deploy script passes the commit as `APP_TAG`. Compose then downloads the image when `compose.yaml` names one that is not on the NUC, and builds when it does not name one, so older releases can still start.
+   - This is two pull requests: the script and publishing first, then `compose.yaml` naming the image, once the package is public. The download path is then proved with Python before Rust depends on it.
    - The health check tries `darkroom healthcheck` and falls back to the Python probe when that command does not exist. Migrations work the same way.
    - It compares database revisions as numbers from whichever version table is current, so `0014` under Alembic equals the Rust baseline and **the switch never triggers a downgrade**.
    - It removes images older than the last three releases (#133), since pulled images add up.
@@ -149,7 +150,7 @@ The Python tests drive the app in-process. A small adapter lets the same tests d
 
 **Go with the code they test (130 cases).** The sheet importer's tests.
 
-**Cut: another test already proves it (30 cases).** Without the importer, removing these leaves every covered line covered.
+**Cut: another test already proves it (29 cases).** Without the importer, removing these leaves every covered line covered. Line coverage alone was not enough: breaking the code on purpose showed that `test_bulk_rolls::test_several_loads_add_up` is the only test that notices when a spool's loads are not added up, so it stays.
 
 | Tests | Already proved by |
 |---|---|
@@ -158,7 +159,7 @@ The Python tests drive the app in-process. A small adapter lets the same tests d
 | `test_oauth_token`: `test_access_token_expires_after_3600s`, `test_replayed_refresh_revokes_family` | `test_code_exchange_issues_tokens`, `test_refresh_rotates_and_old_refresh_fails` |
 | `mcp/test_auth`: `test_protected_resource_metadata_lists_both_scopes` | `test_protected_resource_metadata_names_issuer` |
 | `test_mcp_mount`: `test_initialize_with_allowed_host`, `test_api_health_still_reachable` | every MCP test; `test_health_ok` |
-| `test_bulk_rolls`: `test_several_loads_add_up`, `test_overdrawn_spool_exposures_floor_at_zero`, `test_unpriced_spool_allowed_and_priced_spool_costs_per_36` | the same sums in `test_bulk_maths` |
+| `test_bulk_rolls`: `test_overdrawn_spool_exposures_floor_at_zero`, `test_unpriced_spool_allowed_and_priced_spool_costs_per_36` | the same sums in `test_bulk_maths` |
 | `test_bulk_maths::test_unpriced_spool_has_no_cost` | `test_bulk_1_from_the_sheet` |
 | `test_non_negative`: `test_roll_uses_up_the_last_roll_then_fails`, `test_flag_off_roll_ignores_stock` | `test_message_says_how_many_are_held`, `test_rolls_with_flag_off_do_not_reduce_stock` |
 | `test_non_negative::test_writers_on_different_pairs_do_not_block_each_other` | nothing, but it would also pass if they did block each other |
@@ -180,7 +181,7 @@ The Python tests drive the app in-process. A small adapter lets the same tests d
 
 **Migration tests (5)** are replaced by: baseline equals the Python schema, an existing `0014` database is adopted untouched, any other revision is refused, and every later migration goes down and up again.
 
-The result is about 480 cases instead of 813, of which the 40 deploy script tests stay in Python. The clean-up step makes 29 of the cuts and the fix in the Python suite (`test_python_version` still guards the image until Python goes, so it leaves with it); the merging happens only in Rust, since the Python versions are about to go. The frontend's 266 tests are not part of this.
+The result is about 480 cases instead of 813, of which the 40 deploy script tests stay in Python. The clean-up step makes 28 of the cuts and the fix in the Python suite (`test_python_version` still guards the image until Python goes, so it leaves with it); the merging happens only in Rust, since the Python versions are about to go. The frontend's 266 tests are not part of this.
 
 ## Risks
 

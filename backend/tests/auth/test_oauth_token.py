@@ -158,32 +158,6 @@ async def test_refresh_rotates_and_old_refresh_fails(
     assert (await refresh(authed, auth_params, new["refresh_token"])).status_code == 400
 
 
-async def test_replayed_refresh_revokes_family(
-    authed: AsyncClient,
-    auth_params: dict[str, str],
-    tokens: dict[str, str],
-    engine: AsyncEngine,
-) -> None:
-    new = (await refresh(authed, auth_params, tokens["refresh_token"])).json()
-    await refresh(authed, auth_params, tokens["refresh_token"])
-    async with AsyncSession(engine) as db:
-        rows = (await db.scalars(select(OAuthToken))).all()
-        assert len(rows) == 2
-        assert all(row.revoked_at is not None for row in rows)
-    assert new["refresh_token"]
-
-
-async def test_access_token_expires_after_3600s(
-    authed: AsyncClient,
-    tokens: dict[str, str],
-    engine: AsyncEngine,
-) -> None:
-    assert tokens["expires_in"] == 3600
-    async with AsyncSession(engine) as db:
-        row = (await db.scalars(select(OAuthToken))).one()
-        assert row.access_expires_at - row.created_at == timedelta(seconds=3600)
-
-
 async def test_expired_refresh_token_rejected(
     authed: AsyncClient,
     auth_params: dict[str, str],

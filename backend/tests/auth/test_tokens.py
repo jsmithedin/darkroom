@@ -94,13 +94,6 @@ async def test_last_used_at_updates(client: AsyncClient, engine: AsyncEngine) ->
     assert datetime.now(UTC) - used < timedelta(seconds=30)
 
 
-async def test_bearer_post_needs_no_csrf(client: AsyncClient) -> None:
-    tok = await make_token(client, ["films:write"])
-    client.cookies.clear()
-    resp = await client.post("/api/_test/write", headers=bearer(tok))  # no Origin, no CSRF
-    assert resp.status_code == 200
-
-
 @pytest.mark.parametrize("header", ["Bearer drk_nope", "Bearer", "Basic abc", "Bearer xyz"])
 async def test_bad_authorization_header_401(client: AsyncClient, header: str) -> None:
     resp = await client.get("/api/_test/read", headers={"Authorization": header})
@@ -163,11 +156,3 @@ async def test_revoke_unknown_token_404(client: AsyncClient) -> None:
         headers={"X-CSRF-Token": csrf, **ORIGIN},
     )
     assert resp.status_code == 404
-
-
-async def test_session_has_all_scopes(client: AsyncClient) -> None:
-    await sign_in(client)
-    assert (await client.get("/api/_test/read")).status_code == 200
-    csrf = (await client.get("/api/me")).json()["csrf_token"]
-    resp = await client.post("/api/_test/write", headers={"X-CSRF-Token": csrf, **ORIGIN})
-    assert resp.status_code == 200
