@@ -11,7 +11,9 @@ async def test_health_ok(client: AsyncClient) -> None:
 
 
 async def test_health_db_down() -> None:
-    settings = Settings(database_url="postgresql+asyncpg://x:x@127.0.0.1:1/none")
+    settings = Settings(
+        database_url="postgresql+asyncpg://x:x@127.0.0.1:1/none", session_secret="test-secret"
+    )
     app = create_app(settings)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as c:

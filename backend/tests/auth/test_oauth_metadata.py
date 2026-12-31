@@ -9,7 +9,9 @@ from app.main import create_app
 
 @pytest.fixture
 async def discovery_client() -> AsyncIterator[AsyncClient]:
-    app = create_app(Settings(public_base_url="https://darkroom.example"))
+    app = create_app(
+        Settings(public_base_url="https://darkroom.example", session_secret="test-secret")
+    )
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="https://darkroom.example"
     ) as client:
@@ -66,7 +68,7 @@ async def test_protected_resource_metadata_names_issuer(discovery_client: AsyncC
 )
 def test_invalid_issuer_is_rejected_at_startup(public_base_url: str, error: str) -> None:
     with pytest.raises(ValueError, match=error):
-        create_app(Settings(public_base_url=public_base_url))
+        create_app(Settings(public_base_url=public_base_url, session_secret="test-secret"))
 
 
 async def test_local_development_issuer_allows_http() -> None:
