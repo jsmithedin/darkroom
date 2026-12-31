@@ -117,6 +117,36 @@ fn number<'de, D: Deserializer<'de>>(
     input.deserialize_any(Number(expected))
 }
 
+/// Yes or no, which may arrive as text or as 1 and 0, as in a query string.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Flag(pub bool);
+
+impl<'de> Deserialize<'de> for Flag {
+    fn deserialize<D: Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
+        struct YesOrNo;
+        impl de::Visitor<'_> for YesOrNo {
+            type Value = Flag;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("true or false")
+            }
+            fn visit_bool<E: de::Error>(self, value: bool) -> Result<Flag, E> {
+                Ok(Flag(value))
+            }
+            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Flag, E> {
+                self.visit_str(&value.to_string())
+            }
+            fn visit_str<E: de::Error>(self, text: &str) -> Result<Flag, E> {
+                match text.to_ascii_lowercase().as_str() {
+                    "true" | "1" | "yes" | "on" | "t" | "y" => Ok(Flag(true)),
+                    "false" | "0" | "no" | "off" | "f" | "n" => Ok(Flag(false)),
+                    _ => Err(E::custom("Input should be true or false")),
+                }
+            }
+        }
+        input.deserialize_any(YesOrNo)
+    }
+}
+
 /// Free text of at most `MAX` characters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Text<const MAX: usize>(String);
@@ -183,15 +213,12 @@ impl<T> Patch<T> {
         matches!(self, Self::Missing)
     }
 
-    /// The new value of a column that holds `current` now.
-    pub fn or<U>(self, current: Option<U>) -> Option<U>
-    where
-        T: Into<U>,
-    {
+    /// Changes a field that may be empty.
+    pub fn apply(self, field: &mut Option<T>) {
         match self {
-            Self::Missing => current,
-            Self::Null => None,
-            Self::Value(value) => Some(value.into()),
+            Self::Missing => {}
+            Self::Null => *field = None,
+            Self::Value(value) => *field = Some(value),
         }
     }
 
@@ -253,6 +280,7 @@ macro_rules! schema {
         }
     };
 }
+schema!([] Flag, { "type": "boolean" });
 schema!([const MIN: i32, const MAX: i32] Int<MIN, MAX>,
     { "type": "integer", "minimum": MIN, "maximum": MAX });
 schema!([const DIGITS: u32, const PLACES: u32] Exact<DIGITS, PLACES>,
@@ -314,6 +342,17 @@ mod tests {
     }
 
     #[test]
+    fn a_flag_is_read_however_it_is_written() {
+        for (text, value) in [("true", true), ("0", false), (r#""True""#, true), (r#""no""#, false)]
+        {
+            assert_eq!(from_str::<Flag>(text).unwrap(), Flag(value), "{text}");
+        }
+        for bad in ["2", r#""maybe""#, "null", "[]"] {
+            assert!(from_str::<Flag>(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn names_are_trimmed_and_text_is_not() {
         assert_eq!(from_value::<Name<5>>(json!("  FM2 ")).unwrap().as_str(), "FM2");
         assert_eq!(from_value::<Text<5>>(json!(" a ")).unwrap().as_str(), " a ");
@@ -349,9 +388,12 @@ mod tests {
 
     #[test]
     fn a_patch_keeps_clears_or_replaces() {
-        let current = Some("old".to_owned());
-        assert_eq!(Patch::<String>::Missing.or(current.clone()), current);
-        assert_eq!(Patch::<String>::Null.or(current.clone()), None);
-        assert_eq!(Patch::Value("new".to_owned()).or(current), Some("new".to_owned()));
+        for (patch, after) in
+            [(Patch::Missing, Some(1)), (Patch::Null, None), (Patch::Value(2), Some(2))]
+        {
+            let mut field = Some(1);
+            patch.apply(&mut field);
+            assert_eq!(field, after);
+        }
     }
 }

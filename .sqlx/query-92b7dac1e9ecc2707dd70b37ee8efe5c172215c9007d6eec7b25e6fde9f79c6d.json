@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT leader_mm, frame_pitch_mm, timezone, updated_at FROM settings",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "leader_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "leader_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "frame_pitch_mm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "frame_pitch_mm"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "timezone",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "timezone"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "updated_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "92b7dac1e9ecc2707dd70b37ee8efe5c172215c9007d6eec7b25e6fde9f79c6d"
+}

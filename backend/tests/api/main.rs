@@ -11,5 +11,6 @@ mod mcp;
 mod migrations;
 mod oauth;
 mod purge;
+mod reference;
 mod support;
 mod tokens;

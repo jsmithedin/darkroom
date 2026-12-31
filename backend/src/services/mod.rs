@@ -5,4 +5,6 @@ pub mod audit;
 pub mod connections;
 pub mod oauth;
 pub mod purge;
+pub mod reference;
+pub mod settings;
 pub mod tokens;

@@ -69,6 +69,17 @@ impl TestDb {
     }
 }
 
+impl TestDb {
+    /// Waits until `count` queries are held up by a lock that the test has taken.
+    pub(crate) async fn wait_for_locks(&self, count: i64) {
+        let waiting = "SELECT count(*) FROM pg_stat_activity \
+                       WHERE datname = current_database() AND wait_event_type = 'Lock'";
+        while self.count(waiting).await < count {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+    }
+}
+
 impl Drop for TestDb {
     fn drop(&mut self) {
         let name = std::mem::take(&mut self.name);
@@ -196,6 +207,10 @@ impl TestApp {
 
     pub(crate) async fn post(&self, who: &Who, path: &str, body: Value) -> Reply {
         self.call(who, "POST", path, &body.to_string()).await
+    }
+
+    pub(crate) async fn patch(&self, who: &Who, path: &str, body: Value) -> Reply {
+        self.call(who, "PATCH", path, &body.to_string()).await
     }
 
     pub(crate) async fn delete(&self, who: &Who, path: &str) -> Reply {

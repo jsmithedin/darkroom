@@ -1,6 +1,6 @@
 //! Connecting an app: registration, consent, codes, tokens and refreshing them.
 
-use std::{collections::HashMap, time::Duration};
+use std::collections::HashMap;
 
 use serde_json::{Value, json};
 use url::{Url, form_urlencoded};
@@ -511,11 +511,7 @@ async fn two_refreshes_at_once_never_both_succeed() {
     let mut hold = app.db.pool.begin().await.unwrap();
     sqlx::query("SELECT 1 FROM oauth_tokens FOR UPDATE").execute(&mut *hold).await.unwrap();
     let release = async {
-        let waiting = "SELECT count(*) FROM pg_stat_activity \
-                       WHERE datname = current_database() AND wait_event_type = 'Lock'";
-        while app.db.count(waiting).await < 2 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        app.db.wait_for_locks(2).await;
         hold.commit().await.unwrap();
     };
     let refresh = || app.refresh(&client, &token, "");
