@@ -8,9 +8,12 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
+# Named so Dependabot can keep the version up to date
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
+
 # --- Python runtime serving the API, MCP and the built frontend
 FROM python:3.12-slim AS runtime
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1
 WORKDIR /srv

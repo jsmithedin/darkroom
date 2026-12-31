@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-31-rust-backend-design.md` (sections "Order" and "Review of the current backend suite"). Issue: #139.
 
-This is the first of four releases. Each has its own plan: 1 clean-up, 2 deploy script and image publishing, 3 the Rust backend, 4 tidy.
+This is the first of four releases. Each has its own plan: 1 clean-up, 2 deploy script, 3 the Rust backend, 4 tidy.
 
 ## Global Constraints
 

@@ -139,6 +139,9 @@ class Fake:
     def __init__(self, tmp_path: Path) -> None:
         self.sent: list[str] = []
         self.commands: list[list[str]] = []
+        self.up_tags: list[str | None] = []  # APP_TAG at each `compose up`
+        self.image_tags: list[str] = []  # builds kept on the host, by commit
+        self.latest_is = ""  # the build that `darkroom-app:latest` names
         self.sha = SHA
         self.verified = True
         self.check_runs = runs()
@@ -146,10 +149,12 @@ class Fake:
         self.fail: set[str] = set()  # command keywords that exit non-zero
         self.healthy = True
         self.bad_shas: set[str] = set()  # commits whose containers never become healthy
+        self.rust_shas: set[str] = set()  # commits whose image has the `darkroom` command
         self.current = ""
         # schema revision each commit ships, and what the database is at
-        self.heads = {SHA: "0012", OLD: "0012"}
-        self.db_rev = "0012"
+        self.heads = {SHA: 12, OLD: 12}
+        self.alembic: int | None = 12  # what each migration tool's version table says, if it exists
+        self.sqlx: int | None = None
         self.public_ok = True
         self.ps_rows = [
             {"Service": "app", "State": "running"},
@@ -191,17 +196,39 @@ class Fake:
         self.commands.append(cmd)
         if any(word in cmd for word in self.fail):
             return 1, "boom"
+        if cmd[:3] == ["docker", "image", "ls"]:
+            return 0, "\n".join(self.image_tags)
+        if cmd[:3] == ["docker", "image", "inspect"]:
+            return (0 if cmd[-1].rpartition(":")[2] in self.image_tags else 1), ""
+        if cmd[:3] == ["docker", "image", "tag"]:
+            self.latest_is = cmd[-2].rpartition(":")[2]
+            assert cmd[-1] == "darkroom-app:latest"
+            return 0, ""
+        if cmd[:3] == ["docker", "image", "rm"]:
+            self.image_tags.remove(cmd[-1].rpartition(":")[2])
+            return 0, ""
         if "checkout" in cmd:
             self.current = cmd[-1]
+        if "up" in cmd:
+            self.up_tags.append(env.get("APP_TAG"))
         if "psql" in cmd:
-            return 0, 'time="x" level=warning msg="noise"\n' + self.db_rev + "\n"
+            return 0, 'time="x" level=warning msg="noise"\n' + self.query(cmd[-1]) + "\n"
+        rust = self.current in self.rust_shas
+        if ("exec" in cmd or "run" in cmd) and "app" in cmd and ("darkroom" in cmd) != rust:
+            return 127, "executable file not found in $PATH"
         if "downgrade" in cmd:
-            self.db_rev = cmd[-1]
-        if "up" in cmd:  # start-up runs `alembic upgrade head`
-            self.db_rev = max(self.db_rev, self.heads.get(self.current, self.db_rev))
+            self.alembic = int(cmd[-1])
+        if "migrate" in cmd:
+            self.sqlx = int(cmd[-1])
+        head = self.heads[self.current] if self.current else self.revision()
+        if "up" in cmd:  # start-up brings the database to the version the code knows
+            if rust:
+                self.sqlx = max(self.sqlx or 0, head)
+            else:
+                self.alembic = max(self.alembic or 0, head)
         if "exec" in cmd:
             # code cannot start on a schema newer than it knows
-            unknown = self.db_rev > self.heads.get(self.current, self.db_rev)
+            unknown = self.revision() > head
             broken = self.current in self.bad_shas or unknown
             return (0 if self.healthy and not broken else 1), ""
         if "ps" in cmd:
@@ -209,6 +236,21 @@ class Fake:
         if "rev-parse" in cmd:
             return 0, self.sha + "\n"
         return 0, ""
+
+    def revision(self) -> int:
+        return max(self.alembic or 0, self.sqlx or 0)
+
+    def query(self, sql: str) -> str:
+        if "pg_tables" in sql:
+            tables = {"alembic_version": self.alembic, "_sqlx_migrations": self.sqlx}
+            return "\n".join(name for name, version in tables.items() if version is not None)
+        if "alembic_version" in sql:
+            assert self.alembic is not None, "relation does not exist"
+            return f"{self.alembic:04d}"
+        assert self.sqlx is not None, "relation does not exist"
+        if self.sqlx == 0 and "coalesce" not in sql:
+            return ""  # max() of an empty table is null, which psql prints as nothing
+        return str(self.sqlx)
 
     def dump(self, age: float, name: str = "darkroom-20261223.dump") -> Path:
         """A backup file written `age` seconds before now."""
@@ -235,8 +277,10 @@ class Fake:
                 names.append("stop")
             elif "downgrade" in cmd:
                 names.append("downgrade " + cmd[-1])
+            elif "migrate" in cmd:
+                names.append("migrate " + cmd[-1])
             elif "up" in cmd:
-                names.append("up")
+                names.append("up" if "--build" in cmd else "up (kept)")
         return names
 
     def state(self) -> dict[str, Any]:
@@ -305,6 +349,23 @@ def test_failed_start_rolls_back_and_does_not_retry(world: Fake) -> None:
     assert world.commands == []
 
 
+def test_a_rust_release_is_checked_with_its_own_command(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.rust_shas = {SHA}
+    assert world.d.deploy() == 0
+    assert world.state()["deployed_sha"] == SHA
+
+
+def test_an_unhealthy_rust_release_does_not_fall_back_to_the_python_check(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.rust_shas, world.bad_shas = {SHA}, {SHA}
+    world.d.deploy()
+    checks = [c for c in world.commands if "exec" in c and "psql" not in c]
+    before_rollback = checks[: next(i for i, c in enumerate(checks) if "python" in c) - 1]
+    assert before_rollback and all("darkroom" in c for c in before_rollback)
+    assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
+
+
 def test_rollback_that_also_fails_says_so(world: Fake) -> None:
     world.d.save_state({"deployed_sha": OLD})
     world.bad_shas = {SHA, OLD}
@@ -321,7 +382,7 @@ def test_failure_with_nothing_to_roll_back_to(world: Fake) -> None:
 def migrating(world: Fake) -> None:
     """A release that adds migration 0013 and then fails its health check."""
     world.d.save_state({"deployed_sha": OLD})
-    world.heads[SHA] = "0013"
+    world.heads[SHA] = 13
     world.bad_shas = {SHA}
 
 
@@ -329,11 +390,46 @@ def test_rollback_downgrades_the_database_with_the_new_image_first(world: Fake) 
     migrating(world)
     world.d.deploy()
     assert world.steps() == [
-        "checkout a", "backup", "up", "stop", "downgrade 0012", "checkout b", "up",
+        "checkout a", "backup", "up", "stop", "migrate 12", "downgrade 0012", "checkout b", "up",
     ]  # fmt: skip
-    assert world.db_rev == "0012"
+    assert world.alembic == 12
     assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
     assert "from 0013 to 0012" in world.sent[-1]
+
+
+def test_switching_to_rust_and_back_never_downgrades(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.alembic, world.heads = 14, {OLD: 14, SHA: 14}
+    world.rust_shas, world.bad_shas = {SHA}, {SHA}
+    world.d.deploy()
+    assert (world.alembic, world.sqlx) == (14, 14)  # each tool recorded the same schema
+    assert "stop" not in world.steps()
+    assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
+
+
+def test_a_failed_rust_migration_is_undone_by_the_rust_image(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.alembic, world.sqlx, world.heads = 14, 14, {OLD: 14, SHA: 15}
+    world.rust_shas, world.bad_shas = {OLD, SHA}, {SHA}
+    world.d.deploy()
+    assert world.sqlx == 14
+    assert "migrate 14" in world.steps() and "downgrade 0014" not in world.steps()
+    assert "from 0015 to 0014" in world.sent[-1]
+
+
+def test_a_database_that_never_had_alembic_is_read(world: Fake) -> None:
+    world.alembic, world.sqlx = None, 15
+    assert world.d.db_revision() == 15
+
+
+def test_an_empty_version_table_does_not_hide_the_other_one(world: Fake) -> None:
+    world.alembic, world.sqlx = 14, 0  # a Rust start-up that stopped before its first migration
+    assert world.d.db_revision() == 14
+
+
+def test_a_database_with_no_version_table_has_no_revision(world: Fake) -> None:
+    world.alembic = None
+    assert world.d.db_revision() is None
 
 
 def test_failed_downgrade_is_reported(world: Fake) -> None:
@@ -379,6 +475,74 @@ def test_public_url_failure_counts_as_unhealthy(world: Fake) -> None:
     world.public_ok = False
     world.d.deploy()
     assert "public URL" in world.sent[-1]
+
+
+def test_compose_is_told_the_commit(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.bad_shas = {SHA}
+    world.d.deploy()
+    assert world.up_tags == [SHA, OLD]  # the new release, then the rollback
+
+
+C, D, E = "c" * 40, "d" * 40, "e" * 40
+
+
+def test_old_images_go_but_the_last_three_releases_stay(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD, "releases": [OLD, C, D]})
+    world.image_tags = [SHA, OLD, C, D, E, "latest"]
+    assert world.d.deploy() == 0
+    assert world.image_tags == [SHA, OLD, C, "latest"]
+    assert world.state()["releases"] == [SHA, OLD, C]
+    # Everything else on the host belongs to other projects, so only our own leftovers go.
+    [prune] = [c for c in world.commands if "prune" in c]
+    assert "label=com.docker.compose.project=darkroom" in prune
+
+
+def test_first_deploy_with_this_script_keeps_the_release_it_replaced(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})  # state written before releases were recorded
+    world.d.deploy()
+    assert world.state()["releases"] == [SHA, OLD]
+
+
+def test_rollback_starts_the_kept_build_without_building(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD, "releases": [OLD]})
+    world.bad_shas, world.image_tags = {SHA}, [OLD]
+    world.d.deploy()
+    assert world.steps() == ["checkout a", "backup", "up", "checkout b", "up (kept)"]
+    assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
+
+
+def test_a_new_release_is_always_built(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.image_tags = [SHA]  # left by an attempt that failed and is being retried
+    world.d.deploy()
+    assert world.steps() == ["checkout a", "backup", "up"]
+
+
+def test_latest_names_the_last_healthy_release(world: Fake) -> None:
+    """So that `docker compose up` by hand, without APP_TAG, starts what is deployed."""
+    world.d.save_state({"deployed_sha": OLD})
+    world.d.deploy()
+    assert world.latest_is == SHA
+    world.sha, world.bad_shas = C, {C}
+    world.heads[C] = 12
+    world.d.deploy()
+    assert world.latest_is == SHA
+
+
+def test_a_failed_clean_up_does_not_fail_the_deploy(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.fail = {"image"}
+    assert world.d.deploy() == 0
+    assert world.sent[-1] == "Darkroom: deployed aaaaaaa and it is healthy."
+
+
+def test_nothing_is_pruned_when_the_deploy_fails(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD, "releases": [OLD]})
+    world.bad_shas, world.image_tags = {SHA}, [SHA, OLD, E]
+    world.d.deploy()
+    assert world.image_tags == [SHA, OLD, E]
+    assert world.state()["releases"] == [OLD]
 
 
 def test_telegram_token_never_reaches_the_log(tmp_path: Path) -> None:

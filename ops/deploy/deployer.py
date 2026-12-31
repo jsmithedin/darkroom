@@ -35,6 +35,12 @@ if sys.version_info < (3, 10):  # noqa: UP036 - the NUC's Python may be older th
 
 API = "https://api.github.com"
 DEFAULT_CHECKS = ("backend", "frontend", "image", "skills")
+KEEP_RELEASES = 3
+VERSION_QUERIES = {
+    "alembic_version": "select version_num from alembic_version",
+    "_sqlx_migrations": "select coalesce(max(version), 0) from _sqlx_migrations where success",
+}
+NO_SUCH_COMMAND = (126, 127)  # how Docker reports a command the image does not have
 
 Http = Callable[[str, bytes | None], tuple[int, Any]]
 Run = Callable[[list[str], dict[str, str]], tuple[int, str]]
@@ -228,6 +234,8 @@ class Deployer:
         self.clock = clock
         self.sleep = sleep
         self.log = log
+        self.tag = ""  # the commit checked out by this run
+        self.image = f"{config.project}-app"  # as in compose.yaml; one tag per kept commit
 
     # state ---------------------------------------------------------------
     @property
@@ -288,7 +296,10 @@ class Deployer:
 
     # docker / git --------------------------------------------------------
     def compose(self, *args: str) -> tuple[int, str]:
-        """Run docker compose from the checkout, with the pinned project name and env file."""
+        """Run docker compose from the checkout, with the pinned project name and env file.
+
+        APP_TAG names the build of the checked-out commit, so older builds can be kept.
+        """
         cmd = [
             "docker",
             "compose",
@@ -298,7 +309,10 @@ class Deployer:
             str(self.c.env_file),
             *args,
         ]
-        return self.run(cmd, {"COMPOSE_PROJECT_NAME": self.c.project})
+        env = {"COMPOSE_PROJECT_NAME": self.c.project}
+        if self.tag:
+            env["APP_TAG"] = self.tag
+        return self.run(cmd, env)
 
     def git(self, *args: str) -> tuple[int, str]:
         return self.run(["git", "-C", str(self.c.checkout), *args], {})
@@ -315,30 +329,59 @@ class Deployer:
         )
         if code:
             return False, "git checkout failed: " + out[-300:]
+        self.tag = sha
         return True, ""
 
-    def db_revision(self) -> str | None:
-        """The migration the database is at, read from Postgres so a broken app cannot hide it."""
+    def psql(self, sql: str) -> list[str] | None:
+        """One-word rows from the live database, or None if it cannot be read."""
         code, out = self.compose(
-            "exec", "-T", "db", "psql", "-U", "darkroom", "-d", "darkroom", "-Atc",
-            "select version_num from alembic_version",
-        )  # fmt: skip
+            "exec", "-T", "db", "psql", "-U", "darkroom", "-d", "darkroom", "-Atc", sql
+        )
         if code:
             return None
-        # compose may print warnings around the answer; a revision is one bare word
-        words = [w for w in map(str.strip, out.splitlines()) if re.fullmatch(r"\w+", w)]
-        return words[-1] if words else None
+        # compose may print warnings around the answer; every answer we ask for is one bare word
+        return [w for w in map(str.strip, out.splitlines()) if re.fullmatch(r"\w+", w)]
 
-    def downgrade(self, revision: str) -> tuple[bool, str]:
+    def db_revision(self) -> int | None:
+        """The migration the database is at, read from Postgres so a broken app cannot hide it.
+
+        Alembic (Python releases) and SQLx (Rust releases) each keep their own table and number
+        the same migrations, so after a switch either way the higher number is the schema.
+        """
+        tables = self.psql(
+            "select tablename from pg_tables where schemaname = 'public' "
+            "and tablename in ('alembic_version', '_sqlx_migrations')"
+        )
+        versions = []
+        for table, sql in VERSION_QUERIES.items():
+            if tables and table in tables:
+                rows = self.psql(sql)
+                if not rows or not rows[-1].isdecimal():
+                    return None
+                versions.append(int(rows[-1]))
+        return max(versions, default=None)
+
+    def downgrade(self, revision: int) -> tuple[bool, str]:
         """Downgrade with the image just built: only it knows the migrations to undo."""
         # Stop the app first, or its restart policy would upgrade the database again.
         code, out = self.compose("stop", "app")
         if not code:
-            code, out = self.compose(
-                "run", "--rm", "--no-deps", "-T", "app",
-                "alembic", "-c", "backend/alembic.ini", "downgrade", revision,
-            )  # fmt: skip
+            once = ("run", "--rm", "--no-deps", "-T", "app")
+            code, out = self.compose(*once, "darkroom", "migrate", "--to", str(revision))
+            if code in NO_SUCH_COMMAND:
+                code, out = self.compose(
+                    *once, "alembic", "-c", "backend/alembic.ini", "downgrade", f"{revision:04d}"
+                )
         return not code, out[-400:]
+
+    def in_app(self, command: list[str], python: list[str]) -> tuple[int, str]:
+        """Run the app's own `darkroom` command in its container, or `python` in an image that
+        has no such command (every release before the Rust backend). A command that runs and
+        fails is a real answer, so it never falls back."""
+        code, out = self.compose("exec", "-T", "app", "darkroom", *command)
+        if code in NO_SUCH_COMMAND:
+            code, out = self.compose("exec", "-T", "app", *python)
+        return code, out
 
     def app_healthy(self) -> tuple[bool, str]:
         probe = (
@@ -346,7 +389,7 @@ class Deployer:
             "d=json.load(u.urlopen('http://localhost:8000/api/health'));"
             "raise SystemExit(0 if d.get('db') is True else 1)"
         )
-        code, out = self.compose("exec", "-T", "app", "python", "-c", probe)
+        code, _ = self.in_app(["healthcheck"], python=["python", "-c", probe])
         if code:
             return False, "app container health check failed"
         if self.c.health_url:
@@ -367,11 +410,41 @@ class Deployer:
             self.sleep(3)
 
     # deploy --------------------------------------------------------------
-    def build_and_start(self) -> tuple[bool, str]:
-        code, out = self.compose("up", "-d", "--build", "--remove-orphans")
+    def build_and_start(self, reuse: bool = False) -> tuple[bool, str]:
+        """Start the checked-out commit. With `reuse` (rollbacks) a kept build starts as it is:
+        the app is down meanwhile, and building can take minutes."""
+        kept = (
+            reuse
+            and not self.run(["docker", "image", "inspect", f"{self.image}:{self.tag}"], {})[0]
+        )
+        build = "--no-build" if kept else "--build"
+        code, out = self.compose("up", "-d", build, "--remove-orphans")
         if code:
             return False, "docker compose up failed: " + out[-500:]
         return self.wait_healthy()
+
+    def tidy_images(self, keep: list[str]) -> None:
+        """Call the running build `latest`, and remove our builds that are not in `keep`.
+
+        `latest` is what `docker compose up` by hand starts, since it does not set APP_TAG.
+        A failure here is logged; it does not fail the deploy. Other projects share this host:
+        touch only our own image name and compose project, and leave the shared build cache.
+        """
+        code, out = self.run(
+            ["docker", "image", "tag", f"{self.image}:{keep[0]}", f"{self.image}:latest"], {}
+        )
+        if code:
+            self.log(f"images: could not tag {keep[0][:7]} as latest: {out[-200:]}")
+        code, out = self.run(["docker", "image", "ls", self.image, "--format", "{{.Tag}}"], {})
+        old = [t for t in out.split() if re.fullmatch(r"[0-9a-f]{40}", t) and t not in keep]
+        for tag in [] if code else old:
+            code, out = self.run(["docker", "image", "rm", f"{self.image}:{tag}"], {})
+            if code:
+                self.log(f"images: could not remove {tag[:7]}: {out[-200:]}")
+        label = f"label=com.docker.compose.project={self.c.project}"
+        code, out = self.run(["docker", "image", "prune", "--force", "--filter", label], {})
+        if code:
+            self.log(f"images: {out[-200:]}")
 
     def deploy(self, dry_run: bool = False) -> int:
         state = self.load_state()
@@ -433,10 +506,13 @@ class Deployer:
         self.notify(f"Darkroom: deploying {short} ({latest.subject})")
         ok, why = self.build_and_start()
         if ok:
-            state.update(deployed_sha=latest.sha, last_notified=None)
+            older = [s for s in [previous, *state.get("releases", [])] if s and s != latest.sha]
+            releases = [latest.sha, *dict.fromkeys(older)][:KEEP_RELEASES]
+            state.update(deployed_sha=latest.sha, last_notified=None, releases=releases)
             state.pop("failed_sha", None)
             self.save_state(state)
             self.notify(f"Darkroom: deployed {short} and it is healthy.")
+            self.tidy_images(keep=releases)
             return 0
 
         state["failed_sha"] = latest.sha
@@ -445,17 +521,17 @@ class Deployer:
             note = ""
             migrated = self.db_revision()
             if migrated != revision:
-                came_from = migrated or "an unknown revision"
+                came_from = f"{migrated:04d}" if migrated else "an unknown revision"
                 down, output = self.downgrade(revision)
                 note = (
-                    f" The database was downgraded from {came_from} to {revision}; "
+                    f" The database was downgraded from {came_from} to {revision:04d}; "
                     "the pre-deploy backup is in ./backups."
                     if down
-                    else f" But downgrading the database from {came_from} to {revision} FAILED: "
-                    f"restore the pre-deploy backup.\n{output}"
+                    else f" But downgrading the database from {came_from} to {revision:04d} "
+                    f"FAILED: restore the pre-deploy backup.\n{output}"
                 )
             ok_prev, _ = self.checkout_sha(previous)
-            rolled = ok_prev and self.build_and_start()[0]
+            rolled = ok_prev and self.build_and_start(reuse=True)[0]
             message += (
                 f" Rolled back to {previous[:7]} and it is healthy."
                 if rolled
