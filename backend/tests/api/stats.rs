@@ -323,3 +323,100 @@ async fn the_routes_answer_for_today() {
         assert_eq!(l.get(&format!("/api/stats{query}")).await.status, status, "{query}");
     }
 }
+
+#[tokio::test]
+async fn a_roll_with_two_lenses_counts_for_both_but_is_one_roll() {
+    let l = Log::new().await;
+    let pool = &l.app().db.pool;
+    let roll = |day: &str, lenses: &[&str]| json!({ "dev_date": day, "lens_ids": lenses, "counts_against_stock": false });
+    l.logged(roll("2026-01-01", &[&l.fifty, &l.wide])).await;
+    l.logged(roll("2026-01-02", &[&l.fifty])).await;
+    l.logged(roll("2026-01-03", &[])).await;
+    l.logged(roll("2025-01-01", &[&l.wide])).await;
+    let today = day("2026-03-01");
+    let period = stats::period(pool, Period::Year, today).await.unwrap();
+    assert_eq!(counts(&period.breakdowns.lens), [("50mm", 2), ("28mm", 1)]);
+    assert_eq!(period.breakdowns.lens[0].id.unwrap().to_string(), l.fifty);
+    assert_eq!((period.total, counts(&period.breakdowns.camera)), (3, vec![("FM2", 3)]));
+    let years = stats::compare(pool, today, false).await.unwrap().breakdowns.lens;
+    let years: Vec<_> = years.iter().map(|lens| (lens.name.as_str(), &*lens.counts)).collect();
+    let expected: [(&str, &[i64]); 2] = [("50mm", &[2, 0]), ("28mm", &[1, 1])];
+    assert_eq!(years, expected);
+}
+
+#[tokio::test]
+async fn film_is_pushed_or_pulled_against_its_box_speed() {
+    let l = Log::new().await;
+    let pool = &l.app().db.pool;
+    let at =
+        |ei: &str| json!({ "dev_date": "2026-01-01", "ei": ei, "counts_against_stock": false });
+    // 390 is less than a tenth of a stop from 400, which History shows as no stops at all.
+    for ei in ["400", "390", "1600", "1600", "800", "200"] {
+        l.logged(at(ei)).await;
+    }
+    let period = stats::period(pool, Period::Year, day("2026-03-01")).await.unwrap();
+    assert_eq!(counts(&period.breakdowns.exposure), [("pushed", 3), ("box", 2), ("pulled", 1)]);
+    let expected = json!([
+        { "film_id": l.shelf.trix, "name": "Tri-X", "ei": 1600.0, "stops": "+2", "count": 2 },
+        { "film_id": l.shelf.trix, "name": "Tri-X", "ei": 800.0, "stops": "+1", "count": 1 },
+        { "film_id": l.shelf.trix, "name": "Tri-X", "ei": 200.0, "stops": "-1", "count": 1 },
+    ]);
+    assert_eq!(serde_json::to_value(period.off_box).unwrap(), expected);
+}
+
+#[tokio::test]
+async fn a_month_is_split_by_format_and_type() {
+    let l = Log::new().await;
+    let pool = &l.app().db.pool;
+    l.on(&["2026-01-01", "2026-01-02", "2026-02-01"]).await;
+    l.developed(&["2026-01-03"], "format_id", &l.shelf.f120).await;
+    l.developed(&["2026-01-04"], "film_id", &l.shelf.portra).await;
+    let points = stats::period(pool, Period::Year, day("2026-03-01")).await.unwrap().points;
+    assert_eq!((points[0].count, counts(&points[0].formats)), (4, vec![("35mm", 3), ("120", 1)]));
+    assert_eq!(counts(&points[0].types), [("bw", 3), ("colour", 1)]);
+    assert_eq!(counts(&points[1].formats), [("35mm", 1)]);
+    assert!(points[2].formats.is_empty() && points[2].types.is_empty());
+}
+
+#[tokio::test]
+async fn unused_lenses_come_first() {
+    let l = Log::new().await;
+    let roll = |day: &str, lens: &str| json!({ "dev_date": day, "lens_ids": [lens], "counts_against_stock": false });
+    let gone = l.app().post(&l.shelf.me, "/api/lenses", json!({ "name": "Gone" })).await.json();
+    l.archive("lenses", gone["id"].as_str().unwrap()).await;
+    l.logged(roll("2025-04-01", &l.fifty)).await;
+    l.logged(roll("2024-04-01", &l.fifty)).await;
+    let idle = async || {
+        let idle = stats::idle_lenses(&l.app().db.pool, day("2025-07-02")).await.unwrap();
+        idle.into_iter().map(|lens| (lens.name, lens.last_used)).collect::<Vec<_>>()
+    };
+    let fifty = ("50mm".to_owned(), Some(day("2025-04-01")));
+    assert_eq!(idle().await, [("28mm".to_owned(), None), fifty.clone()]);
+    l.logged(roll("2025-07-03", &l.wide)).await; // after today: a slip
+    assert_eq!(idle().await, [("28mm".to_owned(), None), fifty.clone()]);
+    l.logged(roll("2024-01-01", &l.wide)).await;
+    assert_eq!(idle().await, [("28mm".to_owned(), Some(day("2024-01-01"))), fifty]);
+}
+
+#[tokio::test]
+async fn stock_lasts_as_long_as_the_last_year_says() {
+    let l = Log::new().await;
+    let today = day("2026-11-23");
+    let cover = async || {
+        let rows = stats::stock_cover(&l.app().db.pool, today).await.unwrap();
+        serde_json::to_value(rows).unwrap()
+    };
+    assert_eq!(cover().await, json!([]), "nothing in stock");
+    // Both formats count, and a roll from a year ago or from tomorrow does not.
+    l.shelf.recorded("opening", 8, json!({})).await;
+    l.shelf.recorded("opening", 2, json!({ "format_id": l.shelf.f120 })).await;
+    l.shelf.recorded("opening", 3, json!({ "film_id": l.shelf.portra })).await;
+    let days = ["2025-11-24", "2026-01-01", "2026-02-01", "2026-03-01", "2026-11-23"];
+    l.on(&days).await;
+    l.on(&["2025-11-23", "2026-11-24"]).await;
+    let expected = json!([
+        { "type": "bw", "rolls": 10, "rolls_developed": 5, "window_days": 365, "days_of_stock": 730 },
+        { "type": "colour", "rolls": 3, "rolls_developed": 0, "window_days": 365, "days_of_stock": null },
+    ]);
+    assert_eq!(cover().await, expected);
+}

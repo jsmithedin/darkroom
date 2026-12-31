@@ -14,7 +14,10 @@ use crate::{
     server::AppState,
     services::{
         settings,
-        stats::{self, Comparison, IdleCamera, LowStock, Period, PeriodStats, SpendYear, Year},
+        stats::{
+            self, Comparison, IdleCamera, IdleLens, LowStock, Period, PeriodStats, SpendYear,
+            StockCover, Year,
+        },
     },
 };
 
@@ -24,8 +27,10 @@ pub fn routes(api: Api) -> Api {
         .get("/api/stats/period", "This year or the last 12 months", period)
         .get("/api/stats/compare", "Up to five years side by side", compare)
         .get("/api/stats/camera-idle", "When each camera was last used", idle)
+        .get("/api/stats/lens-idle", "When each lens was last used", idle_lenses)
         .get("/api/stats/spend", "Spend by year", spend)
         .get("/api/stats/low-stock", "Film running low", low_stock)
+        .get("/api/stats/stock-cover", "How long the stock lasts", stock_cover)
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -88,4 +93,18 @@ async fn low_stock(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<LowStock>>> {
     stats::low_stock(&state.pool, settings::today(&state.pool).await?).await.map(Json)
+}
+
+async fn idle_lenses(
+    Reader(_): Reader,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<IdleLens>>> {
+    stats::idle_lenses(&state.pool, settings::today(&state.pool).await?).await.map(Json)
+}
+
+async fn stock_cover(
+    Reader(_): Reader,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<StockCover>>> {
+    stats::stock_cover(&state.pool, settings::today(&state.pool).await?).await.map(Json)
 }

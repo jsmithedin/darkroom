@@ -1,0 +1,43 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT f.type AS \"film_type: FilmType\", sum(s.rolls)::bigint AS \"rolls!\",\n                  (SELECT count(*) FROM rolls r JOIN films used ON used.id = r.film_id\n                   WHERE used.type = f.type\n                     AND r.dev_date > $1::date - $2::int AND r.dev_date <= $1) AS \"developed!\"\n           FROM stock_levels s JOIN films f ON f.id = s.film_id\n           GROUP BY f.type HAVING sum(s.rolls) > 0\n           ORDER BY sum(s.rolls) DESC, f.type",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "film_type: FilmType",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "type"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "rolls!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "developed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "5b78cb203f7d804a0e0df0a9fe63b3a3c94688ab5eda1835b0bc74aca16d8b25"
+}

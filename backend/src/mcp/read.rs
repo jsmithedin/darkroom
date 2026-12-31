@@ -43,7 +43,9 @@ pub(super) fn add(tools: Tools) -> Tools {
         .read("list_reference_data", list_reference_data)
         .read("get_inventory", get_inventory)
         .read("get_low_stock", get_low_stock)
+        .read("get_stock_cover", get_stock_cover)
         .read("get_camera_idle", get_camera_idle)
+        .read("get_lens_idle", get_lens_idle)
         .read("get_spend", get_spend)
         .read("ping", ping)
 }
@@ -179,6 +181,8 @@ async fn get_stats(call: Call, ask: GetStats) -> Result<stats::Year> {
 /// Rolls developed this year or in the last 12 months, by month, with breakdowns.
 ///
 /// `previous_total` is the period before: the same dates last year, or the 12 months before.
+/// `off_box` lists the films shot at another speed than their box says, with the EI and the stops.
+/// A roll with two lenses counts for both, and one with no lens recorded for none.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct GetPeriodStats {
@@ -193,8 +197,8 @@ async fn get_period_stats(call: Call, ask: GetPeriodStats) -> Result<stats::Peri
 
 /// Compare this year with up to four before it, newest first.
 ///
-/// Rolls, films and cameras used, months, and counts per film, camera, developer, format, type and
-/// source. `counts` follows the order of `years`; `change` is this year less last. By default every
+/// Rolls, films and cameras used, months, and counts per film, camera, lens, developer, format,
+/// type, source and exposure (pushed, box or pulled). `counts` follows the order of `years`; `change` is this year less last. By default every
 /// year is counted to today's date; whole_years counts finished years in full.
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -304,6 +308,28 @@ struct GetCameraIdle {}
 
 async fn get_camera_idle(call: Call, _: GetCameraIdle) -> Result<Vec<stats::IdleCamera>> {
     stats::idle(&call.pool, settings::today(&call.pool).await?).await
+}
+
+/// Each lens with the date it was last used (null if never), to spot idle lenses.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct GetLensIdle {}
+
+async fn get_lens_idle(call: Call, _: GetLensIdle) -> Result<Vec<stats::IdleLens>> {
+    stats::idle_lenses(&call.pool, settings::today(&call.pool).await?).await
+}
+
+/// How long the film in stock lasts, for each type: black and white, colour and slide.
+///
+/// `days_of_stock` is the rolls in stock at the pace of the last 365 days, and null when none of
+/// that type was developed. Film still on a bulk spool is not counted (see get_bulk_rolls). For
+/// single films that are running out, use get_low_stock.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct GetStockCover {}
+
+async fn get_stock_cover(call: Call, _: GetStockCover) -> Result<Vec<stats::StockCover>> {
+    stats::stock_cover(&call.pool, settings::today(&call.pool).await?).await
 }
 
 /// Film spend per year: purchases and bulk film in pence, rolls developed and cost per roll.

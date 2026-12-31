@@ -67,9 +67,11 @@ PATCH /api/settings write
 GET /api/stats read
 GET /api/stats/camera-idle read
 GET /api/stats/compare read
+GET /api/stats/lens-idle read
 GET /api/stats/low-stock read
 GET /api/stats/period read
 GET /api/stats/spend read
+GET /api/stats/stock-cover read
 GET /api/stock read
 POST /api/stock-adjustments write
 GET /api/stock-movements read
