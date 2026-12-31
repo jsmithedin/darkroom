@@ -190,7 +190,7 @@ it("records a bought bulk spool, converting metres and pounds exactly", async ()
   const form = screen.getByRole("form", { name: "Add spool" });
   // a new spool has nothing used before tracking and cannot already be finished
   expect(within(form).queryByLabelText("Used before tracking (m)")).not.toBeInTheDocument();
-  expect(within(form).queryByLabelText("Finished")).not.toBeInTheDocument();
+  expect(within(form).queryByRole("checkbox", { name: "Finished" })).not.toBeInTheDocument();
 
   await waitFor(() => expect(within(form).getByRole("option", { name: "Fomapan 100" })).toBeInTheDocument());
   await user.type(within(form).getByLabelText("Label"), "Bulk 2");

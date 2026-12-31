@@ -1,4 +1,8 @@
 import { type FormEvent, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { CheckField } from "./CheckField";
 import { type BulkRoll, type BulkRollInput, useSaveBulkRoll } from "../api/stock";
 import { metresInput, parseMetres, parsePounds, poundsInput } from "../lib/format";
 import { ErrorNote } from "./ErrorNote";
@@ -60,59 +64,54 @@ export function SpoolForm({ spool, simple = false, onSaved, onCancel }: Props) {
 
   return (
     <form onSubmit={submit} className="stack form-grid" aria-label={spool ? "Edit spool" : "Add spool"}>
-      <label>
+      <Label>
         Label
-        <input value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={100} />
-      </label>
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={100} />
+      </Label>
       <RefSelect kind="films" label="Film" value={filmId} onChange={setFilmId} required />
-      <label>
+      <Label>
         Length (m)
-        <input inputMode="decimal" value={length} onChange={(e) => setLength(e.target.value)} required />
-      </label>
+        <Input inputMode="decimal" value={length} onChange={(e) => setLength(e.target.value)} required />
+      </Label>
       {!simple && (
-        <label>
+        <Label>
           Used before tracking (m)
-          <input
+          <Input
             inputMode="decimal"
             value={usedBefore}
             onChange={(e) => setUsedBefore(e.target.value)}
           />
-        </label>
+        </Label>
       )}
-      <label>
+      <Label>
         Price (£, optional)
-        <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
-      </label>
-      <label>
+        <Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
+      </Label>
+      <Label>
         Supplier (optional)
-        <input value={supplier} onChange={(e) => setSupplier(e.target.value)} />
-      </label>
-      <label>
+        <Input value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+      </Label>
+      <Label>
         Bought on (optional)
-        <input type="date" value={boughtOn} onChange={(e) => setBoughtOn(e.target.value)} />
-      </label>
+        <Input type="date" value={boughtOn} onChange={(e) => setBoughtOn(e.target.value)} />
+      </Label>
       {!simple && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={finished}
-            onChange={(e) => setFinished(e.target.checked)}
-          />
+        <CheckField checked={finished} onChange={setFinished}>
           Finished
-        </label>
+        </CheckField>
       )}
-      <label>
+      <Label>
         Notes
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Label>
       <div className="row">
-        <button type="submit" className="button primary" disabled={!valid || save.isPending}>
+        <Button type="submit" size="lg" disabled={!valid || save.isPending}>
           {spool ? "Save spool" : simple ? "Record spool" : "Add spool"}
-        </button>
+        </Button>
         {onCancel && (
-          <button type="button" className="button" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
         )}
       </div>
       <ErrorNote error={save.error} />

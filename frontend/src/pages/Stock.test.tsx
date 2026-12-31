@@ -70,7 +70,7 @@ it("shows empty rows on request", async () => {
   const { user } = renderApp(<Stock />);
   await screen.findByText("Tri-X");
   await user.click(screen.getByRole("button", { name: "Filter" }));
-  await user.click(screen.getByLabelText("Show empty"));
+  await user.click(screen.getByRole("checkbox", { name: "Show empty" }));
   expect(await screen.findByText("HP5")).toBeInTheDocument();
   expect(api.calls.some((c) => c.url.includes("include_zero=true"))).toBe(true);
 });
@@ -214,7 +214,7 @@ it("splits a film type by format, and marks the films that are running low", asy
   const { user } = renderApp(<Stock />);
   expect(await screen.findByRole("button", { name: "Recount Tri-X 35mm, 5 rolls, low" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Filter" }));
-  await user.click(screen.getByLabelText("Show empty"));
+  await user.click(screen.getByRole("checkbox", { name: "Show empty" }));
   await screen.findByText("HP5");
   const bw = screen.getByRole("region", { name: "Black and white" });
   expect(within(bw).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Black and white", "35mm", "120"]);

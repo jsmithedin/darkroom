@@ -1,5 +1,11 @@
 import { type FormEvent, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDay, formatMetres, formatPounds, parsePounds } from "../lib/format";
 import {
   type Movement,
@@ -101,41 +107,41 @@ function BoughtForm({ film, format }: { film: string; format: string }) {
 
   return (
     <form onSubmit={submit} className="stack form-grid" aria-label="Bought film">
-      <label>
+      <Label>
         Date
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-      </label>
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </Label>
       <RefSelect kind="films" label="Film" value={filmId} onChange={setFilmId} required />
       <RefSelect kind="formats" label="Format" value={formatId} onChange={setFormatId} required />
-      <label>
+      <Label>
         Number of rolls
-        <input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} required />
-      </label>
-      <label>
+        <Input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} required />
+      </Label>
+      <Label>
         Total cost (£)
-        <input
+        <Input
           inputMode="decimal"
           value={cost}
           onChange={(e) => setCost(e.target.value)}
           placeholder="the receipt total, e.g. 25.50"
           required
         />
-      </label>
-      <label>
+      </Label>
+      <Label>
         Supplier
-        <input value={supplier} onChange={(e) => setSupplier(e.target.value)} />
-      </label>
-      <label>
+        <Input value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+      </Label>
+      <Label>
         Notes
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <button
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Label>
+      <Button
         type="submit"
-        className="button primary"
+        size="lg"
         disabled={s.create.isPending || !isCount(rolls) || pence === null || !filmId || !formatId}
       >
         Record purchase
-      </button>
+      </Button>
       <Result s={s} />
     </form>
   );
@@ -191,21 +197,21 @@ function BulkForm() {
 
   return (
     <form onSubmit={submit} className="stack form-grid" aria-label="Loaded from bulk">
-      <label>
+      <Label>
         Date
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-      </label>
-      <label>
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </Label>
+      <Label>
         Bulk spool
-        <select value={spoolId} onChange={(e) => setSpoolId(e.target.value)} required>
-          <option value="">Choose…</option>
+        <NativeSelect value={spoolId} onChange={(e) => setSpoolId(e.target.value)} required>
+          <NativeSelectOption value="">Choose…</NativeSelectOption>
           {spools.data?.map((b) => (
-            <option key={b.id} value={b.id}>
+            <NativeSelectOption key={b.id} value={b.id}>
               {b.label} ({b.film.name})
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-      </label>
+        </NativeSelect>
+      </Label>
       {spool && (
         <BulkMeter
           left_mm={spool.left_mm}
@@ -213,36 +219,36 @@ function BulkForm() {
           exposures_left={spool.exposures_left}
         />
       )}
-      <label>
+      <Label>
         Cassettes loaded
-        <input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} required />
-      </label>
-      <label>
+        <Input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} required />
+      </Label>
+      <Label>
         Exposures per cassette
-        <input
+        <Input
           inputMode="numeric"
           value={exposures}
           onChange={(e) => setExposures(e.target.value)}
           required
         />
-      </label>
+      </Label>
       {uses !== null && (
         <p className="small">
           Uses about {formatMetres(uses)}
           {spool && uses > spool.left_mm ? ", more than is left on the spool." : "."}
         </p>
       )}
-      <label>
+      <Label>
         Notes
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <button
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Label>
+      <Button
         type="submit"
-        className="button primary"
+        size="lg"
         disabled={s.create.isPending || !spoolId || !isCount(rolls) || !isCount(exposures)}
       >
         Record load
-      </button>
+      </Button>
       <Result s={s} />
     </form>
   );
@@ -276,27 +282,27 @@ function GivenForm({ film, format }: { film: string; format: string }) {
 
   return (
     <form onSubmit={submit} className="stack form-grid" aria-label="Given away">
-      <label>
+      <Label>
         Date
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-      </label>
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </Label>
       <RefSelect kind="films" label="Film" value={filmId} onChange={setFilmId} required />
       <RefSelect kind="formats" label="Format" value={formatId} onChange={setFormatId} required />
-      <label>
+      <Label>
         Number of rolls given away
-        <input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} required />
-      </label>
-      <label>
+        <Input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} required />
+      </Label>
+      <Label>
         Notes
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
-      <button
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Label>
+      <Button
         type="submit"
-        className="button primary"
+        size="lg"
         disabled={s.create.isPending || !isCount(rolls) || !filmId || !formatId}
       >
         Record given away
-      </button>
+      </Button>
       <Result s={s} />
     </form>
   );
@@ -327,49 +333,49 @@ function MovementEdit({ m, onDone }: { m: Movement; onDone: () => void }) {
 
   return (
     <form onSubmit={submit} className="stack" aria-label="Edit movement">
-      <label>
+      <Label>
         Date
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-      </label>
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </Label>
       {hasRolls && (
-        <label>
+        <Label>
           Rolls
-          <input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} />
-        </label>
+          <Input inputMode="numeric" value={rolls} onChange={(e) => setRolls(e.target.value)} />
+        </Label>
       )}
       {m.kind === "purchase" && (
         <>
-          <label>
+          <Label>
             Total cost (£)
-            <input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
-          </label>
-          <label>
+            <Input inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} />
+          </Label>
+          <Label>
             Supplier
-            <input value={supplier} onChange={(e) => setSupplier(e.target.value)} />
-          </label>
+            <Input value={supplier} onChange={(e) => setSupplier(e.target.value)} />
+          </Label>
         </>
       )}
       {m.kind === "bulk_load" && (
-        <label>
+        <Label>
           Exposures per cassette
-          <input
+          <Input
             inputMode="numeric"
             value={exposures}
             onChange={(e) => setExposures(e.target.value)}
           />
-        </label>
+        </Label>
       )}
-      <label>
+      <Label>
         Notes
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+        <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Label>
       <div className="row">
-        <button type="submit" className="button primary" disabled={update.isPending}>
+        <Button type="submit" size="lg" disabled={update.isPending}>
           Save changes
-        </button>
-        <button type="button" className="button" onClick={onDone}>
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
       <ErrorNote error={update.error} />
     </form>
@@ -410,12 +416,11 @@ function MovementCard({ m }: { m: Movement }) {
         </p>
         {details.length > 0 && <p className="small">{details.join(", ")}</p>}
         <div className="actions">
-          <button type="button" className="button" onClick={() => setEditing(true)}>
+          <Button variant="secondary" onClick={() => setEditing(true)}>
             Edit
-          </button>
-          <button
-            type="button"
-            className="button danger"
+          </Button>
+          <Button
+            variant="destructive"
             disabled={remove.isPending}
             onClick={() => {
               if (window.confirm("Delete this entry? The stock figure will change.")) {
@@ -424,7 +429,7 @@ function MovementCard({ m }: { m: Movement }) {
             }}
           >
             Delete
-          </button>
+          </Button>
         </div>
         <ErrorNote error={remove.error} />
       </div>
@@ -442,24 +447,22 @@ function RecentMovements() {
     <section aria-label="Recent entries">
       <h2>Recent entries</h2>
       <div className="row list-filters">
-        <label>
+        <Label>
           Show type
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="">All types</option>
+          <NativeSelect value={kind} onChange={(e) => setKind(e.target.value)}>
+            <NativeSelectOption value="">All types</NativeSelectOption>
             {Object.entries(KIND_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
+              <NativeSelectOption key={value} value={value}>
                 {label}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </Label>
         <RefSelect kind="films" label="Show film" value={film} onChange={setFilm} emptyLabel="All films" />
       </div>
       {movements.isPending && <p>Loading…</p>}
       {movements.isError && (
-        <p role="alert" className="error">
-          {movements.error.message}
-        </p>
+        <Alert variant="destructive">{movements.error.message}</Alert>
       )}
       {movements.data && items.length === 0 && (
         <p>{kind || film ? "No matching entries." : "Nothing recorded yet."}</p>
@@ -468,14 +471,13 @@ function RecentMovements() {
         {items.map((m) => <MovementCard key={m.id} m={m} />)}
       </ul>
       {movements.hasNextPage && (
-        <button
-          type="button"
-          className="button"
+        <Button
+          variant="secondary"
           disabled={movements.isFetchingNextPage}
           onClick={() => movements.fetchNextPage()}
         >
           Show more ({total - items.length} older)
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -492,24 +494,27 @@ export function Purchases() {
       <h1>Purchases</h1>
       <div className="notebook wide">
         <div>
-          <div className="tabs" role="tablist" aria-label="What happened">
-            {MODES.map((m) => (
-              <button
-                key={m.mode}
-                type="button"
-                role="tab"
-                aria-selected={mode === m.mode}
-                className={mode === m.mode ? "tab active" : "tab"}
-                onClick={() => setMode(m.mode)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          {mode === "bought" && <BoughtForm film={film} format={format} />}
-          {mode === "spool" && <SpoolPurchase />}
-          {mode === "bulk" && <BulkForm />}
-          {mode === "given" && <GivenForm film={film} format={format} />}
+          <Tabs value={mode} onValueChange={(next: Mode) => setMode(next)}>
+            <TabsList aria-label="What happened" className="mb-5.5">
+              {MODES.map((m) => (
+                <TabsTrigger key={m.mode} value={m.mode}>
+                  {m.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value="bought">
+              <BoughtForm film={film} format={format} />
+            </TabsContent>
+            <TabsContent value="spool">
+              <SpoolPurchase />
+            </TabsContent>
+            <TabsContent value="bulk">
+              <BulkForm />
+            </TabsContent>
+            <TabsContent value="given">
+              <GivenForm film={film} format={format} />
+            </TabsContent>
+          </Tabs>
         </div>
         <RecentMovements />
       </div>
