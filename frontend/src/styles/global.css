@@ -85,7 +85,7 @@ section > .stack { margin-bottom: 1.5rem; }
 .button.quiet { padding: 0 .6rem; background: none; color: var(--mute); }
 .button.danger { color: var(--danger); }
 .button:disabled { opacity: .45; cursor: default; }
-.panel .button:not(.primary, .quiet), .reveal .button, .sheet .button:not(.primary, .quiet) { background: #484848; }
+.panel .button:not(.primary, .quiet), .reveal .button, [data-slot="dialog-content"] .button:not(.primary, .quiet) { background: #484848; }
 .link { min-height: 44px; padding: 0 .4rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .18em; cursor: pointer; }
 .tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.4rem; }
 .tab.active, .tab[aria-pressed="true"], .tabs a.active { background: var(--fg); color: #1b1b1b; }
@@ -168,14 +168,9 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr)); gap: 1.75rem 3rem; align-items: start; }
 .groups h3 { margin-bottom: .6rem; color: var(--mute); font-weight: 500; }
 
-/* Sheet: rises from the bottom of a phone, sits in the middle of a larger screen */
-.sheet { width: 100%; max-width: 100%; max-height: calc(100dvh - var(--safe-top) - 1rem); margin: auto 0 0; padding: 1.4rem calc(1.25rem + var(--safe-right)) calc(1.4rem + var(--safe-bottom)) calc(1.25rem + var(--safe-left)); border: 0; border-radius: 20px 20px 0 0; background: #353535; color: var(--fg); overflow: auto; overscroll-behavior: contain; }
-.sheet::backdrop { background: rgb(0 0 0 / .6); }
-.sheet .film-box { width: 156px; }
-.sheet .film-box:not(.long) { width: 130px; }
-@media (min-width: 40rem) {
-  .sheet { width: 27rem; margin: auto; padding: 1.75rem; border-radius: 18px; }
-}
+/* Film boxes in a sheet */
+[data-slot="dialog-content"] .film-box { width: 156px; }
+[data-slot="dialog-content"] .film-box:not(.long) { width: 130px; }
 
 /* Bulk film */
 .bulk-meter { display: grid; gap: .4rem; }
@@ -303,9 +298,4 @@ th { color: var(--mute); font-size: .85rem; font-weight: 550; }
 @media (min-width: 72rem) {
   .notebook > section > h2 { display: flex; align-items: center; min-height: 44px; } /* level with Recent rolls */
   .notebook { grid-template-columns: minmax(0, 32rem) minmax(0, 1fr); gap: clamp(2.5rem, 5vw, 5rem); align-items: start; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .sheet[open] { animation: sheet-in .2s ease-out; }
-  @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
 }

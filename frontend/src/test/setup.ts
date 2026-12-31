@@ -6,13 +6,4 @@ import { afterEach } from "vitest";
 // queries should look past them to the real text too.
 configure({ defaultIgnore: "script, style, svg *" });
 
-// jsdom has <dialog> but not its methods.
-HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-  this.open = true;
-};
-HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-  this.open = false;
-  this.dispatchEvent(new Event("close"));
-};
-
 afterEach(() => cleanup());

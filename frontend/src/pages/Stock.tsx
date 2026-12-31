@@ -61,11 +61,7 @@ function RecountForm({ initial, row, onDone }: { initial: Target; row?: StockRow
       <label>
         Rolls you actually have
         <input
-          // The film is already chosen, so start in the count. (React's autoFocus runs too early
-          // for a dialog, which looks for the attribute itself.)
-          ref={(el) => {
-            if (initial.film_id) el?.setAttribute("autofocus", "");
-          }}
+          autoFocus={Boolean(initial.film_id)} // the film is already chosen, so start in the count
           inputMode="numeric"
           pattern="[0-9]*"
           value={counted}

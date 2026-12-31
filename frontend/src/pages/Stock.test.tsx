@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
 import { renderApp } from "../test/render";
@@ -241,8 +241,10 @@ it("closes the recount on Escape or Cancel without saving", async () => {
     await user.click(screen.getByRole("button", { name: "Recount Tri-X 35mm, 5 rolls" }));
     const sheet = screen.getByRole("dialog", { name: "Recount" });
     expect(within(sheet).getByText("Darkroom has 5 rolls of this.")).toBeInTheDocument();
+    // the film is already chosen, so the count is what is left to do
+    await waitFor(() => expect(within(sheet).getByLabelText("Rolls you actually have")).toHaveFocus());
     if (close === "cancel") await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
-    else fireEvent(sheet, new Event("cancel", { cancelable: true })); // what the browser sends
+    else await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
   }
   expect(api.calls.some((c) => c.method === "POST")).toBe(false);

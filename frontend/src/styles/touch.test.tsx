@@ -145,20 +145,20 @@ const screens = [
 
 for (const [name, ui, route] of screens) {
   it(`all interactive elements on ${name} are at least 44px tall`, async () => {
-    const { container } = renderApp(ui, route);
+    renderApp(ui, route);
     await screen.findAllByRole("heading");
     await new Promise((r) => setTimeout(r, 50)); // let the queries settle
-    const small = controls(container)
+    const small = controls(document.body)
       .filter((el) => px(getComputedStyle(target(el)).minHeight) < 44)
       .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 30)}"`);
     expect(small).toEqual([]);
   });
 
   it(`text inputs on ${name} compute to 16px so iOS does not zoom`, async () => {
-    const { container } = renderApp(ui, route);
+    renderApp(ui, route);
     await screen.findAllByRole("heading");
     await new Promise((r) => setTimeout(r, 50));
-    const fields = [...container.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
+    const fields = [...document.body.querySelectorAll<HTMLElement>("input, select, textarea")].filter(
       (el) => !(el instanceof HTMLInputElement && ["hidden", "checkbox", "radio"].includes(el.type)),
     );
     if (name !== "activity" && !name.startsWith("stats")) expect(fields.length).toBeGreaterThan(0);
