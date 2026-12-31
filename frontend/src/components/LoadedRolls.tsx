@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { type LoadedRoll, useLoadedRolls, useUpdateLoaded } from "../api/loaded";
 import { FilmBox } from "../filmboxes/FilmBox";
 import { formatDay } from "../lib/format";
@@ -18,9 +20,9 @@ function LoadedCard({ roll, onEdit, onDevelop }: { roll: LoadedRoll; onEdit: () 
       <div className="record">
         <div className="record-head">
           <strong>{roll.camera.name}</strong>
-          <button type="button" className="button quiet" onClick={onEdit}>
+          <Button variant="ghost" onClick={onEdit}>
             Edit
-          </button>
+          </Button>
         </div>
         <p className="small">
           {roll.film.name}, {roll.format.name}, EI {roll.ei}
@@ -33,9 +35,8 @@ function LoadedCard({ roll, onEdit, onDevelop }: { roll: LoadedRoll; onEdit: () 
         {roll.notes && <p className="small">{roll.notes}</p>}
         <div className="actions">
           {!roll.finished_on && (
-            <button
-              type="button"
-              className="button"
+            <Button
+              variant="secondary"
               disabled={update.isPending}
               onClick={() => {
                 // never before it was loaded, if that was entered with a later date
@@ -44,12 +45,12 @@ function LoadedCard({ roll, onEdit, onDevelop }: { roll: LoadedRoll; onEdit: () 
               }}
             >
               Finished
-            </button>
+            </Button>
           )}
           {onDevelop && (
-            <button type="button" className="button" onClick={() => onDevelop(roll)}>
+            <Button variant="secondary" onClick={() => onDevelop(roll)}>
               Develop
-            </button>
+            </Button>
           )}
         </div>
         <ErrorNote error={update.error} />
@@ -79,15 +80,13 @@ export function LoadedRolls({ onDevelop }: { onDevelop?: Develop }) {
       <section aria-label="In cameras">
         <div className="section-head">
           <h2>In cameras</h2>
-          <button type="button" className="button" onClick={() => setOpen("new")}>
+          <Button variant="secondary" onClick={() => setOpen("new")}>
             Load a camera
-          </button>
+          </Button>
         </div>
         {rolls.isPending && <p>Loading…</p>}
         {rolls.isError && (
-          <p role="alert" className="error">
-            {rolls.error.message}
-          </p>
+          <Alert variant="destructive">{rolls.error.message}</Alert>
         )}
         {rolls.data && inCameras.length === 0 && <p className="muted">No film loaded.</p>}
         {inCameras.length > 0 && list("In cameras", inCameras)}

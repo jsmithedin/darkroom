@@ -34,23 +34,23 @@
 
 **Produces:** alias `@/` for `src/`; utilities `min-h-touch`, `size-touch` (44px); `builtCss` provided to tests by a Vitest global setup; `--film` for a film's colour.
 
-- [ ] Screenshot every screen from the current build at 390px and 1280px, served with the real policy and a stubbed API.
-- [ ] In `touch.test.tsx`, use `inject("builtCss")` instead of the file, and add a test that an `<input className="text-sm">` computes to 14px: it fails until utilities beat the bare `input` rule.
-- [ ] `src/test/builtCss.ts`: a global setup that runs Vite's `build({ write: false })` and provides the CSS of all chunks joined.
-- [ ] Install `tailwindcss @tailwindcss/vite`, run `shadcn init -b base -p nova`, then: remove the Geist font, move `shadcn` to `devDependencies`, replace the generated colours with ours, and add `class="dark"` to `<html>`.
-- [ ] Rename `--accent` to `--film` in `global.css`, `Breakdown.tsx` and `Stock.tsx`.
-- [ ] Typecheck, tests, build pass; screenshots match the first set, or each difference is explained. Commit.
+- [x] Screenshot every screen from the current build at 390px and 1280px, served with the real policy and a stubbed API.
+- [x] In `touch.test.tsx`, use `inject("builtCss")` instead of the file, and add a test that an `<input className="text-sm">` computes to 14px: it fails until utilities beat the bare `input` rule.
+- [x] `src/test/builtCss.ts`: a global setup that runs Vite's `build({ write: false })` and provides the CSS of all chunks joined.
+- [x] Install `tailwindcss @tailwindcss/vite`, run `shadcn init -b base -p nova`, then: remove the Geist font, move `shadcn` to `devDependencies`, replace the generated colours with ours, and add `class="dark"` to `<html>`.
+- [x] Rename `--accent` to `--film` in `global.css`, `Breakdown.tsx` and `Stock.tsx`.
+- [x] Typecheck, tests, build pass; screenshots match the first set, or each difference is explained. Commit.
 
 ### Task 2: Components at our sizes, and the shared pieces
 
-**Files:** create `src/components/ui/{button,input,textarea,native-select,checkbox,label,field,alert,badge,dialog,separator}.tsx`, `src/components/ui/sizes.test.tsx`; modify `RefSelect.tsx`, `FilterButton.tsx`, `ErrorNote.tsx`.
+**Files:** create `src/components/ui/{button,input,textarea,native-select,checkbox,label,alert,badge,dialog}.tsx`, `src/components/CheckField.tsx`, `src/components/ui/sizes.test.tsx`; modify `RefSelect.tsx`, `FilterButton.tsx`, `ErrorNote.tsx`.
 
-**Produces:** `Button` with `variant: "default" | "secondary" | "ghost" | "destructive" | "link"` (`secondary` is the default, as most buttons are) and `size: "default" | "lg"`; `buttonVariants` for links; the props of `RefSelect`, `FilterButton` and `ErrorNote` do not change.
+**Produces:** `Button` with `variant: "default" | "secondary" | "ghost" | "destructive" | "link"` (`default` is the filled one, as in shadcn) and `size: "default" | "lg" | "icon"`; `buttonVariants` for links; the props of `RefSelect`, `FilterButton` and `ErrorNote` do not change.
 
-- [ ] `sizes.test.tsx`: with the built CSS, every `Button` variant and size, `Input`, `Textarea` and `NativeSelect` has a minimum height of at least 44px, and the fields compute to 16px. See it fail on the generated files.
-- [ ] Add the components with the CLI and change their sizes and variants.
-- [ ] Move the three shared pieces over. Their existing tests pass unchanged.
-- [ ] Commit.
+- [x] `sizes.test.tsx`: with the built CSS, every `Button` variant and size, `Input`, `Textarea` and `NativeSelect` has a minimum height of at least 44px, and the fields compute to 16px. See it fail on the generated files.
+- [x] Add the components with the CLI and change their sizes and variants.
+- [x] Move the three shared pieces over. Their existing tests pass unchanged.
+- [x] Commit.
 
 ### Task 3: `Sheet` on Dialog
 
@@ -58,15 +58,15 @@
 
 **Interfaces:** `Sheet({ label, onClose, children })`, unchanged. It is open while it is mounted.
 
-- [ ] Tests: it is a dialog with its label as the name; Escape and a click outside each call `onClose` once; a click inside does not; focus returns to the opener when it goes.
-- [ ] Build it from `Dialog` with `open` and `onOpenChange`: at the bottom below 40rem, centred and 27rem wide above, no taller than the screen less the safe area, scrolling inside. Remove the old `.sheet` rules and the `<dialog>` stand-ins in `src/test/setup.ts`.
-- [ ] Commit.
+- [x] Tests: it is a dialog with its label as the name; Escape and a click outside each call `onClose` once; a click inside does not; focus returns to the opener when it goes.
+- [x] Build it from `Dialog` with `open` and `onOpenChange`: at the bottom below 40rem, centred and 27rem wide above, no taller than the screen less the safe area, scrolling inside. Remove the old `.sheet` rules and the `<dialog>` stand-ins in `src/test/setup.ts`.
+- [x] Commit.
 
 ### Task 4: Loaded cameras, and the rules
 
 **Files:** modify `src/components/LoadForm.tsx`, `src/components/LoadedRolls.tsx`, `src/components/LoadedRolls.test.tsx`, `CLAUDE.md`.
 
-- [ ] Test: clicking the text "Take from stock" clears the box, and the save sends `counts_against_stock: false`.
-- [ ] Replace the controls following the design's table. No class from the old control styles is left in either file.
-- [ ] `CLAUDE.md`, Frontend: the agreed rules (spec, Decisions), in the present tense and true at this commit.
-- [ ] Full checks, then a browser run under the real policy at both widths: open the sheet, tab through it, save, and confirm no policy errors. Report the first-load size. Commit.
+- [x] Test: clicking the text "Take from stock" clears the box, and the save sends `counts_against_stock: false`.
+- [x] Replace the controls following the design's table. No class from the old control styles is left in either file.
+- [x] `CLAUDE.md`, Frontend: the agreed rules (spec, Decisions), in the present tense and true at this commit.
+- [x] Full checks, then a browser run under the real policy at both widths: open the sheet, tab through it, save, and confirm no policy errors. Report the first-load size. Commit.

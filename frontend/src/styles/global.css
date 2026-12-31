@@ -157,7 +157,7 @@ input[type="checkbox"]:checked { border-color: var(--fg); background: var(--fg) 
 .record-head { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
 .record-head > :first-child { min-width: 0; overflow-wrap: anywhere; }
 /* 44px to tap without making the headline row 44px tall */
-.record-head .button { flex: none; margin: -.65rem -.6rem -.65rem 0; }
+.record-head :is(.button, [data-slot="button"]) { flex: none; margin: -.65rem -.6rem -.65rem 0; }
 .cards strong, .record strong { font-weight: 650; }
 .filter-panel { margin-bottom: 1.5rem; }
 .record-head label { flex: none; margin: -.4rem 0; }
