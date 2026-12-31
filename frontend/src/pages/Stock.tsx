@@ -1,5 +1,12 @@
 import { type CSSProperties, type FormEvent, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { CheckField } from "@/components/CheckField";
 import {
   type FilmRef,
   type FilmType,
@@ -58,9 +65,9 @@ function RecountForm({ initial, row, onDone }: { initial: Target; row?: StockRow
       {row && <p className="muted">Darkroom has {plural(row.rolls, "roll")} of this.</p>}
       <RefSelect kind="films" label="Film" value={filmId} onChange={setFilmId} required />
       <RefSelect kind="formats" label="Format" value={formatId} onChange={setFormatId} required />
-      <label>
+      <Label>
         Rolls you actually have
-        <input
+        <Input
           autoFocus={Boolean(initial.film_id)} // the film is already chosen, so start in the count
           inputMode="numeric"
           pattern="[0-9]*"
@@ -68,18 +75,18 @@ function RecountForm({ initial, row, onDone }: { initial: Target; row?: StockRow
           onChange={(e) => setCounted(e.target.value)}
           required
         />
-      </label>
+      </Label>
       <div className="actions">
-        <button
+        <Button
           type="submit"
-          className="button primary"
+          size="lg"
           disabled={adjust.isPending || !/^\d+$/.test(counted)}
         >
           Save recount
-        </button>
-        <button type="button" className="button" onClick={onDone}>
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
       <ErrorNote error={adjust.error} />
     </form>
@@ -94,9 +101,7 @@ function LowStockPanel() {
   const low = useLowStock();
   if (low.isError) {
     return (
-      <p role="alert" className="error">
-        Could not check for low stock: {low.error.message}
-      </p>
+      <Alert variant="destructive">Could not check for low stock: {low.error.message}</Alert>
     );
   }
   if (!low.data || low.data.length === 0) return null;
@@ -122,7 +127,7 @@ function LowStockPanel() {
               </p>
               <div className="actions">
                 <Link
-                  className="button"
+                  className={buttonVariants({ variant: "secondary" })}
                   to={`/purchases?film=${item.film.id}&format=${item.format.id}`}
                 >
                   Record a purchase
@@ -165,7 +170,7 @@ function ShelfItem({
           <span className="count">{row.rolls}</span>
           <span>
             <strong>{row.film.name}</strong> {showFormat && `${row.format.name} `}
-            {low && <span className="badge low">Low</span>}
+            {low && <Badge>Low</Badge>}
           </span>
         </span>
       </button>
@@ -263,16 +268,15 @@ export function Stock() {
           />
           {!counting && (
             <>
-              <button type="button" className="button" onClick={() => setCounting(true)}>
+              <Button variant="secondary" onClick={() => setCounting(true)}>
                 Stocktake…
-              </button>
-              <button
-                type="button"
-                className="button"
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => setTarget({ film_id: "", format_id: "" })}
               >
                 Recount…
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -280,47 +284,42 @@ export function Stock() {
 
       <div id="stock-filters" className="stack panel filter-panel" hidden={!filtering}>
         <div className="row">
-          <label>
+          <Label>
             Film name
-            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </label>
-          <label>
+            <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </Label>
+          <Label>
             Film type
-            <select value={filmType} onChange={(e) => setFilmType(e.target.value)}>
-              <option value="">All types</option>
-              {TYPE_ORDER.map((type) => <option key={type} value={type}>{TYPE_LABEL[type]}</option>)}
-            </select>
-          </label>
-          <label>
+            <NativeSelect value={filmType} onChange={(e) => setFilmType(e.target.value)}>
+              <NativeSelectOption value="">All types</NativeSelectOption>
+              {TYPE_ORDER.map((type) => <NativeSelectOption key={type} value={type}>{TYPE_LABEL[type]}</NativeSelectOption>)}
+            </NativeSelect>
+          </Label>
+          <Label>
             Roll format
-            <select value={format?.id ?? ""} onChange={(e) => {
+            <NativeSelect value={format?.id ?? ""} onChange={(e) => {
               const id = e.target.value;
               setFormat(id ? { id, name: e.target.selectedOptions[0].text } : null);
             }}>
-              <option value="">All formats</option>
+              <NativeSelectOption value="">All formats</NativeSelectOption>
               {Array.from(formats).sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) =>
-                <option key={id} value={id}>{name}</option>
+                <NativeSelectOption key={id} value={id}>{name}</NativeSelectOption>
               )}
-            </select>
-          </label>
-          <label>
+            </NativeSelect>
+          </Label>
+          <Label>
             Sort rolls
-            <select value={rollSort} onChange={(e) => setRollSort(e.target.value)}>
-              <option value="type">Group by film type</option>
-              <option value="name">Name A–Z</option>
-              <option value="fewest">Fewest rolls first</option>
-              <option value="most">Most rolls first</option>
-            </select>
-          </label>
+            <NativeSelect value={rollSort} onChange={(e) => setRollSort(e.target.value)}>
+              <NativeSelectOption value="type">Group by film type</NativeSelectOption>
+              <NativeSelectOption value="name">Name A–Z</NativeSelectOption>
+              <NativeSelectOption value="fewest">Fewest rolls first</NativeSelectOption>
+              <NativeSelectOption value="most">Most rolls first</NativeSelectOption>
+            </NativeSelect>
+          </Label>
         </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={showEmpty}
-            onChange={(e) => setShowEmpty(e.target.checked)}
-          />
+        <CheckField checked={showEmpty} onChange={setShowEmpty}>
           Show empty
-        </label>
+        </CheckField>
       </div>
 
       <LowStockPanel />
@@ -338,9 +337,7 @@ export function Stock() {
 
       {stock.isPending && <p>Loading…</p>}
       {stock.isError && (
-        <p role="alert" className="error">
-          {stock.error.message}
-        </p>
+        <Alert variant="destructive">{stock.error.message}</Alert>
       )}
       {stock.data && stock.data.length === 0 && <p>No individual rolls in stock.</p>}
       {!!stock.data?.length && rolls.length === 0 && <p>No individual rolls match your filters.</p>}
@@ -374,13 +371,13 @@ export function Stock() {
           <div className="section-head">
             <h2 id="bulk-film-heading">Bulk film (35mm)</h2>
             {spools.data.length > 1 && (
-              <label>
+              <Label>
                 Sort bulk film
-                <select value={bulkSort} onChange={(e) => setBulkSort(e.target.value)}>
-                  <option value="default">Default order</option>
-                  <option value="remaining">Least film remaining</option>
-                </select>
-              </label>
+                <NativeSelect value={bulkSort} onChange={(e) => setBulkSort(e.target.value)}>
+                  <NativeSelectOption value="default">Default order</NativeSelectOption>
+                  <NativeSelectOption value="remaining">Least film remaining</NativeSelectOption>
+                </NativeSelect>
+              </Label>
             )}
           </div>
           {visibleSpools.length === 0 && <p>No bulk film matches your filters.</p>}

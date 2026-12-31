@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, inject, it } from "vitest";
 import { Button } from "./button";
 import { Input } from "./input";
 import { NativeSelect } from "./native-select";
+import { Tabs, TabsList, TabsTrigger } from "./tabs";
 import { Textarea } from "./textarea";
 
 let style: HTMLStyleElement;
@@ -27,6 +28,17 @@ for (const variant of variants) {
     });
   }
 }
+
+it("a tab is at least 44px tall", () => {
+  render(
+    <Tabs defaultValue="a">
+      <TabsList>
+        <TabsTrigger value="a">This year</TabsTrigger>
+      </TabsList>
+    </Tabs>,
+  );
+  expect(minHeight(screen.getByRole("tab"))).toBeGreaterThanOrEqual(44);
+});
 
 it.each([
   ["input", <Input key="i" aria-label="field" />],

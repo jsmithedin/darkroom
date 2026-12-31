@@ -1,4 +1,9 @@
 import { useState } from "react";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type ChangedRow, changedRows, useStock, useStocktake } from "../api/stock";
 import type { FilmType } from "../api/reference";
 import { FilmBox } from "../filmboxes/FilmBox";
@@ -129,60 +134,57 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
       <section className="stack panel" aria-label="Review stocktake">
         <h2>Review differences</h2>
         {stale && (
-          <p role="alert" className="error">
-            Stock changed since you counted. The flagged rows now show the current figure; check
-            them and confirm again. Nothing has been saved.
-          </p>
+          <Alert variant="destructive">Stock changed since you counted. The flagged rows now show the current figure; check
+            them and confirm again. Nothing has been saved.</Alert>
         )}
         {shown.length === 0 ? (
           <p>Every count matches the recorded stock. Nothing to change.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Film</th>
-                <th>Recorded</th>
-                <th>Counted</th>
-                <th>Difference</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Film</TableHead>
+                <TableHead>Recorded</TableHead>
+                <TableHead>Counted</TableHead>
+                <TableHead>Difference</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {shown.map((l) => (
-                <tr key={key(l.film_id, l.format_id)} className={l.flagged ? "flagged" : ""}>
-                  <td>
+                <TableRow key={key(l.film_id, l.format_id)} className={l.flagged ? "bg-destructive/12" : undefined}>
+                  <TableCell className={l.flagged ? "border-l-3 border-destructive pl-3" : undefined}>
                     {l.film} ({l.format})
                     {l.flagged && (
                       <span className="small"> — changed from {l.flagged.expected} to {l.flagged.current}</span>
                     )}
-                  </td>
-                  <td>{l.recorded}</td>
-                  <td>{l.counted}</td>
-                  <td>
+                  </TableCell>
+                  <TableCell>{l.recorded}</TableCell>
+                  <TableCell>{l.counted}</TableCell>
+                  <TableCell>
                     {l.counted === l.recorded
                       ? "now matches"
                       : `${l.counted - l.recorded > 0 ? "+" : ""}${l.counted - l.recorded}`}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
         {matching > 0 && <p className="small">{matching} counted row{matching === 1 ? "" : "s"} matched.</p>}
         <div className="row">
-          <button
-            type="button"
-            className="button primary"
+          <Button
+            size="lg"
             onClick={confirm}
             disabled={save.isPending || differences.length === 0}
           >
             Apply {differences.length} change{differences.length === 1 ? "" : "s"}
-          </button>
-          <button type="button" className="button" onClick={() => setReview(null)}>
+          </Button>
+          <Button variant="secondary" onClick={() => setReview(null)}>
             Back to counting
-          </button>
-          <button type="button" className="button" onClick={onDone}>
+          </Button>
+          <Button variant="secondary" onClick={onDone}>
             Cancel
-          </button>
+          </Button>
         </div>
         {!changedRows(save.error) && <ErrorNote error={save.error} />}
       </section>
@@ -201,20 +203,20 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
       <h2>Stocktake</h2>
       <p className="small">Enter what you actually have. Leave a row blank to skip it; 0 means none found.</p>
       {stock.isPending && <p>Loading…</p>}
-      {stock.isError && <p role="alert" className="error">{stock.error.message}</p>}
+      {stock.isError && <Alert variant="destructive">{stock.error.message}</Alert>}
       <ul className="cards">
         {rows.map((r) => {
           const id = key(r.film_id, r.format_id);
           return (
             <li key={id} className="boxed counting">
               <FilmBox film={{ name: r.film, type: r.type }} format={r.format} />
-              <label htmlFor={`count-${id}`}>
+              <Label htmlFor={`count-${id}`}>
                 <strong>{r.film}</strong>
                 <span>
                   {r.format}, <span>recorded {r.recorded}</span>
                 </span>
-              </label>
-              <input
+              </Label>
+              <Input
                 id={`count-${id}`}
                 aria-label={`Counted ${r.film} ${r.format}`}
                 aria-invalid={(typed[id] ?? "").trim() !== "" && !validCount(typed[id])}
@@ -240,19 +242,19 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
           value={pickFormat.id}
           onChange={(id, item) => setPickFormat({ id, name: item?.name ?? "" })}
         />
-        <button type="button" className="button" onClick={addRow} disabled={!pickFilm.id || !pickFormat.id}>
+        <Button variant="secondary" onClick={addRow} disabled={!pickFilm.id || !pickFormat.id}>
           Add row
-        </button>
+        </Button>
       </div>
       <div className="row">
-        <button type="submit" className="button primary" disabled={entered.length === 0 || invalid}>
+        <Button type="submit" size="lg" disabled={entered.length === 0 || invalid}>
           Review differences
-        </button>
-        <button type="button" className="button" onClick={onDone}>
+        </Button>
+        <Button variant="secondary" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
-      {invalid && <p role="alert" className="error">Counts must be whole numbers from 0 to 100,000.</p>}
+      {invalid && <Alert variant="destructive">Counts must be whole numbers from 0 to 100,000.</Alert>}
     </form>
   );
 }

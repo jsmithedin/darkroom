@@ -91,8 +91,8 @@ it("edits a spool, keeping the used-before-tracking and finished fields", async 
   await user.click(screen.getByRole("button", { name: "Edit" }));
   const form = screen.getByRole("form", { name: "Edit spool" });
   expect(within(form).getByLabelText("Used before tracking (m)")).toHaveValue("9.7");
-  expect(within(form).getByLabelText("Finished")).not.toBeChecked();
-  await user.click(within(form).getByLabelText("Finished"));
+  expect(within(form).getByRole("checkbox", { name: "Finished" })).not.toBeChecked();
+  await user.click(within(form).getByRole("checkbox", { name: "Finished" }));
   await user.click(within(form).getByRole("button", { name: "Save spool" }));
   await waitFor(() => expect(screen.queryByRole("form", { name: "Edit spool" })).not.toBeInTheDocument());
   const patch = api.calls.find((c) => c.method === "PATCH" && c.url === "/api/bulk-rolls/b1")!;
