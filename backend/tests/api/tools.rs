@@ -440,6 +440,24 @@ async fn claude_may_send_numbers_and_lists_as_text() {
 }
 
 #[tokio::test]
+async fn a_date_is_refused_unless_written_in_full() {
+    let claude = Claude::writer().await;
+    let tools = rpc(claude.log.app(), &claude.token, "tools/list", json!({})).await;
+    let mut tried = 0;
+    for tool in tools["result"]["tools"].as_array().unwrap() {
+        for (field, schema) in tool["inputSchema"]["properties"].as_object().unwrap() {
+            if schema["format"] == "date" {
+                let name = tool["name"].as_str().unwrap();
+                let said = claude.refusal(name, json!({ field: "05-01-26" })).await;
+                assert!(said.contains("YYYY-MM-DD"), "{name} {field}: {said}");
+                tried += 1;
+            }
+        }
+    }
+    assert_eq!(tried, 15, "every date the tools take");
+}
+
+#[tokio::test]
 async fn a_malformed_call_says_what_is_wrong() {
     let claude = Claude::writer().await;
     for (arguments, wrong) in [

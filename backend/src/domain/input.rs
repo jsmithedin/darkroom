@@ -4,6 +4,7 @@
 
 use std::{borrow::Cow, fmt, marker::PhantomData, str::FromStr};
 
+use chrono::{Datelike, NaiveDate};
 use rust_decimal::{Decimal, prelude::ToPrimitive};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, de};
@@ -122,6 +123,30 @@ fn number<'de, D: Deserializer<'de>>(
         }
     }
     input.deserialize_any(Number(expected))
+}
+
+/// A day, written `YYYY-MM-DD` and no other way. `NaiveDate` reads `05-01-26` as a day in the year
+/// 5, so no input uses it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Day(NaiveDate);
+
+impl Day {
+    #[must_use]
+    pub fn get(self) -> NaiveDate {
+        self.0
+    }
+}
+
+impl<'de> Deserialize<'de> for Day {
+    fn deserialize<D: Deserializer<'de>>(input: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(input)?;
+        let day = NaiveDate::parse_from_str(&text, "%Y-%m-%d").ok();
+        // Writing it out again shows whether it was in full. The Python app, which a rollback starts,
+        // cannot read years before 1.
+        day.filter(|day| day.to_string() == text && day.year() > 0)
+            .map(Self)
+            .ok_or_else(|| de::Error::custom("Input should be a valid date, written YYYY-MM-DD"))
+    }
 }
 
 /// Yes or no, which may arrive as text or as 1 and 0, as in a query string.
@@ -304,6 +329,7 @@ macro_rules! schema {
     };
 }
 schema!([] Flag, { "type": "boolean" });
+schema!([] Day, { "type": "string", "format": "date" });
 schema!([const MIN: i32, const MAX: i32] Int<MIN, MAX>,
     { "type": "integer", "minimum": MIN, "maximum": MAX });
 schema!([const DIGITS: u32, const PLACES: u32] Exact<DIGITS, PLACES>,
@@ -362,6 +388,30 @@ mod tests {
             assert!(from_str::<Ei>(bad).is_err(), "{bad}");
         }
         assert_eq!(from_str::<Ei>("99999.99").unwrap().get().to_string(), "99999.99");
+    }
+
+    #[test]
+    fn a_date_is_a_real_day_written_in_full() {
+        let day = from_str::<Day>(r#""2028-02-29""#).unwrap().get();
+        assert_eq!(day.to_string(), "2028-02-29");
+        for bad in [
+            "05-01-26",
+            "26-12-31",
+            "1-1-1",
+            "2026-1-5",
+            "0000-01-01",
+            "-0001-01-01",
+            "+2026-01-05",
+            "2026-02-29",
+            "2026-01-05T00:00:00",
+            "2026/01/05",
+            "２026-01-05",
+            "",
+        ] {
+            let error = from_value::<Day>(json!(bad)).unwrap_err().to_string();
+            assert!(error.contains("YYYY-MM-DD"), "{bad}: {error}");
+        }
+        assert!(from_str::<Day>("20260105").is_err());
     }
 
     #[test]

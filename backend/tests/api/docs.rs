@@ -170,3 +170,51 @@ async fn nobody_else_can_read_the_docs() {
         assert_eq!((reply.status, reply.text.contains("/api/rolls")), (401, false), "{path}");
     }
 }
+
+/// The date fields of a body, each with the `kind` of the body that has it, if it has kinds.
+fn dates<'a>(schema: &'a Value, found: &mut Vec<(&'a Value, &'a String)>) {
+    for (name, field) in schema["properties"].as_object().into_iter().flatten() {
+        if field["format"] == "date" {
+            found.push((&schema["properties"]["kind"]["const"], name));
+        }
+    }
+    schema["oneOf"].as_array().into_iter().flatten().for_each(|one| dates(one, found));
+}
+
+#[tokio::test]
+async fn a_date_is_refused_unless_written_in_full() {
+    let app = TestApp::new().await;
+    let writer = app.token("films:write").await;
+    let document = app.get(&writer, "/api/openapi.json").await.json();
+    let mut tried = 0;
+    for (name, operation) in operations(&document) {
+        let (method, path) = name.split_once(' ').unwrap();
+        let path = path
+            .split('/')
+            .map(|part| if part.starts_with('{') { crate::rolls::NOWHERE } else { part })
+            .collect::<Vec<_>>()
+            .join("/");
+        for parameter in operation["parameters"].as_array().into_iter().flatten() {
+            if parameter["in"] == "query" && parameter["schema"]["format"] == "date" {
+                let name = parameter["name"].as_str().unwrap();
+                let reply = app.get(&writer, &format!("{path}?{name}=05-01-26")).await;
+                assert_eq!(reply.status, 422, "{path} {name}");
+                assert!(reply.json().to_string().contains("YYYY-MM-DD"), "{path} {name}");
+                tried += 1;
+            }
+        }
+        let mut found = Vec::new();
+        dates(&operation["requestBody"]["content"]["application/json"]["schema"], &mut found);
+        for (kind, field) in found {
+            let mut body = json!({ field: "05-01-26" });
+            if !kind.is_null() {
+                body["kind"] = kind.clone();
+            }
+            let reply = app.call(&writer, method, &path, &body.to_string()).await;
+            assert_eq!(reply.status, 422, "{name} {body}");
+            assert!(reply.json().to_string().contains("YYYY-MM-DD"), "{name} {body}");
+            tried += 1;
+        }
+    }
+    assert_eq!(tried, 18, "every date in the API");
+}

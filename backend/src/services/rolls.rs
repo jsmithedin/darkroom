@@ -18,7 +18,7 @@ use super::{
 use crate::{
     auth::principal::Principal,
     domain::{
-        input::{Exact, Flag, Patch, Text, not_null},
+        input::{Day, Exact, Flag, Patch, Text, not_null},
         page::{Page, Slice},
         units::{format_stops, stops_vs_box},
     },
@@ -239,7 +239,7 @@ impl TryFrom<Vec<Uuid>> for Lenses {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NewRoll {
-    pub dev_date: NaiveDate,
+    pub dev_date: Day,
     pub camera_id: Uuid,
     #[serde(default)]
     pub lens_ids: Lenses,
@@ -270,7 +270,7 @@ pub struct NewRoll {
 #[serde(deny_unknown_fields)]
 pub struct RollChange {
     #[serde(default, deserialize_with = "not_null")]
-    pub dev_date: Option<NaiveDate>,
+    pub dev_date: Option<Day>,
     #[serde(default, deserialize_with = "not_null")]
     pub camera_id: Option<Uuid>,
     #[serde(default, deserialize_with = "not_null")]
@@ -434,7 +434,7 @@ pub async fn create(pool: &PgPool, who: &Principal, new: NewRoll) -> Result<Roll
     };
     let row = Row {
         id: Uuid::new_v4(),
-        dev_date: new.dev_date,
+        dev_date: new.dev_date.get(),
         camera_id: new.camera_id,
         lens_ids: new.lens_ids.0,
         format_id: new.format_id,
@@ -470,7 +470,7 @@ pub async fn update(pool: &PgPool, who: &Principal, id: Uuid, change: RollChange
     let mut tx = pool.begin().await?;
     let mut row = load(&mut tx, id).await?;
     let (kept, was) = (row.items(), row.uses());
-    row.dev_date = change.dev_date.unwrap_or(row.dev_date);
+    row.dev_date = change.dev_date.map_or(row.dev_date, Day::get);
     row.camera_id = change.camera_id.unwrap_or(row.camera_id);
     row.lens_ids = change.lens_ids.map_or(row.lens_ids, |lenses| lenses.0);
     row.format_id = change.format_id.unwrap_or(row.format_id);

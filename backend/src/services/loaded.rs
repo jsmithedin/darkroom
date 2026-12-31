@@ -19,7 +19,7 @@ use super::{
 use crate::{
     auth::principal::Principal,
     domain::{
-        input::{Exact, Flag, Patch, Text, not_null},
+        input::{Day, Exact, Flag, Patch, Text, not_null},
         units::{format_stops, stops_vs_box},
     },
     error::{AppError, Result},
@@ -118,7 +118,7 @@ pub struct NewLoad {
     pub film_id: Uuid,
     pub format_id: Uuid,
     pub ei: Ei,
-    pub loaded_on: NaiveDate,
+    pub loaded_on: Day,
     #[serde(default)]
     pub source: Source,
     #[serde(default = "Flag::yes")]
@@ -144,9 +144,9 @@ pub struct LoadedChange {
     #[serde(default, deserialize_with = "not_null")]
     pub ei: Option<Ei>,
     #[serde(default, deserialize_with = "not_null")]
-    pub loaded_on: Option<NaiveDate>,
+    pub loaded_on: Option<Day>,
     #[serde(default)]
-    pub finished_on: Patch<NaiveDate>,
+    pub finished_on: Patch<Day>,
     #[serde(default, deserialize_with = "not_null")]
     pub source: Option<Source>,
     #[serde(default, deserialize_with = "not_null")]
@@ -241,7 +241,7 @@ pub async fn create(pool: &PgPool, who: &Principal, new: NewLoad) -> Result<Load
         film_id: new.film_id,
         format_id: new.format_id,
         ei: new.ei.get(),
-        loaded_on: new.loaded_on,
+        loaded_on: new.loaded_on.get(),
         finished_on: None,
         source: new.source,
         counts_against_stock: new.counts_against_stock.0,
@@ -291,11 +291,11 @@ pub async fn update(
     row.film_id = change.film_id.unwrap_or(row.film_id);
     row.format_id = change.format_id.unwrap_or(row.format_id);
     row.ei = change.ei.map_or(row.ei, Exact::get);
-    row.loaded_on = change.loaded_on.unwrap_or(row.loaded_on);
+    row.loaded_on = change.loaded_on.map_or(row.loaded_on, Day::get);
     row.source = change.source.unwrap_or(row.source);
     row.counts_against_stock =
         change.counts_against_stock.map_or(row.counts_against_stock, |f| f.0);
-    change.finished_on.apply(&mut row.finished_on);
+    change.finished_on.map(Day::get).apply(&mut row.finished_on);
     change.notes.map(Text::into_string).apply(&mut row.notes);
     check_items(&mut tx, &row.items(), &kept, None).await?;
     if row.finished_on.is_some_and(|finished| finished < row.loaded_on) {

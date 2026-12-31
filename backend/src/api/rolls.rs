@@ -1,7 +1,6 @@
 //! The film log.
 
 use axum::{Json, extract::State, response::NoContent};
-use chrono::NaiveDate;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use uuid::Uuid;
@@ -10,7 +9,7 @@ use super::route::{Api, Created};
 use crate::{
     auth::caller::{BrowserSession, Reader, Writer},
     domain::{
-        input::Text,
+        input::{Day, Text},
         page::{Limit, Offset, Page, Slice},
     },
     error::Result,
@@ -34,8 +33,8 @@ pub fn routes(api: Api) -> Api {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 struct Wanted {
-    from: Option<NaiveDate>,
-    to: Option<NaiveDate>,
+    from: Option<Day>,
+    to: Option<Day>,
     film: Option<Uuid>,
     camera: Option<Uuid>,
     developer: Option<Uuid>,
@@ -54,8 +53,8 @@ async fn list(
     Query(wanted): Query<Wanted>,
 ) -> Result<Json<Page<Roll>>> {
     let filter = Filter {
-        from: wanted.from,
-        to: wanted.to,
+        from: wanted.from.map(Day::get),
+        to: wanted.to.map(Day::get),
         film_id: wanted.film,
         camera_id: wanted.camera,
         developer_id: wanted.developer,

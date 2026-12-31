@@ -2,7 +2,6 @@
 //! it: each struct's is the tool's description, each field's the argument's.
 #![allow(clippy::doc_markdown, reason = "Claude reads these as plain text")]
 
-use chrono::NaiveDate;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -13,7 +12,7 @@ use super::{
 };
 use crate::{
     domain::{
-        input::{Flag, Int, Text},
+        input::{Day, Flag, Int, Text},
         page::{Limit, Offset, Page, Slice},
     },
     error::{AppError, Result},
@@ -57,9 +56,9 @@ pub(super) fn add(tools: Tools) -> Tools {
 #[serde(deny_unknown_fields)]
 struct ListRolls {
     /// Earliest development date.
-    date_from: Option<NaiveDate>,
+    date_from: Option<Day>,
     /// Latest development date.
-    date_to: Option<NaiveDate>,
+    date_to: Option<Day>,
     /// Film name or id.
     film: Option<String>,
     /// Camera name or id.
@@ -80,8 +79,8 @@ struct ListRolls {
 
 async fn list_rolls(call: Call, ask: ListRolls) -> Result<Page<Roll>> {
     let filter = rolls::Filter {
-        from: ask.date_from,
-        to: ask.date_to,
+        from: ask.date_from.map(Day::get),
+        to: ask.date_to.map(Day::get),
         film_id: find(&call, RefKind::Films, ask.film.as_deref()).await?,
         camera_id: find(&call, RefKind::Cameras, ask.camera.as_deref()).await?,
         developer_id: find(&call, RefKind::Developers, ask.developer.as_deref()).await?,
@@ -118,9 +117,9 @@ struct ListStockMovements {
     /// One kind of entry; 'purchase' for what was bought.
     kind: Option<Kind>,
     /// Earliest date.
-    date_from: Option<NaiveDate>,
+    date_from: Option<Day>,
     /// Latest date.
-    date_to: Option<NaiveDate>,
+    date_to: Option<Day>,
     /// Page size.
     #[serde(default)]
     limit: Limit,
@@ -134,8 +133,8 @@ async fn list_stock_movements(call: Call, ask: ListStockMovements) -> Result<Pag
         film_id: find(&call, RefKind::Films, ask.film.as_deref()).await?,
         format_id: find(&call, RefKind::Formats, ask.format.as_deref()).await?,
         kind: ask.kind,
-        from: ask.date_from,
-        to: ask.date_to,
+        from: ask.date_from.map(Day::get),
+        to: ask.date_to.map(Day::get),
     };
     stock::movements(&call.pool, &filter, &Slice { limit: ask.limit, offset: ask.offset }).await
 }

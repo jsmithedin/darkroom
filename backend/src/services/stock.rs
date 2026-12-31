@@ -22,7 +22,7 @@ use super::{
 use crate::{
     auth::principal::Principal,
     domain::{
-        input::{Int, Patch, Text, not_null},
+        input::{Day, Int, Patch, Text, not_null},
         page::{Page, Slice},
         units::cassette_mm,
     },
@@ -308,7 +308,7 @@ pub(super) async fn insert(db: &mut PgConnection, who: &Principal, row: &Row) ->
 pub struct Purchase {
     pub film_id: Uuid,
     pub format_id: Uuid,
-    pub occurred_on: NaiveDate,
+    pub occurred_on: Day,
     pub rolls: Int<1, 10_000>,
     /// The total on the receipt.
     pub cost_pence: Pence,
@@ -323,7 +323,7 @@ pub struct Purchase {
 #[serde(deny_unknown_fields)]
 pub struct BulkLoad {
     pub bulk_roll_id: Uuid,
-    pub occurred_on: NaiveDate,
+    pub occurred_on: Day,
     pub rolls: Int<1, 1_000>,
     pub exposures_per_cassette: Int<1, 100>,
     #[serde(default)]
@@ -336,7 +336,7 @@ pub struct BulkLoad {
 pub struct GivenAway {
     pub film_id: Uuid,
     pub format_id: Uuid,
-    pub occurred_on: NaiveDate,
+    pub occurred_on: Day,
     pub rolls: Int<-10_000, -1>,
     #[serde(default)]
     pub notes: Option<Notes>,
@@ -348,7 +348,7 @@ pub struct GivenAway {
 pub struct Opening {
     pub film_id: Uuid,
     pub format_id: Uuid,
-    pub occurred_on: NaiveDate,
+    pub occurred_on: Day,
     pub rolls: Int<1, 10_000>,
     #[serde(default)]
     pub notes: Option<Notes>,
@@ -398,7 +398,7 @@ pub async fn record(pool: &PgPool, who: &Principal, new: NewMovement) -> Result<
             ..Row::new(
                 Kind::Purchase,
                 (new.film_id, new.format_id),
-                new.occurred_on,
+                new.occurred_on.get(),
                 new.rolls.get(),
                 new.notes,
             )
@@ -406,14 +406,14 @@ pub async fn record(pool: &PgPool, who: &Principal, new: NewMovement) -> Result<
         NewMovement::Opening(new) => Row::new(
             Kind::Opening,
             (new.film_id, new.format_id),
-            new.occurred_on,
+            new.occurred_on.get(),
             new.rolls.get(),
             new.notes,
         ),
         NewMovement::GivenAway(new) => Row::new(
             Kind::GivenAway,
             (new.film_id, new.format_id),
-            new.occurred_on,
+            new.occurred_on.get(),
             new.rolls.get(),
             new.notes,
         ),
@@ -460,7 +460,7 @@ async fn bulk_load(db: &mut PgConnection, new: BulkLoad) -> Result<Row> {
         bulk_roll_id: Some(new.bulk_roll_id),
         exposures_per_cassette: Some(exposures),
         metres_mm: Some(metres(db, rolls, exposures).await?),
-        ..Row::new(Kind::BulkLoad, pair, new.occurred_on, rolls, new.notes)
+        ..Row::new(Kind::BulkLoad, pair, new.occurred_on.get(), rolls, new.notes)
     })
 }
 
@@ -479,7 +479,7 @@ pub struct Recount {
     pub film_id: Uuid,
     pub format_id: Uuid,
     pub counted: Int<0, 100_000>,
-    pub occurred_on: NaiveDate,
+    pub occurred_on: Day,
     #[serde(default)]
     pub notes: Option<Notes>,
 }
@@ -498,7 +498,7 @@ pub async fn recount(pool: &PgPool, who: &Principal, new: Recount) -> Result<Mov
         let message = format!("Stock already shows {counted}; nothing to adjust.");
         return Err(AppError::Rejected(message));
     }
-    let row = Row::new(Kind::Adjustment, pair, new.occurred_on, rolls, new.notes);
+    let row = Row::new(Kind::Adjustment, pair, new.occurred_on.get(), rolls, new.notes);
     let movement = insert(&mut tx, who, &Row { counted_to: Some(counted), ..row }).await?;
     tx.commit().await?;
     Ok(movement)
@@ -527,7 +527,7 @@ pub struct Count {
 #[serde(deny_unknown_fields)]
 pub struct Stocktake {
     batch_id: Uuid,
-    occurred_on: NaiveDate,
+    occurred_on: Day,
     #[serde(default)]
     notes: Option<Notes>,
     #[schemars(length(min = 1, max = 500))]
@@ -598,7 +598,8 @@ pub async fn stocktake(pool: &PgPool, who: &Principal, new: Stocktake) -> Result
         let counted = count.counted.get();
         let rolls = difference(counted, before.get(&pair))?;
         if rolls != 0 {
-            let row = Row::new(Kind::Adjustment, pair, new.occurred_on, rolls, new.notes.clone());
+            let row =
+                Row::new(Kind::Adjustment, pair, new.occurred_on.get(), rolls, new.notes.clone());
             let (counted_to, count_batch_id) = (Some(counted), Some(new.batch_id));
             insert(&mut tx, who, &Row { counted_to, count_batch_id, ..row }).await?;
         }
@@ -615,7 +616,7 @@ pub async fn stocktake(pool: &PgPool, who: &Principal, new: Stocktake) -> Result
 #[serde(deny_unknown_fields)]
 pub struct MovementChange {
     #[serde(default, deserialize_with = "not_null")]
-    occurred_on: Option<NaiveDate>,
+    occurred_on: Option<Day>,
     #[serde(default)]
     notes: Patch<Notes>,
     #[serde(default, deserialize_with = "not_null")]
@@ -682,7 +683,7 @@ pub async fn update(
     }
     let was = (row.pair(), row.rolls);
     let recut = change.rolls.is_some() || change.exposures_per_cassette.is_some();
-    row.occurred_on = change.occurred_on.unwrap_or(row.occurred_on);
+    row.occurred_on = change.occurred_on.map_or(row.occurred_on, Day::get);
     row.film_id = change.film_id.unwrap_or(row.film_id);
     row.format_id = change.format_id.unwrap_or(row.format_id);
     row.rolls = change.rolls.map_or(row.rolls, Int::get);

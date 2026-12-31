@@ -1,6 +1,9 @@
 //! The binary as the image and the deploy script run it.
 
-use std::process::{Child, Command, Stdio};
+use std::{
+    io::Read,
+    process::{Child, Command, Stdio},
+};
 
 use darkroom::db;
 
@@ -78,4 +81,30 @@ async fn migrate_goes_up_and_refuses_to_go_too_far_down() {
     assert!(!darkroom(&db, &["migrate", "--to", "13"]).status().unwrap().success());
     db::migrate(&db.pool).await.unwrap();
     assert_eq!(db.count("SELECT count(*) FROM formats").await, 3);
+}
+
+#[tokio::test]
+async fn a_failure_is_logged_with_the_request_and_the_id_it_was_answered_with() {
+    let db = TestDb::migrated().await;
+    let address = format!("127.0.0.1:{}", free_port());
+    let mut serve = darkroom(&db, &["serve", "--listen", &address]);
+    let mut app = Running(serve.stdout(Stdio::piped()).spawn().unwrap());
+    let url = format!("http://{address}/api/health");
+    while !darkroom(&db, &["healthcheck", "--url", &url]).status().unwrap().success() {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    db.exec("DROP TABLE personal_access_tokens").await;
+    let request = reqwest::Client::new().get(format!("http://{address}/api/rolls?q=private"));
+    let reply = request.bearer_auth("drk_any").send().await.unwrap();
+    assert_eq!(reply.status(), 500);
+    let id = reply.headers()["x-request-id"].to_str().unwrap().to_owned();
+
+    app.0.kill().unwrap();
+    let mut log = String::new();
+    app.0.stdout.take().unwrap().read_to_string(&mut log).unwrap();
+    let line = log.lines().find(|line| line.contains("request failed")).unwrap();
+    for part in [id.as_str(), "GET", "/api/rolls", "personal_access_tokens"] {
+        assert!(line.contains(part), "{part}: {line}");
+    }
+    assert!(!log.contains("private"), "an address can carry a sign-in code: {log}");
 }

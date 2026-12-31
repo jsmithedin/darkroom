@@ -6,7 +6,6 @@
     reason = "Claude reads these as plain text"
 )]
 
-use chrono::NaiveDate;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use uuid::Uuid;
@@ -17,7 +16,7 @@ use super::{
     tools::{Call, Tools, Wrote},
 };
 use crate::{
-    domain::input::{Exact, Flag, Int, Name, Text},
+    domain::input::{Day, Exact, Flag, Int, Name, Text},
     error::{AppError, Result},
     services::{
         bulk::{self, BulkRoll, BulkRollChange, NewBulkRoll},
@@ -67,7 +66,7 @@ pub(super) fn add(tools: Tools) -> Tools {
 #[serde(deny_unknown_fields)]
 struct LogRoll {
     /// Date the roll was developed.
-    dev_date: NaiveDate,
+    dev_date: Day,
     camera: Which,
     film: Which,
     /// Exposure index it was shot at.
@@ -176,7 +175,7 @@ struct LoadCamera {
     /// Exposure index it will be shot at.
     ei: Ei,
     /// Date it went into the camera.
-    loaded_on: NaiveDate,
+    loaded_on: Day,
     #[serde(default)]
     format: Format,
     /// 'bulk' if hand-rolled.
@@ -225,9 +224,9 @@ struct UpdateLoadedRoll {
     film: Option<Which>,
     format: Option<String>,
     ei: Option<Ei>,
-    loaded_on: Option<NaiveDate>,
+    loaded_on: Option<Day>,
     /// Date it came out of the camera, shot.
-    finished_on: Option<NaiveDate>,
+    finished_on: Option<Day>,
     source: Option<Source>,
     /// Whether this roll is taken from stock.
     counts_against_stock: Option<Flag>,
@@ -275,7 +274,7 @@ enum RollField {
 #[serde(deny_unknown_fields)]
 struct UpdateRoll {
     roll_id: Uuid,
-    dev_date: Option<NaiveDate>,
+    dev_date: Option<Day>,
     camera: Option<Which>,
     film: Option<Which>,
     ei: Option<Ei>,
@@ -376,7 +375,7 @@ async fn update_dev_time_ref(call: Call, ask: UpdateDevTimeRef) -> Result<Wrote<
 #[serde(deny_unknown_fields)]
 struct RecordPurchase {
     film: Which,
-    occurred_on: NaiveDate,
+    occurred_on: Day,
     rolls: Int<1, 10_000>,
     /// Receipt total in pence.
     cost_pence: Int<0, 100_000_000>,
@@ -405,7 +404,7 @@ async fn record_purchase(call: Call, ask: RecordPurchase) -> Result<Wrote<Moveme
 struct RecordBulkLoad {
     /// Spool label or id; see get_bulk_rolls.
     bulk_roll: String,
-    occurred_on: NaiveDate,
+    occurred_on: Day,
     /// Cassettes loaded.
     rolls: Int<1, 1_000>,
     #[serde(default = "thirty_six")]
@@ -443,7 +442,7 @@ async fn spool(call: &Call, wanted: &str) -> Result<Uuid> {
 #[serde(deny_unknown_fields)]
 struct RecordGivenAway {
     film: Which,
-    occurred_on: NaiveDate,
+    occurred_on: Day,
     /// How many rolls, positive.
     rolls: Int<1, 10_000>,
     #[serde(default)]
@@ -471,7 +470,7 @@ struct RecordStockAdjustment {
     film: Which,
     /// Rolls actually counted.
     counted: Int<0, 100_000>,
-    occurred_on: NaiveDate,
+    occurred_on: Day,
     #[serde(default)]
     format: Format,
     notes: Option<Notes>,
@@ -501,7 +500,7 @@ struct CreateBulkRoll {
     length_mm: Int<1, 1_000_000>,
     cost_pence: Option<Int<0, 100_000_000>>,
     supplier: Option<Notes>,
-    bought_on: Option<NaiveDate>,
+    bought_on: Option<Day>,
     /// Used before tracking.
     #[serde(default)]
     used_before_mm: Int<0, 1_000_000>,
@@ -533,7 +532,7 @@ struct UpdateBulkRoll {
     length_mm: Option<Int<1, 1_000_000>>,
     cost_pence: Option<Int<0, 100_000_000>>,
     supplier: Option<Notes>,
-    bought_on: Option<NaiveDate>,
+    bought_on: Option<Day>,
     used_before_mm: Option<Int<0, 1_000_000>>,
     /// Mark the spool used up.
     finished: Option<Flag>,

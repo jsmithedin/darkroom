@@ -1,7 +1,6 @@
 //! Stock, the movements behind it, recounts and stocktakes.
 
 use axum::{Json, extract::State, response::NoContent};
-use chrono::NaiveDate;
 use schemars::JsonSchema;
 use serde::Deserialize;
 use uuid::Uuid;
@@ -10,7 +9,7 @@ use super::route::{Api, Created};
 use crate::{
     auth::caller::{BrowserSession, Reader, Writer},
     domain::{
-        input::Flag,
+        input::{Day, Flag},
         page::{Limit, Offset, Page, Slice},
     },
     error::Result,
@@ -55,8 +54,8 @@ struct Wanted {
     film: Option<Uuid>,
     format: Option<Uuid>,
     kind: Option<Kind>,
-    from: Option<NaiveDate>,
-    to: Option<NaiveDate>,
+    from: Option<Day>,
+    to: Option<Day>,
     #[serde(default)]
     limit: Limit,
     #[serde(default)]
@@ -69,6 +68,7 @@ async fn movements(
     Query(wanted): Query<Wanted>,
 ) -> Result<Json<Page<Movement>>> {
     let Wanted { film: film_id, format: format_id, kind, from, to, limit, offset } = wanted;
+    let (from, to) = (from.map(Day::get), to.map(Day::get));
     let filter = Filter { film_id, format_id, kind, from, to };
     stock::movements(&state.pool, &filter, &Slice { limit, offset }).await.map(Json)
 }

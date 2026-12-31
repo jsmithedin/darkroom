@@ -22,7 +22,7 @@ Done 2026-12-31, just before the Python code was removed. Both tools used here (
 | Four unknown addresses under `/mcp` and `/.well-known` | 404 as plain text | 404 as JSON, like every other |
 | `PUT /api/rolls`, `DELETE /api/health` | 404 | 405, with the methods that do work |
 
-The wording of messages about malformed input differs and was left out of the comparison.
+The wording of messages about malformed input differs and was left out of the comparison. A date must be written `YYYY-MM-DD`; Python also took `2026-01-05T00:00:00`.
 
 ## A rehearsal with real data
 

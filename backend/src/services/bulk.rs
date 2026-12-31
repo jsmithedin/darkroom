@@ -11,7 +11,7 @@ use super::reference::{self, FilmRef, FilmType, RefKind};
 use crate::{
     auth::principal::Principal,
     domain::{
-        input::{Flag, Int, Name, Patch, Text, not_null},
+        input::{Day, Flag, Int, Name, Patch, Text, not_null},
         units::{Spool, bulk_derived},
     },
     error::{AppError, Result},
@@ -123,7 +123,7 @@ pub struct NewBulkRoll {
     #[serde(default)]
     pub supplier: Option<Text<2000>>,
     #[serde(default)]
-    pub bought_on: Option<NaiveDate>,
+    pub bought_on: Option<Day>,
     /// Film used before tracking began.
     #[serde(default)]
     pub used_before_mm: Used,
@@ -148,7 +148,7 @@ pub struct BulkRollChange {
     #[serde(default)]
     pub supplier: Patch<Text<2000>>,
     #[serde(default)]
-    pub bought_on: Patch<NaiveDate>,
+    pub bought_on: Patch<Day>,
     #[serde(default, deserialize_with = "not_null")]
     pub used_before_mm: Option<Used>,
     #[serde(default, deserialize_with = "not_null")]
@@ -236,7 +236,7 @@ pub async fn create(pool: &PgPool, who: &Principal, new: NewBulkRoll) -> Result<
         length_mm: new.length_mm.get(),
         cost_pence: new.cost_pence.map(Int::get),
         supplier: new.supplier.map(Text::into_string),
-        bought_on: new.bought_on,
+        bought_on: new.bought_on.map(Day::get),
         used_before_mm: new.used_before_mm.get(),
         finished: new.finished.0,
         notes: new.notes.map(Text::into_string),
@@ -270,7 +270,7 @@ pub async fn update(
     row.finished = change.finished.map_or(row.finished, |flag| flag.0);
     change.cost_pence.map(Int::get).apply(&mut row.cost_pence);
     change.supplier.map(Text::into_string).apply(&mut row.supplier);
-    change.bought_on.apply(&mut row.bought_on);
+    change.bought_on.map(Day::get).apply(&mut row.bought_on);
     change.notes.map(Text::into_string).apply(&mut row.notes);
     store(&mut tx, who, &row).await?;
     tx.commit().await?;
