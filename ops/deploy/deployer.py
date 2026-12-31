@@ -35,6 +35,7 @@ if sys.version_info < (3, 10):  # noqa: UP036 - the NUC's Python may be older th
 
 API = "https://api.github.com"
 DEFAULT_CHECKS = ("backend", "frontend", "image", "skills")
+NO_SUCH_COMMAND = (126, 127)  # how Docker reports a command the image does not have
 
 Http = Callable[[str, bytes | None], tuple[int, Any]]
 Run = Callable[[list[str], dict[str, str]], tuple[int, str]]
@@ -340,13 +341,22 @@ class Deployer:
             )  # fmt: skip
         return not code, out[-400:]
 
+    def in_app(self, command: list[str], python: list[str]) -> tuple[int, str]:
+        """Run the app's own `darkroom` command in its container, or `python` in an image that
+        has no such command (every release before the Rust backend). A command that runs and
+        fails is a real answer, so it never falls back."""
+        code, out = self.compose("exec", "-T", "app", "darkroom", *command)
+        if code in NO_SUCH_COMMAND:
+            code, out = self.compose("exec", "-T", "app", *python)
+        return code, out
+
     def app_healthy(self) -> tuple[bool, str]:
         probe = (
             "import json,urllib.request as u;"
             "d=json.load(u.urlopen('http://localhost:8000/api/health'));"
             "raise SystemExit(0 if d.get('db') is True else 1)"
         )
-        code, out = self.compose("exec", "-T", "app", "python", "-c", probe)
+        code, _ = self.in_app(["healthcheck"], python=["python", "-c", probe])
         if code:
             return False, "app container health check failed"
         if self.c.health_url:

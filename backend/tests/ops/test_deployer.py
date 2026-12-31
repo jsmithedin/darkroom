@@ -146,6 +146,7 @@ class Fake:
         self.fail: set[str] = set()  # command keywords that exit non-zero
         self.healthy = True
         self.bad_shas: set[str] = set()  # commits whose containers never become healthy
+        self.rust_shas: set[str] = set()  # commits whose image has the `darkroom` command
         self.current = ""
         # schema revision each commit ships, and what the database is at
         self.heads = {SHA: "0012", OLD: "0012"}
@@ -200,6 +201,8 @@ class Fake:
         if "up" in cmd:  # start-up runs `alembic upgrade head`
             self.db_rev = max(self.db_rev, self.heads.get(self.current, self.db_rev))
         if "exec" in cmd:
+            if ("darkroom" in cmd) != (self.current in self.rust_shas):
+                return 127, "executable file not found in $PATH"
             # code cannot start on a schema newer than it knows
             unknown = self.db_rev > self.heads.get(self.current, self.db_rev)
             broken = self.current in self.bad_shas or unknown
@@ -303,6 +306,23 @@ def test_failed_start_rolls_back_and_does_not_retry(world: Fake) -> None:
     world.commands.clear()
     world.d.deploy()  # same commit again: left alone
     assert world.commands == []
+
+
+def test_a_rust_release_is_checked_with_its_own_command(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.rust_shas = {SHA}
+    assert world.d.deploy() == 0
+    assert world.state()["deployed_sha"] == SHA
+
+
+def test_an_unhealthy_rust_release_does_not_fall_back_to_the_python_check(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.rust_shas, world.bad_shas = {SHA}, {SHA}
+    world.d.deploy()
+    checks = [c for c in world.commands if "exec" in c and "psql" not in c]
+    before_rollback = checks[: next(i for i, c in enumerate(checks) if "python" in c) - 1]
+    assert before_rollback and all("darkroom" in c for c in before_rollback)
+    assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
 
 
 def test_rollback_that_also_fails_says_so(world: Fake) -> None:
