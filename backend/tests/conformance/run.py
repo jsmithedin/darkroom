@@ -145,12 +145,12 @@ def compare(first: str, second: str, prefix: str) -> int:
         Path(out).write_text(json.dumps(ours, indent=1))
     different = 0
     for name in ours | theirs:
-        if not name.startswith(prefix):
+        if not name.startswith(prefix) or (os.environ.get("PARTIAL") and name not in theirs):
             continue
         a, b = (json.dumps(side.get(name), indent=1, sort_keys=True) for side in (ours, theirs))
         if a != b:
             different += 1
-            if different <= 12:
+            if different <= int(os.environ.get("SHOW", "12")):
                 lines_a, lines_b = a.splitlines(), b.splitlines()
                 import difflib
 

@@ -1,8 +1,14 @@
 //! Tests against the real router and a real Postgres. Each test has its own database.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
+mod access;
 mod commands;
+#[path = "../fake_google.rs"]
+mod fake_google;
 mod health;
+mod login;
 mod mcp;
 mod migrations;
+mod purge;
 mod support;
+mod tokens;

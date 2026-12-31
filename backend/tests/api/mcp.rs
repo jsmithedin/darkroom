@@ -30,7 +30,7 @@ fn post(uri: &str, headers: &[(&str, &str)], message: &Value) -> Request<Body> {
     request.body(Body::from(message.to_string())).unwrap()
 }
 
-async fn connect(app: &TestApp, token: &str) -> Reply {
+pub(crate) async fn connect(app: &TestApp, token: &str) -> Reply {
     let bearer = format!("Bearer {token}");
     app.send(post("/mcp", &[("Authorization", &bearer)], &initialize())).await
 }

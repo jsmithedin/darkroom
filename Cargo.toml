@@ -22,17 +22,24 @@ path = "backend/src/main.rs"
 name = "api"
 path = "backend/tests/api/main.rs"
 
+# The real app with a fake Google, for the tests that talk to a running server.
+[[example]]
+name = "test_server"
+path = "backend/examples/test_server.rs"
+
 [dependencies]
 axum = "0.8.9"
 base64 = "0.23"
 chrono = { version = "0.4.46", features = ["serde"] }
 clap = { version = "4.6", features = ["derive", "env"] }
 dotenvy = "0.15"
-reqwest = { version = "0.13.6", default-features = false, features = ["json", "rustls"] }
+hmac = "0.13"
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["form", "json", "rustls"] }
 rand = "0.10"
 rmcp = { version = "3.17.1", default-features = false, features = ["base64", "macros", "server", "transport-streamable-http-server"] }
 rust_decimal = { version = "1.43", features = ["serde-float"] }
-schemars = "1"
+schemars = { version = "1", features = ["chrono04", "rust_decimal1", "uuid1"] }
 secrecy = "0.10"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -45,7 +52,7 @@ tokio = { version = "1.55", features = ["macros", "net", "rt-multi-thread", "sig
 tower-http = { version = "0.7", features = ["request-id", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-url = "2"
+url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 
 [lints.rust]
@@ -77,5 +84,6 @@ debug = false
 strip = "symbols"
 
 [dev-dependencies]
+aws-lc-rs = { version = "1", default-features = false }
 http-body-util = "0.1"
 tower = { version = "0.5", features = ["util"] }

@@ -1,0 +1,19 @@
+//! The REST API: thin adapters over `services`.
+
+pub mod audit;
+pub mod auth;
+pub mod connections;
+pub mod health;
+pub mod html;
+pub mod route;
+pub mod tokens;
+
+use route::Api;
+
+/// Every route, with what each needs.
+#[must_use]
+pub fn routes() -> Api {
+    [health::routes, auth::routes, tokens::routes, connections::routes, audit::routes]
+        .into_iter()
+        .fold(Api::default(), |api, add| add(api))
+}

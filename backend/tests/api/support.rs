@@ -1,18 +1,28 @@
 //! A database per test, cloned from a migrated template, and an app to go with it.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+};
 
 use axum::{
     Router,
     body::Body,
     http::{HeaderMap, Request},
 };
-use darkroom::{config::Settings, db};
+use darkroom::{
+    auth::sessions,
+    config::Settings,
+    db,
+    server::{self, AppState},
+};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use sqlx::{Connection, PgConnection, PgPool, postgres::PgConnectOptions, postgres::PgPoolOptions};
 use tower::ServiceExt;
 use uuid::Uuid;
+
+use crate::fake_google::FakeGoogle;
 
 /// Any Postgres 16 server the tests may create databases on.
 fn server() -> PgConnectOptions {
@@ -134,8 +144,14 @@ pub(crate) fn free_port() -> u16 {
 pub(crate) struct TestApp {
     pub(crate) db: TestDb,
     pub(crate) router: Router,
+    pub(crate) google: Arc<FakeGoogle>,
     pub(crate) user: Uuid,
 }
+
+/// The headers that say who is asking.
+pub(crate) type Who = Vec<(&'static str, String)>;
+
+pub(crate) const ORIGIN: &str = "https://film.jamielab.uk";
 
 impl TestApp {
     pub(crate) async fn new() -> Self {
@@ -143,8 +159,47 @@ impl TestApp {
         let user = "INSERT INTO users (email, name, google_sub) \
                     VALUES ('me@example.com', 'Me', 'sub-1') RETURNING id";
         let user = sqlx::query_scalar(user).fetch_one(&db.pool).await.unwrap();
-        let router = darkroom::server::app(settings(), db.pool.clone());
-        Self { db, router, user }
+        let google = Arc::new(FakeGoogle::new());
+        let settings = Arc::new(settings());
+        let state = AppState { pool: db.pool.clone(), settings, oidc: google.clone() };
+        Self { db, router: server::app(state), google, user }
+    }
+
+    /// The person, signed in to the web app.
+    pub(crate) async fn browser(&self) -> Who {
+        let raw = sessions::create(&self.db.pool, self.user).await.unwrap();
+        let cookie = format!("{}={raw}", sessions::COOKIE);
+        let session = sessions::find(&self.db.pool, &raw).await.unwrap().unwrap();
+        let origin = ORIGIN.to_owned();
+        vec![("cookie", cookie), ("origin", origin), ("x-csrf-token", session.csrf_token)]
+    }
+
+    /// Someone holding a personal access token.
+    pub(crate) async fn token(&self, scope: &str) -> Who {
+        vec![("authorization", format!("Bearer {}", self.pat(scope).await))]
+    }
+
+    pub(crate) async fn call(&self, who: &Who, method: &str, path: &str, body: &str) -> Reply {
+        let mut request = Request::builder().method(method).uri(path);
+        for (name, value) in who {
+            request = request.header(*name, value);
+        }
+        if !body.is_empty() {
+            request = request.header("content-type", "application/json");
+        }
+        self.send(request.body(Body::from(body.to_owned())).unwrap()).await
+    }
+
+    pub(crate) async fn get(&self, who: &Who, path: &str) -> Reply {
+        self.call(who, "GET", path, "").await
+    }
+
+    pub(crate) async fn post(&self, who: &Who, path: &str, body: Value) -> Reply {
+        self.call(who, "POST", path, &body.to_string()).await
+    }
+
+    pub(crate) async fn delete(&self, who: &Who, path: &str) -> Reply {
+        self.call(who, "DELETE", path, "").await
     }
 
     /// A new personal access token.
@@ -209,6 +264,17 @@ pub(crate) struct Reply {
 impl Reply {
     pub(crate) fn json(&self) -> Value {
         serde_json::from_str(&self.text).unwrap_or_else(|e| panic!("{e}: {}", self.text))
+    }
+
+    /// The value a cookie was set to.
+    pub(crate) fn cookie(&self, name: &str) -> Option<String> {
+        self.cookie_line(name)?.split([';', '=']).nth(1).map(str::to_owned)
+    }
+
+    /// The whole `Set-Cookie` line.
+    pub(crate) fn cookie_line(&self, name: &str) -> Option<&str> {
+        let lines = self.headers.get_all("set-cookie").iter().map(|line| line.to_str().unwrap());
+        lines.into_iter().find(|line| line.split('=').next() == Some(name))
     }
 
     pub(crate) fn header(&self, name: &str) -> &str {

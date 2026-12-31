@@ -1,14 +1,15 @@
-//! JSON bodies and query strings, refused with a 422 that names the field.
+//! JSON bodies, query strings and ids, refused with a 422 that names the field.
 
 use std::future::ready;
 
 use axum::{
     body::Bytes,
-    extract::{FromRequest, FromRequestParts, Request},
+    extract::{FromRequest, FromRequestParts, RawPathParams, Request},
     http::request::Parts,
     response::{IntoResponse, Response},
 };
 use serde::de::DeserializeOwned;
+use uuid::Uuid;
 
 use crate::error::{AppError, FieldError};
 
@@ -22,6 +23,10 @@ pub trait Check {
 /// A JSON body.
 #[derive(Debug)]
 pub struct Body<T>(pub T);
+
+/// The id in the path.
+#[derive(Debug)]
+pub struct Id(pub Uuid);
 
 /// The query string.
 #[derive(Debug)]
@@ -42,6 +47,18 @@ impl<S: Send + Sync, T: DeserializeOwned + Check> FromRequest<S> for Body<T> {
     }
 }
 
+impl<S: Send + Sync> FromRequestParts<S> for Id {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
+        let path =
+            RawPathParams::from_request_parts(parts, state).await.map_err(AppError::internal)?;
+        let (name, value) = path.iter().next().unwrap_or_default();
+        let id = value.parse().map_err(|_| invalid(&["path", name], "Input should be a UUID"))?;
+        Ok(Self(id))
+    }
+}
+
 impl<S: Send + Sync, T: DeserializeOwned + Send> FromRequestParts<S> for Query<T> {
     type Rejection = AppError;
 
@@ -57,11 +74,9 @@ impl<S: Send + Sync, T: DeserializeOwned + Send> FromRequestParts<S> for Query<T
 }
 
 fn refusal<E: std::error::Error>(part: &str, error: &serde_path_to_error::Error<E>) -> AppError {
-    let path = error.path().to_string();
-    let mut loc = vec![part];
-    if path != "." {
-        loc.extend(path.split('.'));
-    }
+    let path: Vec<String> = error.path().iter().map(ToString::to_string).collect();
+    let steps = path.iter().map(|step| step.trim_matches(['[', ']'])).filter(|step| *step != "?");
+    let loc: Vec<&str> = std::iter::once(part).chain(steps).collect();
     let message = error.inner().to_string();
     // serde_json adds " at line 1 column 9", which means nothing to someone filling in a form.
     let message = message.split(" at line ").next().unwrap_or_default();
@@ -121,7 +136,7 @@ mod tests {
         let detail = json!([{"loc": ["body", "rolls"], "msg": msg, "type": "value_error"}]);
         assert_eq!((status, body), (422, json!({ "detail": detail })));
         let (_, body) = send("/", r#"{"rolls": 1, "counts": [1, 9]}"#).await;
-        assert_eq!(body["detail"][0]["loc"], json!(["body", "counts[1]"]));
+        assert_eq!(body["detail"][0]["loc"], json!(["body", "counts", "1"]));
         assert_eq!(
             send("/", r#"{"rolls": 7}"#).await.1["detail"][0]["msg"],
             "seven is not allowed"

@@ -2,12 +2,16 @@
 
 use std::fmt;
 
+use schemars::JsonSchema;
+use serde::Deserialize;
 use uuid::Uuid;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, JsonSchema)]
 pub enum Scope {
+    #[serde(rename = "films:read")]
     Read,
     /// Also allows reading.
+    #[serde(rename = "films:write")]
     Write,
 }
 
@@ -40,6 +44,18 @@ pub enum Via {
     Pat,
     /// An app connected through OAuth.
     OAuth,
+}
+
+impl Via {
+    /// As stored with each entry in Activity.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Session => "session",
+            Self::Pat => "pat",
+            Self::OAuth => "oauth",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

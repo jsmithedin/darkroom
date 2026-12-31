@@ -1,0 +1,68 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH families AS (\n               SELECT family_id, min(created_at) AS since\n               FROM oauth_tokens WHERE user_id = $1 GROUP BY family_id\n           )\n           SELECT t.client_id, c.name,\n                  array_agg(DISTINCT scope ORDER BY scope) AS \"scopes!\",\n                  min(f.since) AS \"connected_at!\",\n                  max(t.created_at) AS \"last_refreshed_at!\",\n                  max(t.refresh_expires_at) AS \"expires_at!\"\n           FROM oauth_tokens t\n           JOIN families f USING (family_id)\n           JOIN oauth_clients c ON c.id = t.client_id\n           CROSS JOIN unnest(t.scopes) AS scope\n           WHERE t.user_id = $1 AND t.revoked_at IS NULL AND t.rotated_at IS NULL\n             AND t.refresh_expires_at > now()\n           GROUP BY t.client_id, c.name\n           ORDER BY max(t.created_at) DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "client_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "oauth_tokens",
+            "name": "client_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "oauth_clients",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "scopes!",
+        "type_info": "VarcharArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "connected_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "last_refreshed_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "expires_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "575b89bd9c0002d2ab1fbe8e6d56b33b038d7f7be0339d0b00b7f4a0e6537eb8"
+}

@@ -1,9 +1,15 @@
 //! `darkroom serve` runs the app; the other commands are for deploys and scripts.
 
-use std::{io::IsTerminal, net::SocketAddr, process::ExitCode, time::Duration};
+use std::{io::IsTerminal, net::SocketAddr, process::ExitCode, sync::Arc, time::Duration};
 
 use clap::{Parser, Subcommand};
-use darkroom::{config::Settings, db, server};
+use darkroom::{
+    auth::google::Google,
+    config::Settings,
+    db,
+    server::{self, AppState},
+    services::{access, purge},
+};
 use tokio::{net::TcpListener, signal::unix};
 use tracing_subscriber::EnvFilter;
 
@@ -75,7 +81,10 @@ async fn serve(listen: SocketAddr) -> Result<(), AnyError> {
     let settings = Settings::from_env()?;
     let pool = db::connect(&settings)?;
     db::migrate(&pool).await?;
-    let app = server::app(settings, pool.clone());
+    access::sync_allowed_users(&pool, &settings.allowed_emails).await?;
+    tokio::spawn(purge::daily(pool.clone()));
+    let oidc = Arc::new(Google::new(&settings)?);
+    let app = server::app(AppState { pool: pool.clone(), settings: Arc::new(settings), oidc });
     let listener = TcpListener::bind(listen).await?;
     tracing::info!(%listen, "serving");
     axum::serve(listener, app).with_graceful_shutdown(stopped()?).await?;

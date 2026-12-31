@@ -19,6 +19,12 @@ pub fn hash(raw: &str) -> String {
     })
 }
 
+/// Compares two secrets without the time taken saying how much of one was right.
+#[must_use]
+pub fn same(a: &str, b: &str) -> bool {
+    Sha256::digest(a) == Sha256::digest(b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -28,6 +34,12 @@ mod tests {
         // Python: hashlib.sha256(b"drk_example").hexdigest()
         let stored = "4e0facffb42eff1a9088888198d5507b818507c04cdca8ce382930595ff198e5";
         assert_eq!(hash("drk_example"), stored);
+    }
+
+    #[test]
+    fn only_the_same_secret_is_the_same() {
+        assert!(same("abc", "abc"));
+        assert!(!same("abc", "abd") && !same("abc", "") && !same("", "abc"));
     }
 
     #[test]

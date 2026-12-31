@@ -2,9 +2,10 @@
 //!
 //! Numbers may arrive as text (`"400"`): the Python app accepted that, and AI clients send it.
 
-use std::{fmt, marker::PhantomData, str::FromStr};
+use std::{borrow::Cow, fmt, marker::PhantomData, str::FromStr};
 
 use rust_decimal::{Decimal, prelude::ToPrimitive};
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, de};
 
 /// A whole number from `MIN` to `MAX`.
@@ -12,9 +13,23 @@ use serde::{Deserialize, Deserializer, de};
 pub struct Int<const MIN: i32, const MAX: i32>(i32);
 
 impl<const MIN: i32, const MAX: i32> Int<MIN, MAX> {
+    /// For constants: one that is out of range does not compile.
+    #[must_use]
+    pub const fn fixed<const VALUE: i32>() -> Self {
+        const { assert!(MIN <= VALUE && VALUE <= MAX) }
+        Self(VALUE)
+    }
+
     #[must_use]
     pub fn get(self) -> i32 {
         self.0
+    }
+}
+
+/// Zero, for the types whose range includes it.
+impl<const MAX: i32> Default for Int<0, MAX> {
+    fn default() -> Self {
+        Self(0)
     }
 }
 
@@ -220,6 +235,41 @@ where
         }
     }
     input.deserialize_option(NotNull(PhantomData))
+}
+
+/// Schemas for the API docs and for the MCP tools' arguments, written in place.
+macro_rules! schema {
+    ([$($limits:tt)*] $name:ty, $schema:tt) => {
+        impl<$($limits)*> JsonSchema for $name {
+            fn inline_schema() -> bool {
+                true
+            }
+            fn schema_name() -> Cow<'static, str> {
+                stringify!($name).into()
+            }
+            fn json_schema(_: &mut SchemaGenerator) -> Schema {
+                json_schema!($schema)
+            }
+        }
+    };
+}
+schema!([const MIN: i32, const MAX: i32] Int<MIN, MAX>,
+    { "type": "integer", "minimum": MIN, "maximum": MAX });
+schema!([const DIGITS: u32, const PLACES: u32] Exact<DIGITS, PLACES>,
+    { "type": "number", "exclusiveMinimum": 0 });
+schema!([const MAX: usize] Text<MAX>, { "type": "string", "maxLength": MAX });
+schema!([const MAX: usize] Name<MAX>, { "type": "string", "minLength": 1, "maxLength": MAX });
+
+impl<T: JsonSchema> JsonSchema for Patch<T> {
+    fn inline_schema() -> bool {
+        true
+    }
+    fn schema_name() -> Cow<'static, str> {
+        Option::<T>::schema_name()
+    }
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        Option::<T>::json_schema(generator)
+    }
 }
 
 #[cfg(test)]

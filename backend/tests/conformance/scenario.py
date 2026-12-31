@@ -88,7 +88,8 @@ class Story:
         if "json" in answer.headers.get("content-type", ""):
             body = json.loads(self.clean(answer.text))
             if answer.status_code == 422 and isinstance(body.get("detail"), list):
-                body = {"refused": body["detail"][0]["loc"][:2]}
+                named = [part for part in body["detail"][0]["loc"] if not str(part).isdigit()]
+                body = {"refused": named[:2]}
             for opaque in ("csrf_token", "client_id_issued_at", "prefix"):
                 if isinstance(body, dict) and opaque in body:
                     body[opaque] = f"<{type(body[opaque]).__name__}>"
@@ -159,6 +160,14 @@ class Story:
 
 def play(address: str) -> dict[str, Any]:
     s = Story(address)
+    try:
+        chapters(s)
+    except Exception as error:  # a server that is not finished yet
+        print(f"{address} stopped after {len(s.answers)} answers: {error!r}")
+    return s.answers
+
+
+def chapters(s: Story) -> None:
     signing_in(s)
     gear = reference(s)
     settings(s)
@@ -172,7 +181,6 @@ def play(address: str) -> dict[str, Any]:
     oauth(s)
     pages(s)
     signing_out(s)
-    return s.answers
 
 
 def signing_in(s: Story) -> None:

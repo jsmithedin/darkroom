@@ -4,7 +4,7 @@ use std::process::{Child, Command, Stdio};
 
 use darkroom::db;
 
-use crate::support::{TestDb, free_port, url_of};
+use crate::support::{TestApp, TestDb, free_port, url_of};
 
 fn darkroom(db: &TestDb, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_darkroom"));
@@ -22,32 +22,45 @@ impl Drop for Running {
     }
 }
 
-#[tokio::test]
-async fn serve_migrates_answers_the_health_check_and_stops_when_told() {
-    let db = TestDb::empty().await;
+/// Starts the app and waits for it to pass its own health check.
+async fn serve(db: &TestDb) -> Running {
     let address = format!("127.0.0.1:{}", free_port());
     let url = format!("http://{address}/api/health");
-    let healthy = || darkroom(&db, &["healthcheck", "--url", &url]).status().unwrap().success();
+    let healthy = || darkroom(db, &["healthcheck", "--url", &url]).status().unwrap().success();
     assert!(!healthy(), "nothing is listening yet");
-
-    let mut app = Running(darkroom(&db, &["serve", "--listen", &address]).spawn().unwrap());
-    let mut tries = 0;
-    while !healthy() {
-        tries += 1;
-        assert!(tries < 100, "the app never became healthy");
+    let app = Running(darkroom(db, &["serve", "--listen", &address]).spawn().unwrap());
+    for _ in 0..100 {
+        if healthy() {
+            return app;
+        }
         tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     }
-    assert_eq!(db.count("SELECT max(version) FROM _sqlx_migrations").await, 14);
+    panic!("the app never became healthy")
+}
 
+#[tokio::test]
+async fn serve_migrates_and_stops_when_told() {
+    let db = TestDb::empty().await;
+    let mut app = serve(&db).await;
+    assert_eq!(db.count("SELECT max(version) FROM _sqlx_migrations").await, 14);
     let pid = app.0.id().to_string();
     assert!(Command::new("kill").args(["-TERM", &pid]).status().unwrap().success());
     assert!(app.0.wait().unwrap().success(), "SIGTERM is a normal stop");
 }
 
 #[tokio::test]
+async fn serve_applies_the_allowed_list_and_purges_old_sessions() {
+    let app = TestApp::new().await;
+    app.browser().await;
+    app.db.exec("UPDATE sessions SET expires_at = now()").await;
+    let _running = serve(&app.db).await; // with nobody on the list
+    assert_eq!(app.db.count("SELECT count(*) FROM users WHERE is_active").await, 0);
+    assert_eq!(app.db.count("SELECT count(*) FROM sessions").await, 0);
+}
+
+#[tokio::test]
 async fn the_health_check_fails_when_the_database_does() {
-    let db = TestDb::migrated().await;
-    let app = darkroom::server::app(crate::support::settings(), db.pool.clone());
+    let TestApp { db, router: app, .. } = TestApp::new().await;
     db.pool.close().await;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/api/health", listener.local_addr().unwrap());
