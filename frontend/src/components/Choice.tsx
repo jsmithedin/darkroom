@@ -16,7 +16,7 @@ export function Choice<T extends string>({ label, options, value, onChange, clas
       aria-label={label}
       value={[value]}
       // Pressing the one already chosen would leave none, so that does nothing.
-      onValueChange={([next]) => next && onChange(next)}
+      onValueChange={([next]) => next !== undefined && onChange(next)}
     >
       {options.map((o) => (
         <ToggleGroupItem key={o.value} value={o.value}>

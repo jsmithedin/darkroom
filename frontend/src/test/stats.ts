@@ -3,8 +3,16 @@ import { type MockApi, installMockApi, reply } from "./mockApi";
 const film = (id: string, name: string, type = "bw") => ({ id, name, type });
 const FORMATS = { m35: { id: "m35", name: "35mm" }, m120: { id: "m120", name: "120" } };
 
+/** All in January: 23 rolls of 120 and the rest 35mm, 8 in colour. */
 const points = (year: number, count: number) =>
-  Array.from({ length: 12 }, (_, i) => ({ year, month: i + 1, count: i === 0 ? count : 0, cumulative: count }));
+  Array.from({ length: 12 }, (_, i) => ({
+    year,
+    month: i + 1,
+    count: i === 0 ? count : 0,
+    cumulative: count,
+    formats: i === 0 ? [{ id: "m35", name: "35mm", count: count - 23 }, { id: "m120", name: "120", count: 23 }] : [],
+    types: i === 0 ? [{ id: null, name: "bw", count: count - 8 }, { id: null, name: "colour", count: 8 }] : [],
+  }));
 
 export const period = (over: Record<string, unknown> = {}) => ({
   period: "year",
@@ -20,7 +28,16 @@ export const period = (over: Record<string, unknown> = {}) => ({
     format: [{ id: "m35", name: "35mm", count: 37 }, { id: "m120", name: "120", count: 23 }],
     type: [{ id: null, name: "bw", count: 51 }],
     source: [{ id: null, name: "factory", count: 54 }, { id: null, name: "bulk", count: 6 }],
+    lens: [{ id: "l1", name: "Planar 50mm", count: 7 }, { id: "l2", name: "Mandler 35mm", count: 5 }],
+    exposure: [
+      { id: null, name: "box", count: 47 }, { id: null, name: "pushed", count: 12 }, { id: null, name: "pulled", count: 1 },
+    ],
   },
+  off_box: [
+    { film_id: "f1", name: "Ilford HP5", ei: 1600, stops: "+2", count: 6 },
+    { film_id: "f1", name: "Ilford HP5", ei: 800, stops: "+1", count: 1 },
+    { film_id: "f6", name: "Fomapan 400", ei: 200, stops: "-1", count: 1 },
+  ],
   ...over,
 });
 
@@ -30,7 +47,13 @@ export const last12 = {
   start: "2025-12-29",
   total: 61,
   previous_total: 58,
-  points: [{ year: 2025, month: 12, count: 1, cumulative: 1 }, ...points(2026, 60)],
+  points: [
+    {
+      year: 2025, month: 12, count: 1, cumulative: 1,
+      formats: [{ id: "m120", name: "120", count: 1 }], types: [{ id: null, name: "bw", count: 1 }],
+    },
+    ...points(2026, 60),
+  ],
 };
 
 const low = (item: object, format: object, rolls_remaining: number, days_of_stock: number, on_bulk_spool = false) => ({
@@ -56,6 +79,14 @@ export const answers = (): Record<string, unknown> => ({
   "/api/stats/camera-idle": [
     { camera_id: "c3", name: "Holga", last_used: null },
     { camera_id: "c2", name: "Canon 7", last_used: "2025-01-02" },
+  ],
+  "/api/stats/lens-idle": [
+    { lens_id: "l3", name: "Jupiter-8", last_used: null },
+    { lens_id: "l2", name: "Mandler 35mm", last_used: "2026-01-02" },
+  ],
+  "/api/stats/stock-cover": [
+    { type: "bw", rolls: 6, rolls_developed: 51, window_days: 365, days_of_stock: 637 },
+    { type: "colour", rolls: 16, rolls_developed: 8, window_days: 365, days_of_stock: 2555 },
   ],
   "/api/stats/spend": [
     { year: 2025, purchases_pence: 5010, bulk_pence: 300, rolls: 2, cost_per_roll_pence: 2655 },
@@ -100,6 +131,8 @@ export const comparison = (over: Record<string, unknown> = {}) => ({
     format: [{ id: "m35", name: "35mm", counts: [37, 30, 20], change: 7 }],
     type: [{ id: null, name: "bw", counts: [51, 48, 30], change: 3 }],
     source: [{ id: null, name: "bulk", counts: [6, 0, 0], change: 6 }],
+    lens: [{ id: "l1", name: "Planar 50mm", counts: [7, 0, 0], change: 7 }],
+    exposure: [{ id: null, name: "pushed", counts: [12, 9, 2], change: 3 }],
   },
   ...over,
 });

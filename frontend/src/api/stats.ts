@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "./client";
+import type { FilmType } from "./reference";
 
 export interface MonthPoint {
   month: number;
@@ -22,14 +23,40 @@ export interface PeriodStats {
   end: string;
   total: number;
   previous_total: number;
-  points: (MonthPoint & { year: number })[];
+  points: (MonthPoint & { year: number; formats: BreakdownRow[]; types: BreakdownRow[] })[];
   breakdowns: Record<string, BreakdownRow[]>;
+  /** Films shot at another speed than their box says, the most rolls first. */
+  off_box: OffBox[];
+}
+
+export interface OffBox {
+  film_id: string;
+  name: string;
+  ei: number;
+  /** "+2" is pushed two stops, "-1" pulled one. */
+  stops: string;
+  count: number;
 }
 
 export interface CameraIdle {
   camera_id: string;
   name: string;
   last_used: string | null;
+}
+
+export interface LensIdle {
+  lens_id: string;
+  name: string;
+  last_used: string | null;
+}
+
+export interface StockCover {
+  type: FilmType;
+  rolls: number;
+  rolls_developed: number;
+  window_days: number;
+  /** Null when none was developed in that time. */
+  days_of_stock: number | null;
 }
 
 export interface SpendYear {
@@ -84,6 +111,21 @@ export function useCameraIdle() {
   return useQuery({
     queryKey: ["stats", "camera-idle"],
     queryFn: () => apiFetch<CameraIdle[]>("/api/stats/camera-idle"),
+  });
+}
+
+export function useLensIdle() {
+  return useQuery({
+    queryKey: ["stats", "lens-idle"],
+    queryFn: () => apiFetch<LensIdle[]>("/api/stats/lens-idle"),
+  });
+}
+
+/** Kept with the stock, so that a stock or roll write refreshes it. */
+export function useStockCover() {
+  return useQuery({
+    queryKey: ["stock", "cover"],
+    queryFn: () => apiFetch<StockCover[]>("/api/stats/stock-cover"),
   });
 }
 

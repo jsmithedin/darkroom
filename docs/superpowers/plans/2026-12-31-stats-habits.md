@@ -33,9 +33,9 @@
 
 **Produces:** `Confirm({ title, detail?, action, destructive?, onConfirm, onClose })`; `ConfirmButton({ title, detail?, action?, onConfirm, ...ButtonProps })`, where `action` is the button's own text if left out.
 
-- [ ] Tests: the button opens an `alertdialog` named by the question and calls nothing; Cancel and Escape close it and call nothing; the action calls `onConfirm` once and closes it; Cancel has the focus.
-- [ ] Add the component at our sizes; replace the eight `window.confirm` calls. In the changed tests the person presses the dialog's buttons; every check that was there stays.
-- [ ] `grep -rn "window.confirm" src` finds nothing. Commit.
+- [x] Tests: the button opens an `alertdialog` named by the question and calls nothing; Cancel and Escape close it and call nothing; the action calls `onConfirm` once and closes it; Cancel has the focus.
+- [x] Add the component at our sizes; replace the eight `window.confirm` calls. In the changed tests the person presses the dialog's buttons; every check that was there stays.
+- [x] `grep -rn "window.confirm" src` finds nothing. Commit.
 
 ### Task 2: Loading
 
@@ -43,16 +43,16 @@
 
 **Produces:** `Loading({ rows = 3, boxed = false })`: "Loading…" for screen readers, and that many grey rows, with a film box's shape beside each when `boxed`.
 
-- [ ] Test: the text is there, the rows are hidden from screen readers, and their number is right.
-- [ ] Replace each one; `boxed` where the list has film boxes. Commit.
+- [x] Test: the text is there, the rows are hidden from screen readers, and their number is right.
+- [x] Replace each one; `boxed` where the list has film boxes. Commit.
 
 ### Task 3: More
 
 **Files:** modify `src/components/AppShell.tsx`, `AppShell.test.tsx`, `src/styles/global.css`; delete `src/components/NavIcon.tsx`.
 
-- [ ] Change the More test: it opens a dialog named "More" with the six sections and Sign out; Escape, a tap outside and choosing a section close it; the focus stays inside.
-- [ ] Render the sections in `Sheet` when open, and in the rail on wide screens only. Remove `.nav-scrim` and the phone's `.nav-rest` rules. Icons from `lucide-react`.
-- [ ] Look at it in a browser at 390 and 1280px under the real policy. Update `CLAUDE.md`. Full checks. Commit, pull request.
+- [x] Change the More test: it opens a dialog named "More" with the six sections and Sign out; Escape, a tap outside and choosing a section close it; the focus stays inside.
+- [x] Render the sections in `Sheet` when open, and in the rail on wide screens only. Remove `.nav-scrim` and the phone's `.nav-rest` rules. Icons from `lucide-react`.
+- [x] Look at it in a browser at 390 and 1280px under the real policy. Update `CLAUDE.md`. Full checks. Commit, pull request.
 
 ### Task 4: Lenses, pushing and the mix by month (server)
 
@@ -60,8 +60,8 @@
 
 **Produces:** in every `breakdowns`: `lens` (ids and names) and `exposure` (`pushed`, `box`, `pulled`, no id). In `PeriodStats`: `off_box: [{ film_id, name, ei, stops, count }]`, most rolls first. In each of `PeriodStats.points`: `formats` and `types`, as `[{ id, name, count }]`.
 
-- [ ] Tests: two lenses on one roll count for each and the camera counts one; a roll without a lens is in no lens count; EI 1600 on a 400 film is `pushed`, `+2`, and 200 is `pulled`, `-1`; years compare lenses; a month's formats and types add up to its count.
-- [ ] Let a roll have several of a thing (`Breakdowns<Vec<Item>>`), and work out the stops with `domain::units`. Commit.
+- [x] Tests: two lenses on one roll count for each and the camera counts one; a roll without a lens is in no lens count; EI 1600 on a 400 film is `pushed`, `+2`, and 200 is `pulled`, `-1`; years compare lenses; a month's formats and types add up to its count.
+- [x] Let a roll have several of a thing (`Breakdowns<Vec<Item>>`), and work out the stops with `domain::units`. Commit.
 
 ### Task 5: Unused lenses and how long the stock lasts (server)
 
@@ -69,21 +69,21 @@
 
 **Produces:** `GET /api/stats/lens-idle` and `get_lens_idle`: `[{ lens_id, name, last_used }]`. `GET /api/stats/stock-cover` and `get_stock_cover`: `[{ type, rolls, rolls_developed, window_days, days_of_stock }]`, most rolls first; `days_of_stock` is null when nothing was developed.
 
-- [ ] Tests: unused lenses first, archived ones and rolls after today left out; 10 rolls at 5 a year last 730 days; a type never developed has null; a type with no stock is left out.
-- [ ] Add both, with their tools. `cargo sqlx prepare`, format, Clippy, all tests. Commit.
+- [x] Tests: unused lenses first, archived ones and rolls after today left out; 10 rolls at 5 a year last 730 days; a type never developed has null; a type with no stock is left out.
+- [x] Add both, with their tools. `cargo sqlx prepare`, format, Clippy, all tests. Commit.
 
 ### Task 6: The chart
 
 **Files:** modify `src/components/MonthlyChart.tsx`, `MonthlyChart.test.tsx`.
 
-**Consumes:** Task 4's `points`. **Produces:** `MonthlyChart` takes `splits?: { value: string; text: string; parts: { label: string; counts: number[] }[] }[]` and `links?: (string | null)[]`, one per month.
+**Consumes:** Task 4's `points`. **Produces:** `MonthlyChart` takes `splits?: { text: string; parts: { label: string; counts: number[] }[] }[]` and `onMonth?: (index: number) => void`. The page writes the same links out as text.
 
-- [ ] Tests: splitting draws one stack per month whose heights add up to the count, and names the parts in the key; "Split by" is not there with the running total; clicking a month opens its link, and one without a link does nothing; the links are there as text with their counts.
-- [ ] Implement. Commit.
+- [x] Tests: splitting draws one stack per month whose heights add up to the count, and names the parts in the key; "Split by" is not there with the running total; clicking a month opens its link, and one without a link does nothing; the links are there as text with their counts.
+- [x] Implement. Commit.
 
 ### Task 7: The panels
 
 **Files:** modify `src/api/stats.ts`, `src/pages/stats/{ThisYear,PastYears,shared}.tsx` and tests, `src/test/stats.ts`, `src/styles/global.css`, `CLAUDE.md`.
 
-- [ ] Tests: the lens list and unused lenses; "Pushed 12 · Box speed 47 · Pulled 1" and "Ilford HP5 at 1600, +2"; "about 21 months" for 637 days and "about 7 years" for 2555; no time for a null; the period opens on the last 12 months in March and the calendar year in April; `?period=year` holds in January; lenses and pushing on Past years; each new panel offers a retry.
-- [ ] Implement. Browser check at 390 and 1280px under the real policy. Full checks. Commit, pull request.
+- [x] Tests: the lens list and unused lenses; "Pushed 12 · Box speed 47 · Pulled 1" and "Ilford HP5 at 1600, +2"; "about 21 months" for 637 days and "about 7 years" for 2555; no time for a null; the period opens on the last 12 months in March and the calendar year in April; `?period=year` holds in January; lenses and pushing on Past years; each new panel offers a retry.
+- [x] Implement. Browser check at 390 and 1280px under the real policy. Full checks. Commit, pull request.

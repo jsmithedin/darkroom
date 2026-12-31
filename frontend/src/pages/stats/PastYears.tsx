@@ -94,6 +94,8 @@ function Comparison({ c }: { c: YearComparison }) {
       <div className="dashboard-ledger">
         <CompareTable title="Films" years={years} rows={c.breakdowns.film ?? []} films={boxed} limit={FIRST_FEW} />
         <CompareTable title="Cameras" years={years} rows={c.breakdowns.camera ?? []} limit={FIRST_FEW} />
+        <CompareTable title="Lenses" years={years} rows={c.breakdowns.lens ?? []} limit={FIRST_FEW} />
+        <CompareTable title="Pushed and pulled" years={years} rows={named(c.breakdowns.exposure)} />
         {SMALLER.map(({ key, title }) => (
           <CompareTable key={key} title={title} years={years} rows={named(c.breakdowns[key])} />
         ))}
