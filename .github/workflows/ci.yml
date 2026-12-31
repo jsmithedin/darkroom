@@ -10,8 +10,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # Never cancel a run on main part-way: it publishes that commit's image.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   backend:
@@ -51,9 +50,6 @@ jobs:
   image:
     name: image
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write # to publish from main; pull requests from forks get a read-only token
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
@@ -75,22 +71,6 @@ jobs:
           if grep -q '^\s*ports:' /tmp/compose.json; then
             echo "compose.yaml must not publish ports"; exit 1
           fi
-      # Last, so only an image that passed everything above is published: the same one, not a
-      # second build. The deploy script picks it by commit.
-      - name: Log in to the container registry
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish the tested image
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          for tag in "$GITHUB_SHA" latest; do
-            docker tag darkroom-ci:latest "ghcr.io/jsmithedin/darkroom:$tag"
-            docker push "ghcr.io/jsmithedin/darkroom:$tag"
-          done
 
   skills:
     name: skills

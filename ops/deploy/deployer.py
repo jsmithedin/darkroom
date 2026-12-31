@@ -35,7 +35,6 @@ if sys.version_info < (3, 10):  # noqa: UP036 - the NUC's Python may be older th
 
 API = "https://api.github.com"
 DEFAULT_CHECKS = ("backend", "frontend", "image", "skills")
-IMAGE = "ghcr.io/jsmithedin/darkroom"  # published by CI, one tag per commit on main
 KEEP_RELEASES = 3
 VERSION_QUERIES = {
     "alembic_version": "select version_num from alembic_version",
@@ -236,6 +235,7 @@ class Deployer:
         self.sleep = sleep
         self.log = log
         self.tag = ""  # the commit checked out by this run
+        self.image = f"{config.project}-app"  # as in compose.yaml; one tag per kept commit
 
     # state ---------------------------------------------------------------
     @property
@@ -298,8 +298,7 @@ class Deployer:
     def compose(self, *args: str) -> tuple[int, str]:
         """Run docker compose from the checkout, with the pinned project name and env file.
 
-        APP_TAG names the image for the checked-out commit. Compose downloads it only if it is
-        not on the host, so rolling back to a kept release needs no registry.
+        APP_TAG names the build of the checked-out commit, so older builds can be kept.
         """
         cmd = [
             "docker",
@@ -411,28 +410,41 @@ class Deployer:
             self.sleep(3)
 
     # deploy --------------------------------------------------------------
-    def build_and_start(self) -> tuple[bool, str]:
-        code, out = self.compose("up", "-d", "--build", "--remove-orphans")
+    def build_and_start(self, reuse: bool = False) -> tuple[bool, str]:
+        """Start the checked-out commit. With `reuse` (rollbacks) a kept build starts as it is:
+        the app is down meanwhile, and building can take minutes."""
+        kept = (
+            reuse
+            and not self.run(["docker", "image", "inspect", f"{self.image}:{self.tag}"], {})[0]
+        )
+        build = "--no-build" if kept else "--build"
+        code, out = self.compose("up", "-d", build, "--remove-orphans")
         if code:
             return False, "docker compose up failed: " + out[-500:]
         return self.wait_healthy()
 
-    def prune(self, keep: list[str]) -> None:
-        """Remove our images that are not in `keep`. A failure costs disk space, not the deploy.
+    def tidy_images(self, keep: list[str]) -> None:
+        """Call the running build `latest`, and remove our builds that are not in `keep`.
 
-        Other projects share this host: touch only our own image name and compose project, and
-        leave the shared build cache alone.
+        `latest` is what `docker compose up` by hand starts, since it does not set APP_TAG.
+        A failure here is logged; it does not fail the deploy. Other projects share this host:
+        touch only our own image name and compose project, and leave the shared build cache.
         """
-        code, out = self.run(["docker", "image", "ls", IMAGE, "--format", "{{.Tag}}"], {})
+        code, out = self.run(
+            ["docker", "image", "tag", f"{self.image}:{keep[0]}", f"{self.image}:latest"], {}
+        )
+        if code:
+            self.log(f"images: could not tag {keep[0][:7]} as latest: {out[-200:]}")
+        code, out = self.run(["docker", "image", "ls", self.image, "--format", "{{.Tag}}"], {})
         old = [t for t in out.split() if re.fullmatch(r"[0-9a-f]{40}", t) and t not in keep]
         for tag in [] if code else old:
-            code, out = self.run(["docker", "image", "rm", f"{IMAGE}:{tag}"], {})
+            code, out = self.run(["docker", "image", "rm", f"{self.image}:{tag}"], {})
             if code:
-                self.log(f"prune: could not remove {tag[:7]}: {out[-200:]}")
+                self.log(f"images: could not remove {tag[:7]}: {out[-200:]}")
         label = f"label=com.docker.compose.project={self.c.project}"
         code, out = self.run(["docker", "image", "prune", "--force", "--filter", label], {})
         if code:
-            self.log(f"prune: {out[-200:]}")
+            self.log(f"images: {out[-200:]}")
 
     def deploy(self, dry_run: bool = False) -> int:
         state = self.load_state()
@@ -500,7 +512,7 @@ class Deployer:
             state.pop("failed_sha", None)
             self.save_state(state)
             self.notify(f"Darkroom: deployed {short} and it is healthy.")
-            self.prune(keep=releases)
+            self.tidy_images(keep=releases)
             return 0
 
         state["failed_sha"] = latest.sha
@@ -519,7 +531,7 @@ class Deployer:
                     f"FAILED: restore the pre-deploy backup.\n{output}"
                 )
             ok_prev, _ = self.checkout_sha(previous)
-            rolled = ok_prev and self.build_and_start()[0]
+            rolled = ok_prev and self.build_and_start(reuse=True)[0]
             message += (
                 f" Rolled back to {previous[:7]} and it is healthy."
                 if rolled

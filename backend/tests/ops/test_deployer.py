@@ -140,7 +140,8 @@ class Fake:
         self.sent: list[str] = []
         self.commands: list[list[str]] = []
         self.up_tags: list[str | None] = []  # APP_TAG at each `compose up`
-        self.image_tags: list[str] = []  # release images on the host
+        self.image_tags: list[str] = []  # builds kept on the host, by commit
+        self.latest_is = ""  # the build that `darkroom-app:latest` names
         self.sha = SHA
         self.verified = True
         self.check_runs = runs()
@@ -197,6 +198,12 @@ class Fake:
             return 1, "boom"
         if cmd[:3] == ["docker", "image", "ls"]:
             return 0, "\n".join(self.image_tags)
+        if cmd[:3] == ["docker", "image", "inspect"]:
+            return (0 if cmd[-1].rpartition(":")[2] in self.image_tags else 1), ""
+        if cmd[:3] == ["docker", "image", "tag"]:
+            self.latest_is = cmd[-2].rpartition(":")[2]
+            assert cmd[-1] == "darkroom-app:latest"
+            return 0, ""
         if cmd[:3] == ["docker", "image", "rm"]:
             self.image_tags.remove(cmd[-1].rpartition(":")[2])
             return 0, ""
@@ -273,7 +280,7 @@ class Fake:
             elif "migrate" in cmd:
                 names.append("migrate " + cmd[-1])
             elif "up" in cmd:
-                names.append("up")
+                names.append("up" if "--build" in cmd else "up (kept)")
         return names
 
     def state(self) -> dict[str, Any]:
@@ -495,6 +502,32 @@ def test_first_deploy_with_this_script_keeps_the_release_it_replaced(world: Fake
     world.d.save_state({"deployed_sha": OLD})  # state written before releases were recorded
     world.d.deploy()
     assert world.state()["releases"] == [SHA, OLD]
+
+
+def test_rollback_starts_the_kept_build_without_building(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD, "releases": [OLD]})
+    world.bad_shas, world.image_tags = {SHA}, [OLD]
+    world.d.deploy()
+    assert world.steps() == ["checkout a", "backup", "up", "checkout b", "up (kept)"]
+    assert "Rolled back to bbbbbbb and it is healthy" in world.sent[-1]
+
+
+def test_a_new_release_is_always_built(world: Fake) -> None:
+    world.d.save_state({"deployed_sha": OLD})
+    world.image_tags = [SHA]  # left by an attempt that failed and is being retried
+    world.d.deploy()
+    assert world.steps() == ["checkout a", "backup", "up"]
+
+
+def test_latest_names_the_last_healthy_release(world: Fake) -> None:
+    """So that `docker compose up` by hand, without APP_TAG, starts what is deployed."""
+    world.d.save_state({"deployed_sha": OLD})
+    world.d.deploy()
+    assert world.latest_is == SHA
+    world.sha, world.bad_shas = C, {C}
+    world.heads[C] = 12
+    world.d.deploy()
+    assert world.latest_is == SHA
 
 
 def test_a_failed_clean_up_does_not_fail_the_deploy(world: Fake) -> None:

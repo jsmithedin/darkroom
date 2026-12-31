@@ -8,6 +8,8 @@ x-logging: &logging
 services:
   app:
     build: .
+    # The deploy script sets APP_TAG to the commit; by hand, `latest` is the last healthy release.
+    image: ${COMPOSE_PROJECT_NAME}-app:${APP_TAG:-latest}
     restart: unless-stopped
     logging: *logging
     depends_on:

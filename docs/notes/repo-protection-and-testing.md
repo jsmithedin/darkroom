@@ -41,8 +41,7 @@ GitHub plans cannot restrict a runner to specific workflows.
 - Dependency audit: left to Dependabot alerts and security updates rather than a CI step that
   can fail for reasons unrelated to a change.
 - The `image` job builds the Docker image, imports `app.main`, checks compose has no `ports:`
-  and runs the backup self-test. On `main` it then publishes that same image to
-  `ghcr.io/jsmithedin/darkroom`; it is the only job that may write packages.
+  and runs the backup self-test. It publishes nothing: the NUC builds its own image.
 
 ## Still open (not worth doing now)
 - A browser end-to-end test (Playwright) of logging a roll, and a PWA install check.

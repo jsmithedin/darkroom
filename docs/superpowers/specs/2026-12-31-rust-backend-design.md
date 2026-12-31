@@ -10,7 +10,7 @@ The owner wants Darkroom's backend in Rust, replacing the Python one in producti
 
 - One Rust binary serves the REST API, the MCP server, sign-in, OAuth and the built frontend.
 - The frontend, existing sessions, access tokens, connected apps and Claude skills keep working with no change by the user.
-- The image that runs on the NUC is the one CI tested.
+- The NUC builds its own image from the commit CI tested, with every input pinned, so it depends on GitHub for the code and nothing more.
 - Every step can be rolled back, including the switch from Python.
 - A smaller, faster test suite that protects the same behaviour.
 
@@ -100,14 +100,12 @@ The deploy script checks health by running Python inside the app container, and 
 ### Order
 
 1. **Clean-up (Python).** Retire the sheet importer (#139) and make the test cuts below. `import_ledger` stays in the database.
-2. **Deploy script and image publishing (still Python).**
-   - The `image` job pushes `ghcr.io/jsmithedin/darkroom:<commit>` on pushes to `main` only, after its checks pass. Only that job gets `packages: write`.
-   - The deploy script passes the commit as `APP_TAG`. Compose then downloads the image when `compose.yaml` names one that is not on the NUC, and builds when it does not name one, so older releases can still start.
-   - This is two pull requests: the script and publishing first, then `compose.yaml` naming the image, once the package is public. The download path is then proved with Python before Rust depends on it.
+2. **Deploy script (still Python).**
+   - The NUC keeps building the image. Publishing it from CI was planned, then dropped by the owner on 2026-12-31 to depend less on GitHub. It can be added later without changing the rest.
+   - Each build is tagged with its commit (`darkroom-app:<commit>`, through `APP_TAG`). A rollback starts the kept build at once, because rebuilding a Rust release while the app is down could take minutes.
    - The health check tries `darkroom healthcheck` and falls back to the Python probe when that command does not exist. Migrations work the same way.
    - It compares database revisions as numbers from whichever version table is current, so `0014` under Alembic equals the Rust baseline and **the switch never triggers a downgrade**.
-   - It removes images older than the last three releases (#133), since pulled images add up.
-   - One manual step: make the new package public on GitHub, then confirm that the NUC can pull it.
+   - It removes builds older than the last three releases (#133).
 3. **Rust release.** Swaps `backend/`, `Dockerfile`, `compose.yaml` and CI in one pull request.
 4. **Tidy**, after two quiet weeks: remove the Python fallbacks from the deploy script.
 
@@ -124,7 +122,7 @@ On a copy, never the live stack: restore the newest backup into a scratch projec
 The four job names stay: `backend`, `frontend`, `image`, `skills`. Branch protection and the deploy script depend on them.
 
 - `backend`: `cargo fmt --check`; Clippy with warnings as errors; `cargo sqlx prepare --check` against a Postgres 16 service; `cargo nextest`; coverage floor of 95% with `cargo llvm-cov`; `cargo deny` for advisories, licences and sources.
-- `image`: builds the image, checks it starts and passes `healthcheck` against a real Postgres, runs the backup self-test, checks that compose publishes no ports, then publishes on `main`.
+- `image`: builds the image, checks it starts and passes `healthcheck` against a real Postgres, runs the backup self-test, checks that compose publishes no ports.
 - `skills`: as now, plus a check of skill tool names against `darkroom tools`, and the deploy script's tests, which stay in Python.
 - `frontend`: unchanged.
 - Dependabot: `cargo` replaces `uv`.
@@ -190,7 +188,7 @@ The result is about 480 cases instead of 813, of which the 40 deploy script test
 | A subtle behaviour change | The existing tests run against Rust before the switch |
 | The MCP library behaves differently with Claude | Built and tried first, with Claude Code against a scratch server |
 | The first Rust deploy fails | The rehearsal, the script released first, the pre-deploy backup, an unchanged schema |
-| Rust builds starve the NUC, which is also the development machine | CI builds the image; local builds limit parallel jobs |
+| Rust builds starve the NUC, which is also the development machine | The image build limits parallel jobs and caches dependencies; a cold build is timed on the NUC before the switch, and the deploy script's 30-minute limit is raised if it comes near it |
 | Features needed during the port | Hold backend features until the switch, or accept porting them twice |
 
 ## Left to the builder

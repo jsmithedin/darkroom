@@ -13,7 +13,6 @@ FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 # --- Python runtime serving the API, MCP and the built frontend
 FROM python:3.12-slim AS runtime
-LABEL org.opencontainers.image.source=https://github.com/jsmithedin/darkroom
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1
