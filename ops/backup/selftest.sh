@@ -62,7 +62,8 @@ tool /ops/run.sh once
 [ ! -e "$DIR/darkroom-20000102.dump" ] || { echo "FAIL: old dump kept" >&2; exit 1; }
 [ -e "$DIR/darkroom-20000103.dump" ] || { echo "FAIL: newest-3 dump removed" >&2; exit 1; }
 [ ! -e "$DIR/.darkroom-OLD.partial" ] || { echo "FAIL: stale partial kept" >&2; exit 1; }
-DUMP="$(ls "$DIR"/darkroom-2026*.dump "$DIR"/darkroom-2[1-9]*.dump 2> /dev/null | tail -1)"
+# the new dump is the one that is not from the year 2000, whatever year it is now
+DUMP="$(ls "$DIR"/darkroom-*.dump | grep -v '/darkroom-2000' | tail -1)"
 [ -s "$DUMP" ] || { echo "FAIL: no dump written" >&2; exit 1; }
 # a second run the same day keeps the first dump
 tool /ops/run.sh once > /dev/null
