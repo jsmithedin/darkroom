@@ -3,6 +3,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type AuditEvent, useAuditEvents } from "../api/audit";
+import { Loading } from "../components/Loading";
 
 const PAGE = 50;
 
@@ -28,7 +29,7 @@ export function Audit() {
     <section className="stack wide" aria-label="Activity">
       <h1>Activity</h1>
       <p className="muted">Changes made through the MCP connector or a token, newest first.</p>
-      {query.isPending && <p>Loading…</p>}
+      {query.isPending && <Loading rows={6} />}
       {query.isError && (
         <Alert variant="destructive">
           <p>Could not load activity.</p>

@@ -11,7 +11,9 @@ import {
   useDevTimes,
   useUpdateDevTimeRef,
 } from "../api/devtimes";
+import { ConfirmButton } from "../components/Confirm";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
 import { RefSelect } from "../components/RefSelect";
 import { FilmBox } from "../filmboxes/FilmBox";
 import { formatDay } from "../lib/format";
@@ -137,15 +139,14 @@ function Reference({ group }: { group: DevTimeGroup }) {
         >
           Edit
         </Button>
-        <Button
+        <ConfirmButton
           className="-ml-2.5"
           variant="ghost"
-          onClick={() => {
-            if (window.confirm("Delete this reference time?")) remove.mutate(ref.id);
-          }}
+          title="Delete this reference time?"
+          onConfirm={() => remove.mutate(ref.id)}
         >
           Delete
-        </Button>
+        </ConfirmButton>
       </div>
       <ErrorNote error={remove.error} />
     </div>
@@ -188,7 +189,7 @@ export function DevTimes() {
         />
       </form>
 
-      {times.isPending && <p>Loading…</p>}
+      {times.isPending && <Loading boxed />}
       {times.isError && <Alert variant="destructive">Could not load dev times.</Alert>}
       {times.data?.length === 0 && <p>No dev times yet.</p>}
       <ul className="cards">

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { CheckField } from "./CheckField";
+import { Loading } from "./Loading";
 import {
   FILM_TYPE_LABELS,
   type FilmType,
@@ -314,7 +315,7 @@ export function RefList({ kind, singular }: { kind: RefKind; singular: string })
         />
       )}
 
-      {items.isPending && <p>Loading…</p>}
+      {items.isPending && <Loading rows={6} />}
       {items.isError && (
         <Alert variant="destructive">{items.error.message}</Alert>
       )}

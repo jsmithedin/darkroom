@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
-import { renderApp } from "../test/render";
+import { answer, renderApp } from "../test/render";
 import type { LoadedRoll } from "../api/loaded";
 import type { Roll } from "../api/rolls";
 import { RollForm } from "./RollForm";
@@ -261,11 +261,11 @@ it("forgets the draft even if the form has gone before the save returns", async 
 });
 
 it("can clear the draft", async () => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   const user = renderForm();
   expect(screen.queryByRole("button", { name: "Clear" })).not.toBeInTheDocument();
   await user.type(screen.getByLabelText("Subject"), "harbour");
   await user.click(screen.getByRole("button", { name: "Clear" }));
+  await answer(user, "Clear");
   expect(screen.getByLabelText("Subject")).toHaveValue("");
   expect(localStorage.getItem("darkroom.draft")).toBeNull();
 });
@@ -410,9 +410,9 @@ it("keeps the loaded roll across a remount", async () => {
 });
 
 it("Clear lets go of the loaded roll", async () => {
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   const { user } = renderApp(<RollForm start={loadedRoll} />);
   await user.click(screen.getByRole("button", { name: "Clear" }));
+  await answer(user, "Clear");
   expect(stockBox()).toBeChecked();
   expect(localStorage.getItem("darkroom.draft")).toBeNull();
 });

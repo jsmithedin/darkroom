@@ -18,6 +18,8 @@ import {
   useRevokeToken,
   useTokens,
 } from "../api/hooks";
+import { ConfirmButton } from "../components/Confirm";
+import { Loading } from "../components/Loading";
 
 const EXPIRY_OPTIONS = [
   { label: "30 days", days: 30 },
@@ -120,7 +122,7 @@ function TokenList() {
   const tokens = useTokens();
   const revoke = useRevokeToken();
 
-  if (tokens.isPending) return <p>Loading…</p>;
+  if (tokens.isPending) return <Loading />;
   if (tokens.isError) return <Alert variant="destructive">{tokens.error.message}</Alert>;
   if (tokens.data.length === 0) return <p>No tokens yet.</p>;
 
@@ -140,17 +142,15 @@ function TokenList() {
             {formatDate(t.last_used_at)}
           </div>
           {status(t) === "active" && (
-            <Button
+            <ConfirmButton
               variant="destructive"
               disabled={revoke.isPending}
-              onClick={() => {
-                if (window.confirm(`Revoke "${t.name}"? Anything using it will stop working.`)) {
-                  revoke.mutate(t.id);
-                }
-              }}
+              title={`Revoke "${t.name}"?`}
+              detail="Anything using it will stop working."
+              onConfirm={() => revoke.mutate(t.id)}
             >
               Revoke
-            </Button>
+            </ConfirmButton>
           )}
         </li>
       ))}
@@ -165,7 +165,7 @@ function ConnectedApps() {
     <section aria-labelledby="apps-heading">
       <h2 id="apps-heading">Connected apps</h2>
       <p>Apps you allowed to sign in, such as the Claude connector.</p>
-      {apps.isPending && <p>Loading…</p>}
+      {apps.isPending && <Loading />}
       {(apps.error ?? revoke.error) && (
         <Alert variant="destructive">{(apps.error ?? revoke.error)!.message}</Alert>
       )}
@@ -179,17 +179,15 @@ function ConnectedApps() {
               Connected {formatDate(app.connected_at)}, Last refreshed{" "}
               {formatDate(app.last_refreshed_at)}, Expires {formatDate(app.expires_at)} unless used
             </div>
-            <Button
+            <ConfirmButton
               variant="destructive"
               disabled={revoke.isPending}
-              onClick={() => {
-                if (window.confirm(`Revoke "${app.name}"? It will have to sign in again.`)) {
-                  revoke.mutate(app.client_id);
-                }
-              }}
+              title={`Revoke "${app.name}"?`}
+              detail="It will have to sign in again."
+              onConfirm={() => revoke.mutate(app.client_id)}
             >
               Revoke
-            </Button>
+            </ConfirmButton>
           </li>
         ))}
       </ul>
@@ -209,7 +207,7 @@ function ExportSection() {
         Download any table as a CSV file. It is your whole log in plain text, for spreadsheets or
         a backup you can read.
       </p>
-      {tables.isPending && <p>Loading…</p>}
+      {tables.isPending && <Loading />}
       {tables.isError && (
         <Alert variant="destructive">{tables.error.message}</Alert>
       )}

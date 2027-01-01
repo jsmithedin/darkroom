@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type CompareRow, type YearComparison, useSpend, useYearComparison } from "../../api/stats";
+import { Loading } from "../../components/Loading";
 import { MONTHS, MonthlyChart } from "../../components/MonthlyChart";
 import { formatDay, formatPounds } from "../../lib/format";
 import { CompareTable } from "./CompareTable";
@@ -121,7 +122,7 @@ export function PastYears() {
         />
         {c?.whole_years && <p className="small mt-2.5">{year} so far, against whole earlier years</p>}
       </div>
-      {comparison.isPending && <p>Loading…</p>}
+      {comparison.isPending && <Loading rows={6} />}
       {comparison.isError && <Failed what="the comparison" onRetry={() => void comparison.refetch()} />}
       {c && <Comparison c={c} />}
       <SpendPanel />

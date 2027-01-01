@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type MockApi, installMockApi, reply } from "../test/mockApi";
-import { renderApp } from "../test/render";
+import { answer, renderApp } from "../test/render";
 import { SettingsBulk } from "./SettingsBulk";
 
 const spool = {
@@ -103,7 +103,7 @@ it("deleting a spool with loads shows the server's refusal", async () => {
   deleteRefusal = true;
   const { user } = renderApp(<SettingsBulk />);
   await screen.findByText("Bulk 1");
-  vi.spyOn(window, "confirm").mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "Delete" }));
+  await answer(user, "Delete");
   expect(await screen.findByRole("alert")).toHaveTextContent("cassette load(s) recorded");
 });

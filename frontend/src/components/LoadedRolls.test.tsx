@@ -10,7 +10,7 @@ const triX = { id: "film1", name: "Tri-X", type: "bw", box_iso: 400 };
 const panF = { id: "film2", name: "Pan F", type: "bw", box_iso: 50 };
 const f35 = { id: "f35", name: "35mm" };
 const f120 = { id: "f120", name: "120" };
-const year = new Date().getFullYear();
+const year = 2026;
 
 const inFm2 = {
   id: "l1", camera: { id: "cam1", name: "Nikon FM2" }, film: triX, format: f35, ei: 1600,
@@ -28,6 +28,8 @@ const waiting = {
 
 let api: MockApi;
 beforeEach(() => {
+  // After the days the rolls were loaded, whatever the real date.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${year}-12-28T12:00:00`) });
   api = installMockApi({
     refs: {
       cameras: [ref("cam1", "Nikon FM2"), ref("cam2", "Bronica SQ-A"), ref("cam3", "Leica M3")],
@@ -48,7 +50,10 @@ beforeEach(() => {
     },
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const sent = (method: string) => api.calls.filter((c) => c.method === method);
 

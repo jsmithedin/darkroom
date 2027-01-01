@@ -13,6 +13,7 @@ import {
   useUpdateRef,
 } from "../api/reference";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
 
 const FILTERS: { value: InventoryFilter; label: string }[] = [
   ...(Object.keys(GEAR_STATUS_LABELS) as GearStatus[]).map((s) => ({
@@ -156,7 +157,7 @@ export function Inventory() {
         archives it, so it leaves the logging lists; old rolls keep it.
       </p>
 
-      {inventory.isPending && <p>Loading…</p>}
+      {inventory.isPending && <Loading rows={6} />}
       {inventory.isError && <ErrorNote error={inventory.error} />}
       {data && (
         <>

@@ -18,7 +18,9 @@ import {
   useUpdateMovement,
 } from "../api/stock";
 import { BulkMeter } from "../components/BulkMeter";
+import { ConfirmButton } from "../components/Confirm";
 import { ErrorNote } from "../components/ErrorNote";
+import { Loading } from "../components/Loading";
 import { RefSelect } from "../components/RefSelect";
 import { SpoolForm } from "../components/SpoolForm";
 import { todayLocal } from "../components/RollForm";
@@ -419,17 +421,15 @@ function MovementCard({ m }: { m: Movement }) {
           <Button variant="secondary" onClick={() => setEditing(true)}>
             Edit
           </Button>
-          <Button
+          <ConfirmButton
             variant="destructive"
             disabled={remove.isPending}
-            onClick={() => {
-              if (window.confirm("Delete this entry? The stock figure will change.")) {
-                remove.mutate(m.id);
-              }
-            }}
+            title="Delete this entry?"
+            detail="The stock figure will change."
+            onConfirm={() => remove.mutate(m.id)}
           >
             Delete
-          </Button>
+          </ConfirmButton>
         </div>
         <ErrorNote error={remove.error} />
       </div>
@@ -460,7 +460,7 @@ function RecentMovements() {
         </Label>
         <RefSelect kind="films" label="Show film" value={film} onChange={setFilm} emptyLabel="All films" />
       </div>
-      {movements.isPending && <p>Loading…</p>}
+      {movements.isPending && <Loading boxed />}
       {movements.isError && (
         <Alert variant="destructive">{movements.error.message}</Alert>
       )}

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckField } from "./CheckField";
+import { ConfirmButton } from "./Confirm";
 import { useRefItems } from "../api/reference";
 import { stockCounts, useStock } from "../api/stock";
 import { useDevTimes } from "../api/devtimes";
@@ -209,7 +210,6 @@ export function RollForm({ roll, start, onDone }: Props) {
   }, [startCamera]);
 
   function clearForm() {
-    if (!window.confirm("Clear this entry?")) return;
     setDraft(emptyDraft()); // the effect above then removes the stored draft
     setBoxIso(null);
     setLocalError("");
@@ -460,27 +460,25 @@ export function RollForm({ roll, start, onDone }: Props) {
           {editing ? "Save changes" : "Log roll"}
         </Button>
         {!editing && hasContent(draft) && (
-          <Button variant="secondary" size="lg" onClick={clearForm}>
+          <ConfirmButton variant="secondary" size="lg" title="Clear this entry?" onConfirm={clearForm}>
             Clear
-          </Button>
+          </ConfirmButton>
         )}
         {editing && (
           <>
             <Button variant="secondary" size="lg" onClick={onDone}>
               Cancel
             </Button>
-            <Button
+            <ConfirmButton
               variant="destructive"
               size="lg"
               disabled={remove.isPending}
-              onClick={() => {
-                if (window.confirm("Delete this roll? This cannot be undone.")) {
-                  remove.mutate(roll.id, { onSuccess: () => onDone?.() });
-                }
-              }}
+              title="Delete this roll?"
+              detail="This cannot be undone."
+              onConfirm={() => remove.mutate(roll.id, { onSuccess: () => onDone?.() })}
             >
               Delete
-            </Button>
+            </ConfirmButton>
           </>
         )}
       </div>

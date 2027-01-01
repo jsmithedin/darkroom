@@ -6,6 +6,7 @@ import { FilmBox } from "../filmboxes/FilmBox";
 import { formatDay } from "../lib/format";
 import { ErrorNote } from "./ErrorNote";
 import { LoadForm } from "./LoadForm";
+import { Loading } from "./Loading";
 import { todayLocal } from "./RollForm";
 import { Sheet } from "./Sheet";
 
@@ -84,7 +85,7 @@ export function LoadedRolls({ onDevelop }: { onDevelop?: Develop }) {
             Load a camera
           </Button>
         </div>
-        {rolls.isPending && <p>Loading…</p>}
+        {rolls.isPending && <Loading rows={1} boxed />}
         {rolls.isError && (
           <Alert variant="destructive">{rolls.error.message}</Alert>
         )}

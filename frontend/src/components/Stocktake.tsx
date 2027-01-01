@@ -8,6 +8,7 @@ import { type ChangedRow, changedRows, useStock, useStocktake } from "../api/sto
 import type { FilmType } from "../api/reference";
 import { FilmBox } from "../filmboxes/FilmBox";
 import { ErrorNote } from "./ErrorNote";
+import { Loading } from "./Loading";
 import { RefSelect } from "./RefSelect";
 import { todayLocal } from "./RollForm";
 
@@ -202,7 +203,7 @@ export function Stocktake({ onDone }: { onDone: () => void }) {
     >
       <h2>Stocktake</h2>
       <p className="small">Enter what you actually have. Leave a row blank to skip it; 0 means none found.</p>
-      {stock.isPending && <p>Loading…</p>}
+      {stock.isPending && <Loading boxed />}
       {stock.isError && <Alert variant="destructive">{stock.error.message}</Alert>}
       <ul className="cards">
         {rows.map((r) => {

@@ -83,24 +83,47 @@ describe("AppShell", () => {
 
   it("opens More, and closes it on Escape, on a tap outside and on choosing a section", async () => {
     server();
-    const { user, container } = show();
+    const { user } = show();
     const more = await screen.findByRole("button", { name: "More" });
-    expect(more).toHaveAttribute("aria-expanded", "false");
+    const sheet = () => screen.queryByRole("dialog", { name: "More" });
+    expect(sheet()).not.toBeInTheDocument();
 
     await user.click(more);
-    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(within(sheet()!).getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Purchases", "Dev times", "Inventory", "Reference", "Activity", "Settings",
+    ]);
+    expect(within(sheet()!).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(sheet()).not.toBeInTheDocument();
+    await waitFor(() => expect(more).toHaveFocus());
 
     await user.click(more);
-    await user.click(container.querySelector(".nav-scrim")!);
-    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(document.querySelector("[data-slot=dialog-overlay]")!);
+    expect(sheet()).not.toBeInTheDocument();
 
     await user.click(more);
-    await user.click(screen.getByRole("link", { name: "Purchases" }));
+    await user.click(within(sheet()!).getByRole("link", { name: "Purchases" }));
     expect(screen.getByText("another page")).toBeInTheDocument();
-    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(sheet()).not.toBeInTheDocument();
     // Purchases is not on the bottom bar, so More stands in for it.
     expect(more).toHaveClass("active");
+  });
+
+  it("closes More when the section is the one already open", async () => {
+    server();
+    const { user } = show("/purchases");
+    await user.click(await screen.findByRole("button", { name: "More" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("link", { current: "page" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps the focus inside More", async () => {
+    server();
+    const { user } = show();
+    await user.click(await screen.findByRole("button", { name: "More" }));
+    for (let i = 0; i < 9; i++) {
+      await user.tab();
+      expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    }
   });
 });

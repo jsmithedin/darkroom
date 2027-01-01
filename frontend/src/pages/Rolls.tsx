@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { type Roll, useRollPages } from "../api/rolls";
 import { FilterButton } from "../components/FilterButton";
+import { Loading } from "../components/Loading";
 import { RefSelect } from "../components/RefSelect";
 import { RollCard } from "../components/RecentRolls";
 import { formatMonth } from "../lib/format";
@@ -112,7 +113,7 @@ export function Rolls() {
         )}
       </form>
 
-      {rolls.isPending && <p>Loading…</p>}
+      {rolls.isPending && <Loading rows={6} boxed />}
       {rolls.isError && (
         <Alert variant="destructive">{rolls.error.message}</Alert>
       )}

@@ -4,6 +4,7 @@ import { FILM_TYPE_LABELS } from "../../api/reference";
 import { type Period, type PeriodStats, useCameraIdle, usePeriodStats } from "../../api/stats";
 import { type LowStockItem, type StockRow, useLowStock, useStock } from "../../api/stock";
 import { Breakdown } from "../../components/Breakdown";
+import { Loading } from "../../components/Loading";
 import { MONTHS, MonthlyChart } from "../../components/MonthlyChart";
 import { Choice } from "../../components/Choice";
 import { FilmBox } from "../../filmboxes/FilmBox";
@@ -65,7 +66,7 @@ function LowPanel() {
   return (
     <section aria-label="Running low">
       <h2>Running low</h2>
-      {low.isPending && <p>Loading…</p>}
+      {low.isPending && <Loading rows={2} boxed />}
       {low.isError && <Failed what="what is running low" onRetry={() => void low.refetch()} />}
       {low.data?.length === 0 && <p className="muted">Nothing running low.</p>}
       <ul className="boxed-rows">
@@ -98,7 +99,7 @@ function StockPanel() {
   return (
     <section aria-label="In stock">
       <h2>In stock</h2>
-      {stock.isPending && <p>Loading…</p>}
+      {stock.isPending && <Loading />}
       {stock.isError && <Failed what="the stock" onRetry={() => void stock.refetch()} />}
       {stock.data && (
         <>
@@ -124,7 +125,7 @@ function IdlePanel() {
   return (
     <section aria-label="Cameras not used lately">
       <h3>Longest since last used</h3>
-      {idle.isPending && <p>Loading…</p>}
+      {idle.isPending && <Loading />}
       {idle.isError && <Failed what="the cameras" onRetry={() => void idle.refetch()} />}
       {idle.data?.length === 0 && <p className="muted">No cameras yet.</p>}
       <ul className="plain">
@@ -168,7 +169,7 @@ export function ThisYear() {
   return (
     <>
       <Choice label="Months counted" options={PERIODS} value={period} onChange={setPeriod} />
-      {stats.isPending && <p>Loading…</p>}
+      {stats.isPending && <Loading rows={5} />}
       {stats.isError && <Failed what="the tallies" onRetry={() => void stats.refetch()} />}
       {s && <Activity s={s} />}
       <div className="dashboard-ledger">
