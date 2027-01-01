@@ -44,7 +44,7 @@ Lenses              Pushed and pulled
 ```
 
 - **Opens on "Last 12 months" from January to March**, so it is not empty at the start of a year. The rest of the year it opens on the calendar year. Either can still be chosen.
-- **Split by** shows only with the monthly bars. It is one bar per month in shades of grey, the most used at the bottom.
+- **Split by** shows only with the monthly bars. It is one bar per month in shades of grey, always in the same order (35mm or black and white at the bottom), so a shade means the same thing in every period.
 - **A month opens History** for the days of that month inside the period. A month without rolls does nothing. The same links are there for the keyboard and screen readers, with each month's count.
 - **Lenses:** a roll with two lenses counts once for each. A roll with no lens recorded (a fixed lens) is not counted. Longest unused lists lenses that are not archived, as for cameras.
 - **Pushed and pulled** compares the EI with the film's box speed, rounded to a tenth of a stop as in History. Films at another speed are listed by film and EI.

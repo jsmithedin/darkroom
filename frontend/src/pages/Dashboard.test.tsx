@@ -5,8 +5,15 @@ import { renderApp } from "../test/render";
 import { installStatsApi } from "../test/stats";
 import { Dashboard } from "./Dashboard";
 
-beforeEach(() => void installStatsApi());
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  // The period it opens on depends on the month.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-28T12:00:00") });
+  installStatsApi();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 function Address() {
   const { search } = useLocation();

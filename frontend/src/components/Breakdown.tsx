@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import type { BreakdownRow } from "../api/stats";
@@ -15,6 +15,7 @@ export function Breakdown({
   films,
   limit = Infinity,
   link,
+  children,
 }: {
   title: string;
   rows: BreakdownRow[];
@@ -23,20 +24,23 @@ export function Breakdown({
   limit?: number;
   /** Where a row's name leads. */
   link?: (row: BreakdownRow) => string;
+  /** Goes between the title and the bars. */
+  children?: ReactNode;
 }) {
   const [all, setAll] = useState(false);
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <section aria-label={title}>
       <h2>{title}</h2>
+      {children}
       {rows.length === 0 ? (
-        <p className="muted">No rolls.</p>
+        !children && <p className="muted">No rolls.</p>
       ) : (
         <ul className="bars">
           {(all ? rows : rows.slice(0, limit)).map((r) => (
             <li
-              key={r.id ?? r.name}
-              style={films && ({ "--film": filmAccent(r.name) } as CSSProperties)}
+              key={`${r.id}:${r.name}`}
+              style={films && ({ "--film": filmAccent(films(r).name) } as CSSProperties)}
             >
               {films && <FilmBox film={films(r)} />}
               <span className="bar-label">{link ? <Link to={link(r)}>{r.name}</Link> : r.name}</span>

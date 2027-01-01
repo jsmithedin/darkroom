@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id AS lens_id, l.name, max(r.dev_date) AS last_used\n         FROM lenses l\n         LEFT JOIN roll_lenses rl ON rl.lens_id = l.id\n         LEFT JOIN rolls r ON r.id = rl.roll_id AND r.dev_date <= $1\n         WHERE l.archived_at IS NULL\n         GROUP BY l.id ORDER BY max(r.dev_date) NULLS FIRST, l.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "lens_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": {
+          "Custom": {
+            "name": "citext",
+            "kind": "Simple"
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lenses",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "last_used",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "9de2f7c0a027a53c63d812d0b5c6151132caf93cc4b9b8a07fcb40ebdd20e0bc"
+}

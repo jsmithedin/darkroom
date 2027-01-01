@@ -1,21 +1,33 @@
-import { Link } from "react-router-dom";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
 import { buttonVariants } from "@/components/ui/button";
-import { FILM_TYPE_LABELS } from "../../api/reference";
-import { type Period, type PeriodStats, useCameraIdle, usePeriodStats } from "../../api/stats";
+import { FILM_TYPE_LABELS, type FilmType } from "../../api/reference";
+import {
+  type BreakdownRow,
+  type Period,
+  type PeriodStats,
+  useCameraIdle,
+  useLensIdle,
+  usePeriodStats,
+  useStockCover,
+} from "../../api/stats";
 import { type LowStockItem, type StockRow, useLowStock, useStock } from "../../api/stock";
 import { Breakdown } from "../../components/Breakdown";
 import { Loading } from "../../components/Loading";
-import { MONTHS, MonthlyChart } from "../../components/MonthlyChart";
+import { MONTHS, MonthlyChart, type Split } from "../../components/MonthlyChart";
 import { Choice } from "../../components/Choice";
 import { FilmBox } from "../../filmboxes/FilmBox";
 import { formatDay } from "../../lib/format";
-import { Counts, FIRST_FEW, Failed, SMALLER, named, plural, useBoxedFilm } from "./shared";
+import { Counts, FIRST_FEW, Failed, SMALLER, duration, named, plural, useBoxedFilm } from "./shared";
 import { useAddress } from "./useAddress";
 
 const PERIODS: { value: Period; text: string }[] = [
   { value: "year", text: "Calendar year" },
   { value: "last12", text: "Last 12 months" },
 ];
+
+/** What the tab opens on. A year that has just begun has little to show. */
+const opensOn = (): Period => (new Date().getMonth() < 3 ? "last12" : "year");
 
 /** The year is compared with the same date last year, the last 12 months with the 12 before. */
 function headline(s: PeriodStats): string {
@@ -29,7 +41,34 @@ function headline(s: PeriodStats): string {
   return `${plural(s.total, "roll")} ${when}, ${compared}`;
 }
 
+type Point = PeriodStats["points"][number];
+
+/** Each part keeps its place, and so its shade, whichever is used the most. */
+const FORMAT_ORDER = ["35mm", "120", "110"];
+const TYPE_ORDER = ["bw", "colour", "slide"];
+
+function split(text: string, points: Point[], rows: (p: Point) => BreakdownRow[], order: string[]): Split {
+  const place = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
+  const names = [...new Set(points.flatMap((p) => rows(p).map((row) => row.name)))].sort((a, b) => place(a) - place(b));
+  const labels = named(names.map((name) => ({ name })));
+  return {
+    text,
+    parts: names.map((name, i) => ({
+      label: labels[i].name,
+      counts: points.map((p) => rows(p).find((row) => row.name === name)?.count ?? 0),
+    })),
+  };
+}
+
+/** The rolls of a month in History, without the days before or after the period. */
+function monthLink(s: PeriodStats, { year, month }: Point): string {
+  const iso = (day: number) => `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const [first, last] = [iso(1), iso(new Date(year, month, 0).getDate())];
+  return `/rolls?${new URLSearchParams({ from: first < s.start ? s.start : first, to: last > s.end ? s.end : last })}`;
+}
+
 function Activity({ s }: { s: PeriodStats }) {
+  const navigate = useNavigate();
   const isYear = s.period === "year";
   const name = isYear ? s.start.slice(0, 4) : "the last 12 months";
   return (
@@ -46,8 +85,27 @@ function Activity({ s }: { s: PeriodStats }) {
           ]}
           labels={s.points.map((p) => (isYear ? MONTHS[p.month - 1] : `${MONTHS[p.month - 1]} ${p.year}`))}
           label={`Rolls per month in ${name}`}
+          splits={
+            s.total > 0
+              ? [
+                  split("Format", s.points, (p) => p.formats, FORMAT_ORDER),
+                  split("Type", s.points, (p) => p.types, TYPE_ORDER),
+                ]
+              : []
+          }
+          onMonth={(i) => navigate(monthLink(s, s.points[i]))}
         />
       </section>
+      {/* What a click on the chart does, for the keyboard and screen readers: seen once it has the focus. */}
+      <ul aria-label="Rolls of each month" className="sr-only focus-within:not-sr-only focus-within:mt-3 focus-within:flex focus-within:list-none focus-within:flex-wrap focus-within:gap-x-4 focus-within:p-0">
+        {s.points.filter((p) => p.count > 0).map((p) => (
+          <li key={`${p.year}-${p.month}`}>
+            <Link className="inline-flex min-h-touch items-center" to={monthLink(s, p)}>
+              {MONTHS[p.month - 1]} {p.year}, {plural(p.count, "roll")}
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -56,9 +114,7 @@ function Activity({ s }: { s: PeriodStats }) {
 function remaining(item: LowStockItem): string {
   const spool = item.on_bulk_spool ? ", film on a bulk spool" : "";
   if (item.rolls_remaining <= 0) return `None left${spool}`;
-  const days = item.days_of_stock;
-  const time = days < 14 ? plural(days, "day") : plural(Math.round(days / 7), "week");
-  return `${item.rolls_remaining} left, about ${time}${spool}`;
+  return `${item.rolls_remaining} left, about ${duration(item.days_of_stock)}${spool}`;
 }
 
 function LowPanel() {
@@ -95,6 +151,8 @@ function sum(rows: StockRow[], key: (row: StockRow) => string): [string, number]
 
 function StockPanel() {
   const stock = useStock(false);
+  const cover = useStockCover();
+  const lasts = (type: string) => cover.data?.find((row) => row.type === type)?.days_of_stock;
   const rows = stock.data ?? [];
   return (
     <section aria-label="In stock">
@@ -109,9 +167,24 @@ function StockPanel() {
               <p>
                 <Counts rows={sum(rows, (row) => row.format.name)} />
               </p>
-              <p>
-                <Counts rows={sum(rows, (row) => FILM_TYPE_LABELS[row.film.type])} />
-              </p>
+              <ul className="plain">
+                {sum(rows, (row) => row.film.type).map(([type, rolls]) => {
+                  const days = lasts(type);
+                  return (
+                    <li key={type}>
+                      <span>
+                        <span className="muted">{FILM_TYPE_LABELS[type as FilmType]}</span> <strong>{rolls}</strong>
+                      </span>
+                      {days != null && <span className="small">about {duration(days)}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+              {cover.isError ? (
+                <Failed what="how long it lasts" onRetry={() => void cover.refetch()} />
+              ) : (
+                <p className="small mt-2">At the pace of the last 12 months, without bulk film.</p>
+              )}
             </>
           )}
         </>
@@ -120,22 +193,47 @@ function StockPanel() {
   );
 }
 
-function IdlePanel() {
-  const idle = useCameraIdle();
+/** The five that have waited the longest. */
+function IdlePanel({
+  what,
+  query,
+}: {
+  what: "cameras" | "lenses";
+  query: UseQueryResult<{ name: string; last_used: string | null }[]>;
+}) {
+  const title = what === "cameras" ? "Cameras not used lately" : "Lenses not used lately";
   return (
-    <section aria-label="Cameras not used lately">
+    <section aria-label={title}>
       <h3>Longest since last used</h3>
-      {idle.isPending && <Loading />}
-      {idle.isError && <Failed what="the cameras" onRetry={() => void idle.refetch()} />}
-      {idle.data?.length === 0 && <p className="muted">No cameras yet.</p>}
+      {query.isPending && <Loading />}
+      {query.isError && <Failed what={`the ${what}`} onRetry={() => void query.refetch()} />}
+      {query.data?.length === 0 && <p className="muted">No {what} yet.</p>}
       <ul className="plain">
-        {idle.data?.slice(0, 5).map((c) => (
-          <li key={c.camera_id}>
-            {c.name} <span className="muted">{c.last_used ? formatDay(c.last_used) : "never used"}</span>
+        {query.data?.slice(0, 5).map((item) => (
+          <li key={item.name}>
+            {item.name} <span className="muted shrink-0">{item.last_used ? formatDay(item.last_used) : "never used"}</span>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function PushedPanel({ s }: { s: PeriodStats }) {
+  const boxed = useBoxedFilm();
+  const at = (film: PeriodStats["off_box"][number]) => `${film.name} at ${film.ei}, ${film.stops}`;
+  const names = new Map(s.off_box.map((film) => [at(film), film.name]));
+  return (
+    <Breakdown
+      title="Pushed and pulled"
+      rows={s.off_box.map((film) => ({ id: film.film_id, name: at(film), count: film.count }))}
+      films={(row) => boxed({ id: row.id, name: names.get(row.name) ?? row.name })}
+      limit={FIRST_FEW}
+    >
+      <p>
+        <Counts rows={named(s.breakdowns.exposure).map((r) => [r.name, r.count])} />
+      </p>
+    </Breakdown>
   );
 }
 
@@ -159,7 +257,9 @@ function Also({ s }: { s: PeriodStats }) {
 
 /** How this year is going, or the last 12 months, with the stock as it is today. */
 export function ThisYear() {
-  const [period, setPeriod] = useAddress("period", ["year", "last12"]);
+  const [period, setPeriod] = useAddress<Period>("period", opensOn() === "year" ? ["year", "last12"] : ["last12", "year"]);
+  const cameras = useCameraIdle();
+  const lenses = useLensIdle();
   const stats = usePeriodStats(period);
   const boxed = useBoxedFilm();
   const s = stats.data;
@@ -182,8 +282,15 @@ export function ThisYear() {
         )}
         <div>
           {s && <Breakdown title="Cameras" rows={s.breakdowns.camera ?? []} limit={FIRST_FEW} link={rolls("camera")} />}
-          <IdlePanel />
+          <IdlePanel what="cameras" query={cameras} />
         </div>
+      </div>
+      <div className="dashboard-ledger">
+        <div>
+          {s && <Breakdown title="Lenses" rows={s.breakdowns.lens ?? []} limit={FIRST_FEW} />}
+          <IdlePanel what="lenses" query={lenses} />
+        </div>
+        {s && <PushedPanel s={s} />}
       </div>
       {s && <Also s={s} />}
     </>

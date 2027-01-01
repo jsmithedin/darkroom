@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.dev_date, r.camera_id, c.name AS camera, r.film_id, f.name AS film,\n                f.type AS film_type, r.developer_id, d.name AS developer, r.format_id,\n                t.name AS format, r.source\n         FROM rolls r\n         JOIN cameras c ON c.id = r.camera_id\n         JOIN films f ON f.id = r.film_id\n         JOIN developers d ON d.id = r.developer_id\n         JOIN formats t ON t.id = r.format_id\n         WHERE r.dev_date BETWEEN $1 AND $2",
+  "query": "SELECT r.dev_date, r.ei, r.camera_id, c.name AS camera, r.film_id, f.name AS film,\n                  f.type AS film_type, f.box_iso, r.developer_id, d.name AS developer, r.format_id,\n                  t.name AS format, r.source,\n                  ARRAY(SELECT l.id FROM roll_lenses rl JOIN lenses l ON l.id = rl.lens_id\n                        WHERE rl.roll_id = r.id ORDER BY rl.position) AS \"lens_ids!\",\n                  ARRAY(SELECT l.name::text FROM roll_lenses rl JOIN lenses l ON l.id = rl.lens_id\n                        WHERE rl.roll_id = r.id ORDER BY rl.position) AS \"lens_names!\"\n           FROM rolls r\n           JOIN cameras c ON c.id = r.camera_id\n           JOIN films f ON f.id = r.film_id\n           JOIN developers d ON d.id = r.developer_id\n           JOIN formats t ON t.id = r.format_id\n           WHERE r.dev_date BETWEEN $1 AND $2",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "ei",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "rolls",
+            "name": "ei"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "camera_id",
         "type_info": "Uuid",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "camera",
         "type_info": {
           "Custom": {
@@ -42,7 +53,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "film_id",
         "type_info": "Uuid",
         "origin": {
@@ -53,7 +64,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "film",
         "type_info": {
           "Custom": {
@@ -69,7 +80,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "film_type",
         "type_info": "Varchar",
         "origin": {
@@ -80,7 +91,18 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
+        "name": "box_iso",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "films",
+            "name": "box_iso"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "developer_id",
         "type_info": "Uuid",
         "origin": {
@@ -91,7 +113,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 9,
         "name": "developer",
         "type_info": {
           "Custom": {
@@ -107,7 +129,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 10,
         "name": "format_id",
         "type_info": "Uuid",
         "origin": {
@@ -118,7 +140,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 11,
         "name": "format",
         "type_info": {
           "Custom": {
@@ -134,7 +156,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 12,
         "name": "source",
         "type_info": "Varchar",
         "origin": {
@@ -143,6 +165,18 @@
             "name": "source"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "lens_ids!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "lens_names!",
+        "type_info": "TextArray",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -162,8 +196,12 @@
       false,
       false,
       false,
-      false
+      false,
+      false,
+      false,
+      null,
+      null
     ]
   },
-  "hash": "8fa41ed31178f3ddcf13c45b7c9bb3aebba3350e00ce3b4111fdacfa30054852"
+  "hash": "22c97accb632d50092d28668129ca519ecd14b202e3ee5e0e78d976bfd414597"
 }

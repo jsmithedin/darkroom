@@ -35,7 +35,9 @@ it("compares the smaller tallies in words", async () => {
   show();
   expect(await screen.findByRole("rowheader", { name: "Black and white" })).toBeInTheDocument();
   expect(screen.getByRole("rowheader", { name: "Loaded from bulk" })).toBeInTheDocument();
-  for (const name of ["Cameras", "Formats", "Film type", "Developers", "Source"]) {
+  expect(cells(screen.getByRole("row", { name: /^Pushed 12/ }))).toEqual(["12", "9", "+3", "2"]);
+  expect(cells(screen.getByRole("row", { name: /^Planar/ }))).toEqual(["7", "0", "+7", "0"]);
+  for (const name of ["Cameras", "Lenses", "Pushed and pulled", "Formats", "Film type", "Developers", "Source"]) {
     expect(screen.getByRole("table", { name })).toBeInTheDocument();
   }
 });

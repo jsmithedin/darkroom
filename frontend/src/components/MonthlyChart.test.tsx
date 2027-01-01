@@ -63,3 +63,38 @@ it("draws an empty year without failing", () => {
   expect(ticks()).toMatch(/^JFMAMJJASOND01/);
   expect(all(".recharts-bar-rectangle path")).toHaveLength(0);
 });
+
+const byFormat = {
+  text: "Format",
+  parts: [
+    { label: "35mm", counts: [2, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0] },
+    { label: "120", counts: [0, 0, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0] },
+  ],
+};
+
+it("splits each month into parts that add up to it", async () => {
+  render(<MonthlyChart series={[now]} splits={[byFormat]} labels={MONTHS} label="Rolls per month" />);
+  const whole = all(".recharts-bar-rectangle path").map(height);
+  await userEvent.click(screen.getByRole("button", { name: "Format" }));
+  const chart = screen.getByRole("img", { name: "Rolls per month, by format" });
+  const [first, second] = [...chart.querySelectorAll(".recharts-bar")].map((bar) =>
+    [...bar.querySelectorAll(".recharts-bar-rectangle path")].map(height));
+  expect(first).toHaveLength(4);
+  expect(second).toHaveLength(2);
+  expect(first[1] + second[0]).toBeCloseTo(whole[1]); // March: 1 and 3 make 4
+  expect(within(screen.getByRole("list")).getAllByRole("listitem").map((k) => k.textContent)).toEqual(["35mm", "120"]);
+  fireEvent.mouseMove(chart, { clientX: 78, clientY: 60 });
+  expect((await screen.findByText("Mar: 4")).parentElement).toHaveTextContent(/^Mar: 4 ?35mm ?1 ?120 ?3$/);
+});
+
+it("does not split the running total, and remembers the split", async () => {
+  render(<MonthlyChart series={[now]} splits={[byFormat]} labels={MONTHS} label="Rolls" />);
+  await userEvent.click(screen.getByRole("button", { name: "Format" }));
+  await userEvent.click(screen.getByRole("button", { name: "Running total" }));
+  expect(screen.queryByRole("group", { name: "Split by" })).not.toBeInTheDocument();
+  expect(all(".recharts-line-curve")).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Monthly" }));
+  expect(screen.getByRole("button", { name: "Format" })).toHaveAttribute("aria-pressed", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Nothing" }));
+  expect(screen.getByRole("img", { name: "Rolls" })).toBeInTheDocument();
+});

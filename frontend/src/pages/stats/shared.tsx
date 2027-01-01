@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { FILM_TYPE_LABELS, useRefItems } from "../../api/reference";
 import type { BoxedFilm } from "../../filmboxes/FilmBox";
 
-// Film types and sources arrive as codes.
-const LABELS: Record<string, string> = { ...FILM_TYPE_LABELS, factory: "Factory roll", bulk: "Loaded from bulk" };
+// Film types, sources and exposures arrive as codes.
+const LABELS: Record<string, string> = { ...FILM_TYPE_LABELS, factory: "Factory roll", bulk: "Loaded from bulk", pushed: "Pushed", box: "Box speed", pulled: "Pulled" };
 
 export function named<T extends { name: string }>(rows: T[] | undefined): T[] {
   return (rows ?? []).map((row) => ({ ...row, name: LABELS[row.name] ?? row.name }));
@@ -24,6 +24,14 @@ export const FIRST_FEW = 8;
 
 export function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** Roughly how long a number of days is, in the unit that suits it. */
+export function duration(days: number): string {
+  if (days < 14) return plural(days, "day");
+  if (days <= 91) return plural(Math.round(days / 7), "week");
+  if (days < 730) return plural(Math.round(days / 30.44), "month");
+  return plural(Math.round(days / 365), "year");
 }
 
 /** Finds the film for a row, for the tint of a box with no drawing. */

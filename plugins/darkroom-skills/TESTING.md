@@ -41,6 +41,8 @@ and confirmation match. Record results in `docs/notes/claude-skills.md`.
 | "How many rolls this year compared to last?" | `get_stats`; year-to-date comparison with the date stated |
 | "What did I spend on film in 2026?" | `get_spend`; pounds, and how cost per roll is worked out |
 | "Which camera haven't I used for ages?" | `get_camera_idle`, oldest first |
+| "Which lens do I use most?" | `get_period_stats`; says that only cameras with interchangeable lenses are counted |
+| "How often do I push film?" | `get_period_stats`; rolls pushed, and which films at what EI |
 | "Show my Tri-X rolls from October" | `list_rolls` with film and dates; a handful plus the total |
 | "What's the cost of my last roll?" | says per-roll cost is not available, gives the yearly figure |
 

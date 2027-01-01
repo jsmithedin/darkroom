@@ -3,18 +3,27 @@
 //!
 //! `today` is always passed in: it depends on the time zone in the settings.
 
-use std::{cmp::Reverse, collections::BTreeMap, iter::successors};
+use std::{
+    cmp::{Ordering, Reverse},
+    collections::BTreeMap,
+    iter::successors,
+};
 
 use chrono::{Datelike, Days, NaiveDate};
+use rust_decimal::Decimal;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::reference::{FilmRef, FilmType, ItemRef};
-use crate::error::Result;
+use crate::{
+    domain::units::{format_stops, stops_vs_box},
+    error::Result,
+};
 
-/// The id and the name of what a roll is counted by. Types of film and sources have no id.
+/// The id and the name of what a roll is counted by. Types of film, sources and exposures have no
+/// id.
 type Item = (Option<Uuid>, String);
 
 /// One thing for each way of dividing up the rolls.
@@ -26,9 +35,14 @@ pub struct Breakdowns<T> {
     pub format: T,
     pub r#type: T,
     pub source: T,
+    /// Only rolls with a lens recorded; a roll with two counts for both.
+    pub lens: T,
+    /// `pushed`, `box` or `pulled`: the EI against the film's box speed.
+    pub exposure: T,
 }
 
-type Pick = fn(&Breakdowns<Item>) -> &Item;
+/// What a roll has of one thing: several lenses or none, and one of everything else.
+type Pick = fn(&Breakdowns<Vec<Item>>) -> &[Item];
 
 impl<T> Breakdowns<T> {
     fn each(count: impl Fn(Pick) -> T) -> Self {
@@ -39,48 +53,73 @@ impl<T> Breakdowns<T> {
             format: count(|roll| &roll.format),
             r#type: count(|roll| &roll.r#type),
             source: count(|roll| &roll.source),
+            lens: count(|roll| &roll.lens),
+            exposure: count(|roll| &roll.exposure),
         }
     }
 }
 
 struct Roll {
     day: NaiveDate,
-    by: Breakdowns<Item>,
+    film_id: Uuid,
+    ei: Decimal,
+    stops: Decimal,
+    by: Breakdowns<Vec<Item>>,
+}
+
+fn exposure(stops: Decimal) -> &'static str {
+    match stops.cmp(&Decimal::ZERO) {
+        Ordering::Greater => "pushed",
+        Ordering::Equal => "box",
+        Ordering::Less => "pulled",
+    }
 }
 
 /// The rolls developed from one day to another, both included.
 async fn rolls(pool: &PgPool, from: NaiveDate, to: NaiveDate) -> Result<Vec<Roll>> {
     let rolls = sqlx::query!(
-        "SELECT r.dev_date, r.camera_id, c.name AS camera, r.film_id, f.name AS film,
-                f.type AS film_type, r.developer_id, d.name AS developer, r.format_id,
-                t.name AS format, r.source
-         FROM rolls r
-         JOIN cameras c ON c.id = r.camera_id
-         JOIN films f ON f.id = r.film_id
-         JOIN developers d ON d.id = r.developer_id
-         JOIN formats t ON t.id = r.format_id
-         WHERE r.dev_date BETWEEN $1 AND $2",
+        r#"SELECT r.dev_date, r.ei, r.camera_id, c.name AS camera, r.film_id, f.name AS film,
+                  f.type AS film_type, f.box_iso, r.developer_id, d.name AS developer, r.format_id,
+                  t.name AS format, r.source,
+                  ARRAY(SELECT l.id FROM roll_lenses rl JOIN lenses l ON l.id = rl.lens_id
+                        WHERE rl.roll_id = r.id ORDER BY rl.position) AS "lens_ids!",
+                  ARRAY(SELECT l.name::text FROM roll_lenses rl JOIN lenses l ON l.id = rl.lens_id
+                        WHERE rl.roll_id = r.id ORDER BY rl.position) AS "lens_names!"
+           FROM rolls r
+           JOIN cameras c ON c.id = r.camera_id
+           JOIN films f ON f.id = r.film_id
+           JOIN developers d ON d.id = r.developer_id
+           JOIN formats t ON t.id = r.format_id
+           WHERE r.dev_date BETWEEN $1 AND $2"#,
         from,
         to,
     )
-    .map(|row| Roll {
-        day: row.dev_date,
-        by: Breakdowns {
-            camera: (Some(row.camera_id), row.camera),
-            film: (Some(row.film_id), row.film),
-            developer: (Some(row.developer_id), row.developer),
-            format: (Some(row.format_id), row.format),
-            r#type: (None, row.film_type),
-            source: (None, row.source),
-        },
+    .map(|row| {
+        let stops = stops_vs_box(row.ei, row.box_iso);
+        Roll {
+            day: row.dev_date,
+            film_id: row.film_id,
+            ei: row.ei,
+            stops,
+            by: Breakdowns {
+                camera: vec![(Some(row.camera_id), row.camera)],
+                film: vec![(Some(row.film_id), row.film)],
+                developer: vec![(Some(row.developer_id), row.developer)],
+                format: vec![(Some(row.format_id), row.format)],
+                r#type: vec![(None, row.film_type)],
+                source: vec![(None, row.source)],
+                lens: row.lens_ids.into_iter().map(Some).zip(row.lens_names).collect(),
+                exposure: vec![(None, exposure(stops).to_owned())],
+            },
+        }
     });
     Ok(rolls.fetch_all(pool).await?)
 }
 
 fn tally<'a>(rolls: &[&'a Roll], pick: Pick) -> BTreeMap<&'a Item, i64> {
     let mut counts = BTreeMap::new();
-    for roll in rolls {
-        *counts.entry(pick(&roll.by)).or_default() += 1;
+    for item in rolls.iter().flat_map(|roll| pick(&roll.by)) {
+        *counts.entry(item).or_default() += 1;
     }
     counts
 }
@@ -94,15 +133,52 @@ pub struct Count {
 }
 
 /// The most used first.
+fn ranking(rolls: &[&Roll], pick: Pick) -> Vec<Count> {
+    let counts = tally(rolls, pick).into_iter();
+    let mut counts: Vec<_> =
+        counts.map(|((id, name), count)| Count { id: *id, name: name.clone(), count }).collect();
+    counts.sort_by_cached_key(|row| (Reverse(row.count), row.name.to_lowercase()));
+    counts
+}
+
 fn ranked(rolls: &[&Roll]) -> Breakdowns<Vec<Count>> {
-    Breakdowns::each(|pick| {
-        let counts = tally(rolls, pick).into_iter();
-        let mut counts: Vec<_> = counts
-            .map(|((id, name), count)| Count { id: *id, name: name.clone(), count })
-            .collect();
-        counts.sort_by_cached_key(|row| (Reverse(row.count), row.name.to_lowercase()));
-        counts
-    })
+    Breakdowns::each(|pick| ranking(rolls, pick))
+}
+
+/// A film shot at another speed than the one on its box.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct OffBox {
+    pub film_id: Uuid,
+    pub name: String,
+    #[schemars(with = "f64")]
+    pub ei: Decimal,
+    /// `+2` is pushed two stops, `-1` pulled one.
+    pub stops: String,
+    pub count: i64,
+}
+
+/// The most rolls first, then by film and the fastest.
+fn off_box(rolls: &[&Roll]) -> Vec<OffBox> {
+    let mut counts = BTreeMap::new();
+    for roll in rolls.iter().filter(|roll| !roll.stops.is_zero()) {
+        for (_, name) in &roll.by.film {
+            *counts.entry((roll.film_id, name, roll.ei, roll.stops)).or_default() += 1;
+        }
+    }
+    let mut films: Vec<_> = counts
+        .into_iter()
+        .map(|((film_id, name, ei, stops), count)| OffBox {
+            film_id,
+            name: name.clone(),
+            ei,
+            stops: format_stops(stops),
+            count,
+        })
+        .collect();
+    films.sort_by_cached_key(|film| {
+        (Reverse(film.count), film.name.to_lowercase(), Reverse(film.ei))
+    });
+    films
 }
 
 // Dates.
@@ -128,6 +204,10 @@ pub struct PeriodPoint {
     pub count: i64,
     /// Empty for months still to come.
     pub cumulative: Option<i64>,
+    /// The month's rolls by format, the most used first.
+    pub formats: Vec<Count>,
+    /// The month's rolls by type of film, the most used first.
+    pub types: Vec<Count>,
 }
 
 /// Every month from `from` to `to`, added up as far as the month of `today`.
@@ -136,18 +216,21 @@ fn points(rolls: &[&Roll], from: NaiveDate, to: NaiveDate, today: NaiveDate) -> 
     let next = |&(year, month): &(i32, u32)| {
         Some(if month == 12 { (year + 1, 1) } else { (year, month + 1) })
     };
-    let mut counts = BTreeMap::new();
+    let mut by_month: BTreeMap<_, Vec<&Roll>> = BTreeMap::new();
     for roll in rolls {
-        *counts.entry(month(roll.day)).or_default() += 1;
+        by_month.entry(month(roll.day)).or_default().push(roll);
     }
     let mut total = 0;
     successors(Some(month(from)), next)
         .take_while(|at| *at <= month(to))
         .map(|at| {
-            let count = counts.get(&at).copied().unwrap_or_default();
+            let rolls = by_month.remove(&at).unwrap_or_default();
+            let count = i64::try_from(rolls.len()).unwrap_or(i64::MAX);
             total += count;
             let cumulative = (at <= month(today)).then_some(total);
-            PeriodPoint { year: at.0, month: at.1, count, cumulative }
+            let formats = ranking(&rolls, |roll| &roll.format);
+            let types = ranking(&rolls, |roll| &roll.r#type);
+            PeriodPoint { year: at.0, month: at.1, count, cumulative, formats, types }
         })
         .collect()
 }
@@ -228,6 +311,8 @@ pub struct PeriodStats {
     pub previous_total: usize,
     pub points: Vec<PeriodPoint>,
     pub breakdowns: Breakdowns<Vec<Count>>,
+    /// Films shot at another speed than their box says.
+    pub off_box: Vec<OffBox>,
 }
 
 pub async fn period(pool: &PgPool, period: Period, today: NaiveDate) -> Result<PeriodStats> {
@@ -251,6 +336,7 @@ pub async fn period(pool: &PgPool, period: Period, today: NaiveDate) -> Result<P
         previous_total: rolls.iter().filter(|roll| roll.day <= previous_end).count(),
         points: points(&current, start, last, today),
         breakdowns: ranked(&current),
+        off_box: off_box(&current),
     })
 }
 
@@ -352,7 +438,7 @@ fn compared(years: &[&[&Roll]]) -> Breakdowns<Vec<Compared>> {
     })
 }
 
-// Cameras, money and film.
+// Gear, money and film.
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct IdleCamera {
@@ -373,6 +459,29 @@ pub async fn idle(pool: &PgPool, today: NaiveDate) -> Result<Vec<IdleCamera>> {
         today,
     );
     Ok(cameras.fetch_all(pool).await?)
+}
+
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct IdleLens {
+    pub lens_id: Uuid,
+    pub name: String,
+    /// When a roll shot with it was last developed.
+    pub last_used: Option<NaiveDate>,
+}
+
+/// The longest unused first.
+pub async fn idle_lenses(pool: &PgPool, today: NaiveDate) -> Result<Vec<IdleLens>> {
+    let lenses = sqlx::query_as!(
+        IdleLens,
+        "SELECT l.id AS lens_id, l.name, max(r.dev_date) AS last_used
+         FROM lenses l
+         LEFT JOIN roll_lenses rl ON rl.lens_id = l.id
+         LEFT JOIN rolls r ON r.id = rl.roll_id AND r.dev_date <= $1
+         WHERE l.archived_at IS NULL
+         GROUP BY l.id ORDER BY max(r.dev_date) NULLS FIRST, l.name",
+        today,
+    );
+    Ok(lenses.fetch_all(pool).await?)
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -466,4 +575,39 @@ pub async fn low_stock(pool: &PgPool, today: NaiveDate) -> Result<Vec<LowStock>>
         (row.days_of_stock, row.film.name.to_lowercase(), row.format.name.to_lowercase())
     });
     Ok(low)
+}
+
+/// The rolls in stock of one type of film, and how long they last at the pace of the last year.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct StockCover {
+    pub r#type: FilmType,
+    /// Without film still on a bulk spool.
+    pub rolls: i64,
+    pub rolls_developed: i64,
+    pub window_days: i32,
+    /// Rounded down; empty when none was developed, so there is no pace to go by.
+    pub days_of_stock: Option<i64>,
+}
+
+/// The most rolls first; types with nothing in stock are left out.
+pub async fn stock_cover(pool: &PgPool, today: NaiveDate) -> Result<Vec<StockCover>> {
+    let cover = sqlx::query!(
+        r#"SELECT f.type AS "film_type: FilmType", sum(s.rolls)::bigint AS "rolls!",
+                  (SELECT count(*) FROM rolls r JOIN films used ON used.id = r.film_id
+                   WHERE used.type = f.type
+                     AND r.dev_date > $1::date - $2::int AND r.dev_date <= $1) AS "developed!"
+           FROM stock_levels s JOIN films f ON f.id = s.film_id
+           GROUP BY f.type HAVING sum(s.rolls) > 0
+           ORDER BY sum(s.rolls) DESC, f.type"#,
+        today,
+        WINDOW_DAYS,
+    )
+    .map(|row| StockCover {
+        r#type: row.film_type,
+        rolls: row.rolls,
+        rolls_developed: row.developed,
+        window_days: WINDOW_DAYS,
+        days_of_stock: (row.rolls * i64::from(WINDOW_DAYS)).checked_div(row.developed),
+    });
+    Ok(cover.fetch_all(pool).await?)
 }
