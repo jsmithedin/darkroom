@@ -74,3 +74,10 @@ it("makes a toggle 44px tall", () => {
   );
   expect(minHeight(screen.getByRole("button"))).toBeGreaterThanOrEqual(44);
 });
+
+// With its native look, iOS sizes a date field itself: too short, and wide enough to slide under
+// the field beside it.
+it("a date field gives up its native look, so that our sizes hold on iOS", () => {
+  render(<Input type="date" aria-label="field" />);
+  expect(getComputedStyle(screen.getByLabelText("field")).getPropertyValue("appearance")).toBe("none");
+});
